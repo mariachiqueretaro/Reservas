@@ -20,6 +20,13 @@ vm.runInContext(fs.readFileSync('js/csv.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/event-data.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
 
+const colombiaDateTime = vm.runInContext(
+  `window.ReservasDateUtils.currentDateTimeInBogota(new Date('2026-12-23T12:00:00Z'))`,
+  context
+);
+assert.equal(colombiaDateTime.date, '2026-12-23');
+assert.equal(colombiaDateTime.time, '07:00');
+
 const databaseEvent = vm.runInContext(`databaseRowToEvent({
   id: 'event-1',
   fecha: '2026-12-22',
@@ -130,5 +137,46 @@ const pastDateForm = {
 context.pastDateForm = pastDateForm;
 const pastDateErrors = vm.runInContext('window.ReservasEventData.validateEventForm(pastDateForm).errors', context);
 assert(pastDateErrors.some(error => error.field === 'fecha' && error.message.includes('fecha futura')));
+
+const reservationsForSharing = [
+  {fecha: '2026-12-22', hora: '19:00:00', lugar: 'Pasado'},
+  {fecha: '2026-12-23', hora: '06:59:00', lugar: 'Hora pasada'},
+  {fecha: '2026-12-23', hora: '07:00:00', lugar: 'Mismo minuto'},
+  {
+    fecha: '2026-12-23',
+    hora: '07:01:00',
+    lugar: 'Hoy',
+    encargado: 'María',
+    num_musicos: 5,
+    avisos: 'Llamar al llegar',
+    notas: 'Dato interno',
+    pago: 1000,
+    trans_pago: 200
+  },
+  {fecha: '2027-01-02', hora: '18:30:00', lugar: 'Futuro'}
+];
+context.reservationsForSharing = reservationsForSharing;
+context.shareNow = colombiaDateTime;
+const futureReservations = vm.runInContext(
+  'window.ReservasEventData.filterFutureReservations(reservationsForSharing, shareNow)',
+  context
+);
+assert.deepEqual(Array.from(futureReservations, event => event.lugar), ['Hoy', 'Futuro']);
+context.futureReservations = futureReservations;
+const agendaText = vm.runInContext(
+  'window.ReservasEventData.formatAgendaText(futureReservations)',
+  context
+);
+assert(agendaText.includes('DICIEMBRE DE 2026'));
+assert(agendaText.includes('ENERO DE 2027'));
+assert(agendaText.includes('Hoy'));
+assert(agendaText.includes('María'));
+assert(agendaText.includes('Miércoles, 23 de diciembre de 2026'));
+assert(agendaText.includes('7:01 a. m.'));
+assert(!agendaText.includes('Dato interno'));
+assert(!agendaText.includes('músicos'));
+assert(!agendaText.includes('Llamar al llegar'));
+assert(!agendaText.includes('1000'));
+assert(!agendaText.includes('200'));
 
 console.log('Event data mapping tests passed.');

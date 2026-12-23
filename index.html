@@ -43,10 +43,15 @@
 
     <!-- BÚSQUEDA -->
     <div class="search-container">
-      <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Buscar reservas..."
-          aria-label="Buscar por fecha, lugar, encargado, notas o avisos" autocomplete="off">
+      <div class="search-control">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="Buscar reservas..."
+            aria-label="Buscar por fecha, lugar, encargado, notas o avisos" autocomplete="off">
+        </div>
+        <button id="shareAgendaButton" class="share-button" type="button" disabled
+          aria-label="Preparar para compartir la agenda futura">Compartir agenda</button>
       </div>
+      <div id="shareStatus" class="share-status" role="status" aria-live="polite"></div>
     </div>
 
     <!-- TABS -->

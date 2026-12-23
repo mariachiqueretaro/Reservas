@@ -89,9 +89,65 @@
     return {valid: errors.length === 0, errors};
   }
 
+  function filterFutureReservations(events, now) {
+    return events.filter(event =>
+      event.fecha > now.date ||
+      (event.fecha === now.date && String(event.hora || '').slice(0, 5) > now.time)
+    );
+  }
+
+  function formatAgendaText(events) {
+    const lines = ['🎺 AGENDA DE RESERVAS FUTURAS'];
+    let activeMonth = '';
+
+    events.forEach(event => {
+      const date = new Date(`${event.fecha}T12:00:00Z`);
+      if (Number.isNaN(date.getTime())) {
+        throw new Error(`No se puede formatear la fecha de una reserva: ${event.fecha}`);
+      }
+
+      const monthKey = event.fecha.slice(0, 7);
+      if (monthKey !== activeMonth) {
+        activeMonth = monthKey;
+        const monthLabel = date.toLocaleDateString('es-CO', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC'
+        });
+        lines.push('', monthLabel.toLocaleUpperCase('es-CO'));
+      }
+
+      const weekday = date.toLocaleDateString('es-CO', {weekday: 'long', timeZone: 'UTC'});
+      const dateLabel = date.toLocaleDateString('es-CO', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC'
+      });
+      const dayLabel = weekday.charAt(0).toLocaleUpperCase('es-CO') + weekday.slice(1);
+      const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)/.exec(String(event.hora || ''));
+      let timeLabel = String(event.hora || 'Hora sin definir');
+      if (timeMatch) {
+        const hour = Number(timeMatch[1]);
+        const suffix = hour < 12 ? 'a. m.' : 'p. m.';
+        timeLabel = `${hour % 12 || 12}:${timeMatch[2]} ${suffix}`;
+      }
+
+      lines.push(`• ${dayLabel}, ${dateLabel} · ${timeLabel}`);
+      const place = String(event.lugar || '').replace(/\s+/g, ' ').trim();
+      const person = String(event.encargado || '').replace(/\s+/g, ' ').trim();
+      if (place) lines.push(`  📍 ${place}`);
+      if (person) lines.push(`  👤 ${person}`);
+    });
+
+    return lines.join('\n');
+  }
+
   global.ReservasEventData = {
     databaseRowToEvent,
     eventFormToDatabase,
-    validateEventForm
+    validateEventForm,
+    filterFutureReservations,
+    formatAgendaText
   };
 })(typeof window !== 'undefined' ? window : globalThis);

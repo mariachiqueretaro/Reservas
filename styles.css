@@ -931,6 +931,77 @@
       min-width: 200px;
     }
 
+    .search-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .share-button {
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 1px solid var(--primary);
+      border-radius: 6px;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .share-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .share-status {
+      flex-basis: 100%;
+      font-size: 0.85rem;
+    }
+
+    .share-status:empty {
+      display: none;
+    }
+
+    .share-status.error,
+    .share-preview-status {
+      color: var(--danger);
+    }
+
+    .share-status.success {
+      color: var(--success);
+    }
+
+    .share-preview .form-help {
+      margin-top: 0;
+    }
+
+    .share-preview textarea {
+      min-height: 280px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .share-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    }
+
+    .share-actions .share-whatsapp-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 9px 16px;
+      text-decoration: none;
+      text-align: center;
+    }
+
     .search-box input {
       width: 100%;
       padding: 10px 14px;
@@ -2813,6 +2884,22 @@
         background: transparent;
         box-shadow: none;
         border-left: 0;
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .search-control {
+        gap: 8px;
+      }
+
+      .search-box {
+        min-width: 0;
+      }
+
+      .share-button {
+        min-height: 48px;
+        padding: 8px 10px;
+        font-size: 0.85rem;
       }
 
       .tabs-nav {
@@ -3190,6 +3277,38 @@
     }
 
     @media (max-width: 600px) {
+      .modal.share-preview-modal {
+        padding: 0;
+        align-items: stretch;
+      }
+
+      .modal.share-preview-modal .modal-content {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        max-height: 100%;
+        max-height: 100dvh;
+        border: 0;
+        border-radius: 0;
+      }
+
+      .modal.share-preview-modal .modal-header {
+        padding-top: max(12px, env(safe-area-inset-top));
+      }
+
+      .modal.share-preview-modal .modal-body {
+        padding: 16px;
+      }
+
+      .share-preview textarea {
+        min-height: 35vh;
+        font-size: 16px;
+      }
+
+      .share-actions > * {
+        min-height: 48px;
+      }
+
       .modal.reservation-form-modal {
         padding: 0;
         align-items: stretch;

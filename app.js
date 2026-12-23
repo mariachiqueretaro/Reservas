@@ -21,6 +21,7 @@
     let currentUser = null;
     let activeEventId = null;
     let csvValidation = null;
+    let preparedAgendaText = '';
 
     // Variables para el banner andante
     let avisoSlides = [];
@@ -117,6 +118,7 @@
       const loginButton = document.getElementById('loginButton');
       const logoutButton = document.getElementById('logoutButton');
       const addEventButton = document.getElementById('addEventButton');
+      const shareAgendaButton = document.getElementById('shareAgendaButton');
       if (!authStatus) return;
 
       authStatus.textContent = currentUser ? currentUser.email : 'Solo lectura';
@@ -124,6 +126,30 @@
       logoutButton.hidden = !currentUser;
       addEventButton.disabled = !currentUser || !supabaseClient;
       addEventButton.title = currentUser ? 'Agregar un evento' : 'Inicia sesión para agregar eventos';
+      if (shareAgendaButton) {
+        const canShareAgenda = Boolean(currentUser && supabaseClient);
+        shareAgendaButton.disabled = !canShareAgenda;
+        shareAgendaButton.title = canShareAgenda
+          ? 'Compartir la agenda futura'
+          : supabaseClient
+            ? 'Inicia sesión para compartir la agenda'
+            : 'Conecta Supabase para compartir la agenda';
+        shareAgendaButton.setAttribute('aria-label', shareAgendaButton.title);
+
+        const shareStatus = document.getElementById('shareStatus');
+        if (!canShareAgenda && supabaseClient) {
+          setShareStatus('Inicia sesión para compartir la agenda.', 'info');
+          if (shareStatus) shareStatus.dataset.authPrompt = 'true';
+        } else if (shareStatus?.dataset.authPrompt) {
+          delete shareStatus.dataset.authPrompt;
+          setShareStatus('');
+        }
+
+        if (!canShareAgenda &&
+            document.getElementById('eventModal')?.classList.contains('share-preview-modal')) {
+          closeModal();
+        }
+      }
     }
 
     function showBackendStatus(message, type = 'info') {
@@ -138,6 +164,150 @@
       if (!panel) return;
       panel.className = 'backend-status-panel';
       panel.textContent = '';
+    }
+
+    function setShareStatus(message, type = 'info') {
+      const status = document.getElementById('shareStatus');
+      if (!status) return;
+      status.className = `share-status ${type}`;
+      status.textContent = message;
+    }
+
+    async function fetchReservationsForSharing(now) {
+      if (!supabaseClient || !currentUser) {
+        throw new Error('Inicia sesión para consultar la agenda que vas a compartir.');
+      }
+
+      const pageSize = 1000;
+      const reservations = [];
+      for (let offset = 0; ; offset += pageSize) {
+        if (!currentUser) {
+          throw new Error('La sesión terminó antes de completar la consulta.');
+        }
+        const {data, error} = await supabaseClient
+          .from('events')
+          .select('fecha,hora,lugar,encargado')
+          .gte('fecha', now.date)
+          .order('fecha', {ascending: true})
+          .order('hora', {ascending: true})
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error('Supabase devolvió una respuesta de agenda inválida.');
+        reservations.push(...data);
+        if (data.length < pageSize) break;
+      }
+
+      return window.ReservasEventData.filterFutureReservations(reservations, now);
+    }
+
+    async function prepareAgendaShare() {
+      const button = document.getElementById('shareAgendaButton');
+      if (!supabaseClient) {
+        setShareStatus('No se puede compartir: Supabase no está conectado.', 'error');
+        return;
+      }
+      if (!currentUser) {
+        setShareStatus('Inicia sesión para compartir la agenda.', 'info');
+        return;
+      }
+
+      button.disabled = true;
+      setShareStatus('Preparando la agenda futura…');
+      try {
+        const now = window.ReservasDateUtils.currentDateTimeInBogota();
+        const reservations = await fetchReservationsForSharing(now);
+        if (!currentUser) {
+          setShareStatus('La sesión terminó. Inicia sesión para volver a compartir la agenda.', 'info');
+          return;
+        }
+        if (!reservations.length) {
+          setShareStatus('No hay reservas futuras para compartir.', 'info');
+          return;
+        }
+
+        preparedAgendaText = window.ReservasEventData.formatAgendaText(reservations);
+        renderSharePreview(preparedAgendaText);
+        setShareStatus(`${reservations.length} reservas preparadas para compartir.`, 'success');
+      } catch (error) {
+        if (!currentUser) {
+          setShareStatus('La sesión terminó. Inicia sesión para volver a compartir la agenda.', 'info');
+          return;
+        }
+        console.error('Error preparando agenda para compartir:', error);
+        setShareStatus(`No fue posible preparar la agenda: ${error.message}`, 'error');
+      } finally {
+        button.disabled = !supabaseClient || !currentUser;
+      }
+    }
+
+    function renderSharePreview(message) {
+      const body = openModal('Compartir agenda futura');
+      const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+      const nativeShareButton = typeof navigator.share === 'function'
+        ? '<button type="button" class="modal-btn-primary" data-action="native-share-agenda">Compartir…</button>'
+        : '';
+      body.innerHTML = `
+        <div class="share-preview">
+          <p class="form-help">Incluye únicamente día, fecha, hora, lugar y encargado.</p>
+          <label class="form-field">
+            <span>Vista previa del mensaje</span>
+            <textarea id="shareMessage" rows="14" readonly>${escapeHtml(message)}</textarea>
+          </label>
+          <div id="sharePreviewStatus" class="share-preview-status" role="status" aria-live="polite"></div>
+          <div class="form-actions share-actions">
+            <button type="button" class="modal-btn-secondary" data-action="copy-agenda-text">Copiar texto</button>
+            ${nativeShareButton}
+            <a class="modal-btn-primary share-whatsapp-link" href="${escapeHtml(whatsappUrl)}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+          </div>
+        </div>
+      `;
+    }
+
+    async function copyPreparedAgenda() {
+      if (!currentUser) {
+        closeModal();
+        setShareStatus('Inicia sesión para compartir la agenda.', 'info');
+        return;
+      }
+      try {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error('El navegador no permite copiar al portapapeles en esta página.');
+        }
+        await navigator.clipboard.writeText(preparedAgendaText);
+        const status = document.getElementById('sharePreviewStatus');
+        if (status) {
+          status.textContent = 'Texto copiado. Ya puedes pegarlo en WhatsApp u otra aplicación.';
+        }
+      } catch (error) {
+        console.error('Error copiando agenda:', error);
+        const status = document.getElementById('sharePreviewStatus');
+        if (status) status.textContent = `No se pudo copiar el texto: ${error.message}`;
+      }
+    }
+
+    async function sharePreparedAgenda() {
+      if (!currentUser) {
+        closeModal();
+        setShareStatus('Inicia sesión para compartir la agenda.', 'info');
+        return;
+      }
+      if (!preparedAgendaText || typeof navigator.share !== 'function') return;
+      try {
+        await navigator.share({
+          title: 'Agenda de reservas futuras',
+          text: preparedAgendaText
+        });
+        const status = document.getElementById('sharePreviewStatus');
+        if (status) status.textContent = 'Agenda compartida.';
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        console.error('Error compartiendo agenda:', error);
+        const status = document.getElementById('sharePreviewStatus');
+        if (status) {
+          status.textContent =
+            `No se pudo abrir el menú para compartir: ${error.message}. Puedes abrir WhatsApp o copiar el texto.`;
+        }
+      }
     }
 
     // ========================================
@@ -1552,6 +1722,7 @@
       const modal = document.getElementById('eventModal'), closeBtn = document.getElementById('modalClose');
       closeBtn?.addEventListener('click', closeModal);
       modal?.addEventListener('click', (e) => {if (e.target === modal) closeModal();});
+      document.getElementById('shareAgendaButton')?.addEventListener('click', prepareAgendaShare);
       document.getElementById('loginButton')?.addEventListener('click', showLoginForm);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
       document.getElementById('addEventButton')?.addEventListener('click', () => openEventForm());
@@ -1568,6 +1739,8 @@
         const action = event.target.closest('[data-action]')?.dataset.action;
         if (action === 'edit-event') openEventForm(allEvents.find(item => item.id === activeEventId));
         if (action === 'delete-event') deleteEvent(activeEventId);
+        if (action === 'copy-agenda-text') copyPreparedAgenda();
+        if (action === 'native-share-agenda') sharePreparedAgenda();
       });
       document.addEventListener('keydown', (e) => {if (e.key === 'Escape') closeModal();});
       modal?.addEventListener('touchmove', (e) => {
@@ -1588,9 +1761,12 @@
     }
 
     function closeModal() {
-      document.getElementById('eventModal')?.classList.remove('active', 'form-modal-active', 'reservation-form-modal');
+      document.getElementById('eventModal')?.classList.remove(
+        'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal'
+      );
       document.body.style.overflow = '';
       activeEventId = null;
+      preparedAgendaText = '';
     }
 
     function openModal(title) {
@@ -1600,6 +1776,7 @@
       modal.querySelector('.modal-content').classList.toggle('form-modal', isForm);
       modal.classList.toggle('form-modal-active', isForm);
       modal.classList.toggle('reservation-form-modal', title === 'Agregar evento' || title === 'Editar evento');
+      modal.classList.toggle('share-preview-modal', title === 'Compartir agenda futura');
       modal.classList.add('active');
       document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => modal.querySelector('.modal-body')?.focus());
