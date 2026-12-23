@@ -1585,7 +1585,7 @@
     }
 
     function closeModal() {
-      document.getElementById('eventModal')?.classList.remove('active');
+      document.getElementById('eventModal')?.classList.remove('active', 'form-modal-active', 'reservation-form-modal');
       document.body.style.overflow = '';
       activeEventId = null;
     }
@@ -1593,7 +1593,10 @@
     function openModal(title) {
       const modal = document.getElementById('eventModal'), modalBody = document.getElementById('modalBody');
       modal.querySelector('.modal-header h3').textContent = title;
-      modal.querySelector('.modal-content').classList.toggle('form-modal', title !== '📅 Detalles del Evento');
+      const isForm = title !== '📅 Detalles del Evento';
+      modal.querySelector('.modal-content').classList.toggle('form-modal', isForm);
+      modal.classList.toggle('form-modal-active', isForm);
+      modal.classList.toggle('reservation-form-modal', title === 'Agregar evento' || title === 'Editar evento');
       modal.classList.add('active');
       document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => modal.querySelector('.modal-body')?.focus());
@@ -1682,15 +1685,15 @@
           <div class="form-grid">
             <label class="form-field">
               <span>Fecha *</span>
-              <input name="fecha" type="date" min="${minDate}" max="${maxDate}" value="${event?._dateObj ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate()) : defaultDate}" required>
+              <input name="fecha" type="date" min="${minDate}" max="${maxDate}" value="${event?._dateObj ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate()) : defaultDate}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Hora *</span>
-              <input name="hora" type="time" value="${escapeHtml(event?._timeValue || timeToInput(event?.hora) || '19:00')}" required>
+              <input name="hora" type="time" value="${escapeHtml(event?._timeValue || timeToInput(event?.hora) || '19:00')}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Lugar *</span>
-              <input name="lugar" type="text" maxlength="180" value="${escapeHtml(event?.lugar || '')}" required>
+              <input name="lugar" type="text" maxlength="180" autocomplete="organization" value="${escapeHtml(event?.lugar || '')}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Encargado</span>
@@ -1698,15 +1701,15 @@
             </label>
             <label class="form-field">
               <span>Pago (COP)</span>
-              <input name="pago" type="number" min="0" step="0.01" value="${escapeHtml(event?.pago ?? '0')}">
+              <input name="pago" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(event?.pago ?? '0')}">
             </label>
             <label class="form-field">
               <span>Número de músicos</span>
-              <input name="numMusicos" type="number" min="0" step="1" value="${escapeHtml(event?.numMusicos ?? '0')}">
+              <input name="numMusicos" type="number" inputmode="numeric" min="0" step="1" value="${escapeHtml(event?.numMusicos ?? '0')}">
             </label>
             <label class="form-field">
               <span>Transporte (COP)</span>
-              <input name="transPago" type="number" min="0" step="0.01" value="${escapeHtml(event?.transPago ?? '0')}">
+              <input name="transPago" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(event?.transPago ?? '0')}">
             </label>
             <label class="form-field form-field-wide">
               <span>Notas</span>
@@ -1717,14 +1720,21 @@
               <textarea name="avisos" maxlength="1000" rows="2">${escapeHtml(event?.avisos || '')}</textarea>
             </label>
           </div>
-          <div class="form-error" id="formError" role="alert"></div>
+          <div class="form-error" id="formError" role="alert" aria-live="polite"></div>
           <div class="form-actions">
             <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
             <button type="submit" class="modal-btn-primary">${event ? 'Guardar cambios' : 'Crear evento'}</button>
           </div>
         </form>
       `;
-      body.querySelector('input')?.focus();
+      const eventForm = body.querySelector('#eventForm');
+      eventForm.addEventListener('input', () => {
+        eventForm.querySelectorAll('[aria-invalid="true"]').forEach(field => {
+          field.removeAttribute('aria-invalid');
+          field.removeAttribute('aria-describedby');
+        });
+        eventForm.querySelector('#formError').textContent = '';
+      });
     }
 
     const timeToInput = value => window.ReservasDateUtils.timeToInput(value);
@@ -1734,7 +1744,20 @@
       if (!currentUser || !supabaseClient) return;
       const errorBox = form.querySelector('#formError');
       const submit = form.querySelector('[type="submit"]');
+      errorBox.textContent = '';
       if (!form.reportValidity()) return;
+
+      const validation = window.ReservasEventData.validateEventForm(form);
+      if (!validation.valid) {
+        errorBox.textContent = validation.errors.map(error => error.message).join(' ');
+        validation.errors.forEach(error => {
+          const field = form.elements[error.field];
+          field.setAttribute('aria-invalid', 'true');
+          field.setAttribute('aria-describedby', 'formError');
+        });
+        form.elements[validation.errors[0].field].focus();
+        return;
+      }
 
       const payload = eventFormToDatabase(form);
       submit.disabled = true;

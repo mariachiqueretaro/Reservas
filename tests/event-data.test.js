@@ -58,4 +58,50 @@ assert.equal(databasePayload.pago, 125000);
 assert.equal(databasePayload.num_musicos, 7);
 assert.equal(databasePayload.trans_pago, 25000);
 
+const validForm = {
+  elements: {
+    fecha: {value: '2026-12-23', min: '2026-12-01', max: '2026-12-31'},
+    hora: {value: '20:15'},
+    lugar: {value: 'Centro'},
+    pago: {value: '125000'},
+    numMusicos: {value: '7'},
+    transPago: {value: '25000'}
+  }
+};
+context.validForm = validForm;
+assert.equal(vm.runInContext('window.ReservasEventData.validateEventForm(validForm).valid', context), true);
+
+const invalidForm = {
+  elements: {
+    fecha: {value: '2026-02-30', min: '2026-12-01', max: '2026-12-31'},
+    hora: {value: '25:70'},
+    lugar: {value: '   '},
+    pago: {value: '-1'},
+    numMusicos: {value: '2.5'},
+    transPago: {value: 'abc'}
+  }
+};
+context.invalidForm = invalidForm;
+const validationErrors = vm.runInContext('window.ReservasEventData.validateEventForm(invalidForm).errors', context);
+assert(validationErrors.some(error => error.field === 'fecha'));
+assert(validationErrors.some(error => error.field === 'hora'));
+assert(validationErrors.some(error => error.field === 'lugar'));
+assert(validationErrors.some(error => error.field === 'pago'));
+assert(validationErrors.some(error => error.field === 'numMusicos'));
+assert(validationErrors.some(error => error.field === 'transPago'));
+
+const outOfMonthForm = {
+  elements: {
+    fecha: {value: '2027-01-01', min: '2026-12-01', max: '2026-12-31'},
+    hora: {value: '20:15'},
+    lugar: {value: 'Centro'},
+    pago: {value: '0'},
+    numMusicos: {value: '0'},
+    transPago: {value: '0'}
+  }
+};
+context.outOfMonthForm = outOfMonthForm;
+const dateErrors = vm.runInContext('window.ReservasEventData.validateEventForm(outOfMonthForm).errors', context);
+assert(dateErrors.some(error => error.field === 'fecha' && error.message.includes('mes seleccionado')));
+
 console.log('Event data mapping tests passed.');

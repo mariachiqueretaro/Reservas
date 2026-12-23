@@ -36,8 +36,56 @@
     };
   }
 
+  function validateEventForm(form) {
+    const fields = form.elements;
+    const errors = [];
+    const dateValue = fields.fecha.value.trim();
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+
+    if (!dateMatch) {
+      errors.push({field: 'fecha', message: 'Selecciona una fecha válida.'});
+    } else {
+      const [, year, month, day] = dateMatch.map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      const isRealDate = date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day;
+      if (!isRealDate) {
+        errors.push({field: 'fecha', message: 'La fecha seleccionada no existe.'});
+      } else if ((fields.fecha.min && dateValue < fields.fecha.min) ||
+        (fields.fecha.max && dateValue > fields.fecha.max)) {
+        errors.push({field: 'fecha', message: 'La fecha debe estar dentro del mes seleccionado.'});
+      }
+    }
+
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.hora.value)) {
+      errors.push({field: 'hora', message: 'Ingresa una hora válida.'});
+    }
+    if (!fields.lugar.value.trim()) {
+      errors.push({field: 'lugar', message: 'El lugar es obligatorio.'});
+    }
+
+    [
+      ['pago', 'El pago debe ser un número mayor o igual a cero.'],
+      ['transPago', 'El transporte debe ser un número mayor o igual a cero.']
+    ].forEach(([name, message]) => {
+      const rawValue = fields[name].value.trim();
+      const value = rawValue === '' ? 0 : Number(rawValue);
+      if (!Number.isFinite(value) || value < 0) errors.push({field: name, message});
+    });
+
+    const musiciansValue = fields.numMusicos.value.trim();
+    const musicians = musiciansValue === '' ? 0 : Number(musiciansValue);
+    if (!Number.isSafeInteger(musicians) || musicians < 0) {
+      errors.push({field: 'numMusicos', message: 'El número de músicos debe ser un entero mayor o igual a cero.'});
+    }
+
+    return {valid: errors.length === 0, errors};
+  }
+
   global.ReservasEventData = {
     databaseRowToEvent,
-    eventFormToDatabase
+    eventFormToDatabase,
+    validateEventForm
   };
 })(typeof window !== 'undefined' ? window : globalThis);
