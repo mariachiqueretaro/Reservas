@@ -100,7 +100,12 @@
     const lines = ['🎺 AGENDA DE RESERVAS FUTURAS'];
     let activeMonth = '';
 
-    events.forEach(event => {
+    [...events].sort((a, b) =>
+      String(a.fecha || '').localeCompare(String(b.fecha || '')) ||
+      String(a.hora || '').localeCompare(String(b.hora || '')) ||
+      String(a.lugar || '').trim().localeCompare(String(b.lugar || '').trim(), 'es', {sensitivity: 'base'}) ||
+      String(a.encargado || '').trim().localeCompare(String(b.encargado || '').trim(), 'es', {sensitivity: 'base'})
+    ).forEach(event => {
       const date = new Date(`${event.fecha}T12:00:00Z`);
       if (Number.isNaN(date.getTime())) {
         throw new Error(`No se puede formatear la fecha de una reserva: ${event.fecha}`);

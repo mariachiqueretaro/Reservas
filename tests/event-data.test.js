@@ -179,4 +179,22 @@ assert(!agendaText.includes('Llamar al llegar'));
 assert(!agendaText.includes('1000'));
 assert(!agendaText.includes('200'));
 
+context.orderReservations = [
+  {fecha: '2026-12-24', hora: '20:00:00', lugar: 'Casa', encargado: 'Ximena'},
+  {fecha: '2026-12-24', hora: '19:00:00', lugar: 'Zeta', encargado: 'Andrés'},
+  {fecha: '2026-12-24', hora: '19:00:00', lugar: 'Alfa', encargado: 'Zoe'},
+  {fecha: '2026-12-24', hora: '19:00:00', lugar: 'Alfa', encargado: 'Ana'}
+];
+const orderedAgendaText = vm.runInContext(
+  'window.ReservasEventData.formatAgendaText(orderReservations)',
+  context
+);
+const reservationOrder = ['Ana', 'Zoe', 'Andrés', 'Ximena']
+  .map(name => orderedAgendaText.indexOf(`👤 ${name}`));
+assert(reservationOrder.every((position, index) =>
+  index === 0 || reservationOrder[index - 1] < position
+));
+assert(orderedAgendaText.indexOf('8:00 p. m.') > reservationOrder[2]);
+assert(orderedAgendaText.indexOf('👤 Ximena') > orderedAgendaText.indexOf('8:00 p. m.'));
+
 console.log('Event data mapping tests passed.');

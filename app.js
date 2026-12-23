@@ -190,6 +190,8 @@
           .gte('fecha', now.date)
           .order('fecha', {ascending: true})
           .order('hora', {ascending: true})
+          .order('lugar', {ascending: true})
+          .order('encargado', {ascending: true})
           .range(offset, offset + pageSize - 1);
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error('Supabase devolvió una respuesta de agenda inválida.');
