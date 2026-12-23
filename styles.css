@@ -270,12 +270,6 @@
       min-width: 120px;
     }
 
-    .header-info .version {
-      margin-top: 4px;
-      font-weight: 500;
-      font-size: 0.75rem;
-    }
-
     .header-actions {
       display: flex;
       align-items: center;
@@ -546,13 +540,51 @@
     }
 
     /* ===== PRÓXIMOS 3 DÍAS ===== */
+    .overview-details,
     .upcoming-section {
       background: var(--bg-card);
       border-radius: var(--radius);
-      padding: 16px;
       margin-bottom: 16px;
       box-shadow: var(--shadow);
       border-left: 4px solid var(--border-section-accent);
+    }
+
+    .overview-details > summary,
+    .upcoming-section > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      color: var(--text-primary);
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .overview-details > summary::-webkit-details-marker,
+    .upcoming-section > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .overview-details > summary::after,
+    .upcoming-section > summary::after {
+      content: '+';
+      color: var(--primary);
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .overview-details[open] > summary::after,
+    .upcoming-section[open] > summary::after {
+      content: '−';
+    }
+
+    .overview-details > summary:focus-visible,
+    .upcoming-section > summary:focus-visible {
+      outline: 2px solid var(--border-input-focus);
+      outline-offset: -2px;
     }
 
     .upcoming-section.hidden {
@@ -560,20 +592,7 @@
     }
 
     .upcoming-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .upcoming-header h2 {
-      font-size: 1.1rem;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      margin-bottom: 0;
     }
 
     .upcoming-header .date-range {
@@ -582,12 +601,19 @@
       background: var(--bg-body);
       padding: 4px 10px;
       border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .upcoming-section[open] .upcoming-header {
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-light);
     }
 
     .upcoming-cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 12px;
+      padding: 0 16px 16px;
     }
 
     .upcoming-card {
@@ -765,33 +791,7 @@
 
     /* ===== STATS BAR ===== */
     .stats-bar {
-      background: var(--success-light);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      margin-bottom: 16px;
-      border-left: 4px solid var(--border-section-accent);
-    }
-
-    .stats-bar-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-    }
-
-    .stats-bar-header h3 {
-      color: var(--success);
-      font-size: 0.95rem;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .stats-bar-info {
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      margin-left: auto;
+      padding: 0 16px 16px;
     }
 
     .stats-icons {
@@ -2277,10 +2277,6 @@
         font-size: 0.75rem;
       }
 
-      .header-info .version {
-        font-size: 0.7rem;
-      }
-
       .month-nav {
         padding: 10px 12px;
         gap: 6px;
@@ -2290,14 +2286,6 @@
         padding: 7px 12px;
         font-size: 0.8rem;
         min-height: 44px;
-      }
-
-      .upcoming-section {
-        padding: 14px;
-      }
-
-      .upcoming-header h2 {
-        font-size: 1rem;
       }
 
       .upcoming-header .date-range {
@@ -2334,22 +2322,6 @@
         padding: 6px 12px;
         font-size: 0.8rem;
         gap: 4px;
-      }
-
-      .stats-bar {
-        padding: 10px 14px;
-      }
-
-      .stats-bar-header h3 {
-        font-size: 0.9rem;
-      }
-
-      .stats-bar-info {
-        font-size: 0.75rem;
-        margin-left: 0;
-        width: 100%;
-        text-align: center;
-        margin-top: 4px;
       }
 
       .stats-icons {
@@ -2749,12 +2721,18 @@
       }
 
       header {
-        padding: 12px 14px;
-        margin-bottom: 12px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+        padding: 10px 12px;
+        margin-bottom: 8px;
       }
 
       .header-title h1 {
-        font-size: 1.2rem;
+        font-size: 1.1rem;
+        margin-bottom: 0;
       }
 
       .header-title p {
@@ -2762,22 +2740,34 @@
       }
 
       .header-info {
-        font-size: 0.7rem;
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        text-align: right;
+        font-size: 0.68rem;
+      }
+
+      .header-actions {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .auth-status {
+        display: none;
+      }
+
+      .auth-button {
+        min-height: 44px;
+        padding: 8px 10px;
+        font-size: 0.78rem;
       }
 
       .month-nav .btn {
         padding: 6px 10px;
         font-size: 0.75rem;
         min-height: 44px;
-      }
-
-      .upcoming-section {
-        padding: 12px;
-        margin-bottom: 12px;
-      }
-
-      .upcoming-header h2 {
-        font-size: 0.95rem;
       }
 
       .upcoming-card-header {
@@ -2802,15 +2792,6 @@
         gap: 3px;
       }
 
-      .stats-bar {
-        padding: 9px 12px;
-        margin-bottom: 12px;
-      }
-
-      .stats-bar-header h3 {
-        font-size: 0.85rem;
-      }
-
       .stats-icons .value {
         font-size: 0.9rem;
       }
@@ -2826,10 +2807,25 @@
         gap: 4px;
       }
 
+      .search-container {
+        padding: 0;
+        margin-bottom: 8px;
+        background: transparent;
+        box-shadow: none;
+        border-left: 0;
+      }
+
+      .tabs-nav {
+        margin-bottom: 10px;
+        padding: 6px;
+        box-shadow: none;
+        border-left: 0;
+      }
+
       .search-box input {
-        padding: 8px 10px;
+        padding: 8px 12px;
         font-size: 0.85rem;
-        min-height: 44px;
+        min-height: 48px;
       }
 
       .table-section {

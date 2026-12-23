@@ -16,7 +16,6 @@
     let currentMonth = getCurrentColombiaMonth();
     let allEvents = [];
     let filteredEvents = [];
-    let loadStartTime = 0;
     let monthLoadRequestId = 0;
     let supabaseClient = null;
     let currentUser = null;
@@ -202,13 +201,16 @@
       const yearSelector = document.createElement('div');
       yearSelector.className = 'year-selector';
       yearSelector.innerHTML = `
-        <span class="year-selector-label">📅 Año:</span>
+        <span class="year-selector-label">Año · meses con reservas</span>
         ${years.map(year => {
         const count = monthsByYear[year].length;
+        const monthLabel = count === 1 ? 'mes' : 'meses';
         const isActive = year === currentYearFilter;
         return `
                 <button class="year-tab ${isActive ? 'active' : ''}"
                         data-year="${year}"
+                        aria-label="${year}, ${count} ${monthLabel} con reservas"
+                        title="${count} ${monthLabel} con reservas en ${year}"
                         onclick="filterMonthsByYear(${year})">
                     ${year}
                     <span class="month-count">${count}</span>
@@ -292,8 +294,8 @@
       if (upcomingSection) upcomingSection.classList.add('hidden');
 
       // Ocultar barra de estadísticas
-      const statsBar = document.querySelector('.stats-bar');
-      if (statsBar) statsBar.style.display = 'none';
+      const statsDetails = document.getElementById('statsDetails');
+      if (statsDetails) statsDetails.style.display = 'none';
 
       // Ocultar búsqueda
       const searchContainer = document.querySelector('.search-container');
@@ -351,8 +353,8 @@
       if (messageContainer) messageContainer.style.display = 'none';
 
       // Mostrar barra de estadísticas
-      const statsBar = document.querySelector('.stats-bar');
-      if (statsBar) statsBar.style.display = 'block';
+      const statsDetails = document.getElementById('statsDetails');
+      if (statsDetails) statsDetails.style.display = '';
 
       // Mostrar búsqueda
       const searchContainer = document.querySelector('.search-container');
@@ -412,7 +414,6 @@
     // ========================================
     async function loadMonthData(monthKey) {
       const keepCalendarOpen = document.getElementById('tab-calendario')?.classList.contains('active') || false;
-      loadStartTime = performance.now();
       const requestId = ++monthLoadRequestId;
       const config = SHEETS_CONFIG[monthKey];
       const tbody = document.getElementById('tableBody');
@@ -457,10 +458,8 @@
 
         applyFilters();
         clearBackendStatus();
-        const loadTime = ((performance.now() - loadStartTime) / 1000).toFixed(2);
-
         requestAnimationFrame(() => {
-          renderAll(loadTime);
+          renderAll();
           if (keepCalendarOpen) {
             switchTab('calendario');
           } else {
@@ -573,10 +572,10 @@
     // ========================================
     // RENDERIZADO PRINCIPAL
     // ========================================
-    function renderAll(loadTime) {
+    function renderAll() {
       renderTabs();
       renderUpcomingCards();
-      renderStats(loadTime);
+      renderStats();
       renderTable();
       renderDateRange();
       renderCalendarLegend();
@@ -605,12 +604,17 @@
       section.classList.remove('hidden');
 
       const future = allEvents.filter(e => !e._isPast && e._dateObj && e._dateObj.getMonth() === config.month && e._dateObj.getFullYear() === config.year).sort((a, b) => a._dateObj - b._dateObj);
+      const past = allEvents.some(e => e._isPast && e._dateObj &&
+        e._dateObj.getMonth() === config.month && e._dateObj.getFullYear() === config.year);
 
-      // ✅ SI NO HAY EVENTOS FUTUROS: Mostrar estadísticas del mes
       if (!future.length) {
+        document.getElementById('upcomingTitle').textContent = past
+          ? 'Resumen de reservas realizadas'
+          : 'Próximas fechas con eventos';
         renderMonthEndingStats(container, config);
         return;
       }
+      document.getElementById('upcomingTitle').textContent = 'Próximas fechas con eventos';
 
       const byDate = {};
       for (const e of future) {
@@ -723,12 +727,11 @@
       container.innerHTML = html;
     }
 
-    function renderStats(loadTime) {
+    function renderStats() {
       const past = filteredEvents.filter(e => e._isPast), fut = filteredEvents.filter(e => !e._isPast);
       const total = past.reduce((s, e) => s + (parseFloat(e.pago) || 0), 0);
       const eventosConAvisos = filteredEvents.filter(e => e._hasAviso).length;
 
-      document.getElementById('loadTime').textContent = `(${loadTime}s)`;
       document.getElementById('statsIcons').innerHTML =
         `<span><span class="icon">✅</span><div><div class="value">${past.length}</div><div class="label">Realizados</div></div></span>` +
         `<span><span class="icon">⏳</span><div><div class="value">${fut.length}</div><div class="label">Pendientes</div></div></span>` +
@@ -1516,7 +1519,7 @@
         searchDebounceTimer = setTimeout(() => {
           applyFilters();
           requestAnimationFrame(() => {
-            renderStats(((performance.now() - loadStartTime) / 1000).toFixed(2));
+            renderStats();
             const activeTab = document.querySelector('.tab-content.active')?.id;
             const renderers = {
               'tab-tabla': renderTable,

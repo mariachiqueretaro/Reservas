@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>🎺 Mariachi - Agenda Corporativa 2026</title>
+  <title>Mariachi - Agenda de Reservas</title>
     <link rel="stylesheet" href="styles.css" />
 
 </head>
@@ -14,12 +14,11 @@
     <!-- HEADER -->
     <header>
       <div class="header-title">
-        <h1>📋 Mariachi - Agenda Corporativa 2026</h1>
-        <p>Sistema de Gestión de Presentaciones y Reservas</p>
+        <h1>🎺 Mariachi</h1>
+        <p>Agenda de reservas</p>
       </div>
       <div class="header-info">
         <div id="currentDateTime"></div>
-        <div class="version">Versión 3.3 ✅ Columna corregida</div>
       </div>
       <div class="header-actions">
         <span id="authStatus" class="auth-status">Conectando...</span>
@@ -42,31 +41,11 @@
     <!-- SELECTOR DE MESES -->
     <div class="month-nav" id="monthSelector"></div>
 
-    <!-- STATS BAR -->
-    <div class="stats-bar">
-      <div class="stats-bar-header">
-        <h3>📊 Resumen del Mes</h3>
-        <span class="stats-bar-info" id="loadTime">(0.00s)</span>
-      </div>
-      <div class="stats-icons" id="statsIcons"></div>
-    </div>
-
-    <!-- PRÓXIMOS 3 DÍAS CON EVENTOS -->
-    <div class="upcoming-section" id="upcomingSection">
-      <div class="upcoming-header">
-        <h2>📅 Próximos 3 Días con Eventos</h2>
-        <div class="date-range" id="dateRange"></div>
-      </div>
-      <div class="upcoming-cards" id="upcomingCards">
-        <div class="loading">Cargando eventos próximos...</div>
-      </div>
-    </div>
-
     <!-- BÚSQUEDA -->
     <div class="search-container">
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="🔍 Buscar evento, lugar, encargado o aviso..."
-          autocomplete="off">
+        <input type="text" id="searchInput" placeholder="Buscar reservas..."
+          aria-label="Buscar por fecha, lugar, encargado, notas o avisos" autocomplete="off">
       </div>
     </div>
 
@@ -77,7 +56,7 @@
     <div id="tab-tabla" class="tab-content active">
       <div class="table-section">
         <div class="table-header">
-          <h2>📊 Eventos Futuros</h2>
+          <h2>Reservas del mes</h2>
         </div>
         <div id="backendStatusPanel" class="backend-status-panel" role="status" aria-live="polite"></div>
         <div class="table-responsive">
@@ -111,7 +90,7 @@
     <div id="tab-lista" class="tab-content">
       <div class="table-section">
         <div class="table-header">
-          <h2>📝 Vista Lista</h2>
+          <h2>Vista de lista</h2>
         </div>
         <div id="listaView" class="loading">Cargando...</div>
       </div>
@@ -121,7 +100,7 @@
     <div id="tab-calendario" class="tab-content">
       <div class="calendar-container">
         <div class="calendar-header">
-          <h2 class="calendar-title">📅 Calendario</h2>
+          <h2 class="calendar-title">Calendario</h2>
         </div>
         <div class="calendar-legend" id="calendarLegend"></div>
         <div class="calendar-grid" id="calendarGrid"></div>
@@ -144,7 +123,7 @@
     <div id="tab-estadisticas" class="tab-content">
       <div class="table-section">
         <div class="table-header">
-          <h2>📈 Estadísticas del Mes</h2>
+          <h2>Estadísticas del mes</h2>
         </div>
         <div id="estadisticasView" class="loading">Calculando métricas...</div>
       </div>
@@ -154,7 +133,7 @@
     <div id="tab-historico" class="tab-content">
       <div class="table-section">
         <div class="table-header">
-          <h2>📜 Histórico de Serenatas Realizadas</h2>
+          <h2>Histórico de reservas</h2>
         </div>
         <div id="monthResumeContainer"></div>
         <div id="historicoView">
@@ -162,6 +141,23 @@
         </div>
       </div>
     </div>
+
+  <details class="overview-details" id="statsDetails">
+    <summary>Resumen del mes</summary>
+    <div class="stats-bar">
+      <div class="stats-icons" id="statsIcons"></div>
+    </div>
+  </details>
+
+  <details class="upcoming-section" id="upcomingSection">
+    <summary class="upcoming-header">
+      <span id="upcomingTitle">Próximas fechas con eventos</span>
+      <span class="date-range" id="dateRange"></span>
+    </summary>
+    <div class="upcoming-cards" id="upcomingCards">
+      <div class="loading">Cargando próximos eventos...</div>
+    </div>
+  </details>
   </div>
 
   <!-- MODAL DETALLE -->
