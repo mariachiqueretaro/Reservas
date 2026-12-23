@@ -51,18 +51,34 @@ assert.equal(databaseEvent.valorCobrarCliente, '');
 
 const privateDatabaseEvent = vm.runInContext(`databaseRowToEvent({
   id: 'event-private',
+  created_by: 'owner-1',
   fecha: '2026-12-22',
   hora: '19:30',
   lugar: 'Querétaro',
-  cliente_contacto: '555-0100',
-  valor_evento: 300000,
-  abono_cliente: 50000,
-  valor_cobrar_cliente: 250000
+  event_private_details: {
+    cliente_contacto: '555-0100',
+    valor_evento: 300000,
+    abono_cliente: 50000,
+    valor_cobrar_cliente: 250000
+  }
 })`, context);
+assert.equal(privateDatabaseEvent.createdBy, 'owner-1');
 assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
 assert.equal(privateDatabaseEvent.valorEvento, '300000');
 assert.equal(privateDatabaseEvent.abonoCliente, '50000');
 assert.equal(privateDatabaseEvent.valorCobrarCliente, '250000');
+
+const privateDetailsHidden = vm.runInContext(`databaseRowToEvent({
+  id: 'event-owned-by-someone-else',
+  fecha: '2026-12-22',
+  hora: '19:30',
+  lugar: 'Querétaro',
+  event_private_details: null,
+  cliente_contacto: 'legacy-column-value',
+  valor_evento: 300000
+})`, context);
+assert.equal(privateDetailsHidden.clienteContacto, '');
+assert.equal(privateDetailsHidden.valorEvento, '');
 
 context.eventForm = {elements: {
   fecha: {value: '2026-12-23'},

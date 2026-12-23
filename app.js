@@ -3,7 +3,7 @@
     // ========================================
     const SHEETS_CONFIG = {};
 const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_musicos,trans_pago,avisos';
-const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente';
+    const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente)';
 
     const PERSON_COLORS = {
       'tatan': '#2c912c', 'cacho': '#ce843b',
@@ -63,6 +63,7 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
 
           monthLoadRequestId++;
           allEvents.forEach(event => {
+            event.createdBy = null;
             event.clienteContacto = '';
             event.valorEvento = '';
             event.abonoCliente = '';
@@ -1901,6 +1902,35 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
         ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate())
         : monthStart;
       const defaultDate = event ? eventDate : today;
+      const privateFieldsSection = !event || event.createdBy === currentUser.id
+        ? `
+          <div class="form-field-wide private-fields-heading">
+            <strong>Datos privados del cliente</strong>
+            <span>Solo la cuenta que creó la reserva puede verlos.</span>
+          </div>
+          <label class="form-field">
+            <span>Contacto del cliente</span>
+            <input name="clienteContacto" type="text" maxlength="180" autocomplete="tel" value="${escapeHtml(event?.clienteContacto || '')}">
+          </label>
+          <label class="form-field">
+            <span>Valor del evento (COP)</span>
+            <input name="valorEvento" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorEvento ?? '')}">
+          </label>
+          <label class="form-field">
+            <span>Abono del cliente (COP)</span>
+            <input name="abonoCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.abonoCliente ?? '')}">
+          </label>
+          <label class="form-field">
+            <span>Valor a cobrar al cliente (COP)</span>
+            <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
+          </label>
+        `
+        : `
+          <div class="form-field-wide private-fields-heading">
+            <strong>Datos privados</strong>
+            <span>Solo la cuenta que creó esta reserva puede verlos o editarlos.</span>
+          </div>
+        `;
       const body = openModal(event ? 'Editar evento' : 'Agregar evento');
       body.innerHTML = `
         <form id="eventForm" class="event-form">
@@ -1941,26 +1971,7 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
               <span>Avisos</span>
               <textarea name="avisos" maxlength="1000" rows="2">${escapeHtml(event?.avisos || '')}</textarea>
             </label>
-            <div class="form-field-wide private-fields-heading">
-              <strong>Datos privados del cliente</strong>
-              <span>Solo visibles para usuarios con sesión iniciada.</span>
-            </div>
-            <label class="form-field">
-              <span>Contacto del cliente</span>
-              <input name="clienteContacto" type="text" maxlength="180" autocomplete="tel" value="${escapeHtml(event?.clienteContacto || '')}">
-            </label>
-            <label class="form-field">
-              <span>Valor del evento (COP)</span>
-              <input name="valorEvento" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorEvento ?? '')}">
-            </label>
-            <label class="form-field">
-              <span>Abono del cliente (COP)</span>
-              <input name="abonoCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.abonoCliente ?? '')}">
-            </label>
-            <label class="form-field">
-              <span>Valor a cobrar al cliente (COP)</span>
-              <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
-            </label>
+            ${privateFieldsSection}
           </div>
           <div class="form-error" id="formError" role="alert" aria-live="polite"></div>
           <div class="form-actions">
@@ -1983,6 +1994,26 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
     const eventFormToDatabase = form => window.ReservasEventData.eventFormToDatabase(form);
     const privateEventFormToDatabase = form => window.ReservasEventData.privateEventFormToDatabase(form);
 
+    async function savePrivateEventDetails(eventId, details) {
+      if (Object.values(details).every(value => value === null)) {
+        const {error} = await supabaseClient
+          .from('event_private_details')
+          .delete()
+          .eq('event_id', eventId);
+        if (error) throw error;
+        return;
+      }
+
+      const {error} = await supabaseClient
+        .from('event_private_details')
+        .upsert({
+          event_id: eventId,
+          owner_id: currentUser.id,
+          ...details
+        }, {onConflict: 'event_id'});
+      if (error) throw error;
+    }
+
     async function saveEvent(form) {
       if (!currentUser || !supabaseClient) return;
       const errorBox = form.querySelector('#formError');
@@ -2002,17 +2033,37 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
         return;
       }
 
-      const payload = {
-        ...eventFormToDatabase(form),
-        ...privateEventFormToDatabase(form)
-      };
+      const payload = eventFormToDatabase(form);
+      const privatePayload = form.elements.clienteContacto
+        ? privateEventFormToDatabase(form)
+        : null;
+      const isNewEvent = !activeEventId;
       submit.disabled = true;
       errorBox.textContent = '';
       try {
-        const result = activeEventId
+        const result = !isNewEvent
           ? await supabaseClient.from('events').update(payload).eq('id', activeEventId).select('id').single()
           : await supabaseClient.from('events').insert(payload).select('id').single();
         if (result.error) throw result.error;
+        if (privatePayload) {
+          try {
+            await savePrivateEventDetails(result.data.id, privatePayload);
+          } catch (privateError) {
+            if (isNewEvent) {
+              const {error: rollbackError} = await supabaseClient
+                .from('events')
+                .delete()
+                .eq('id', result.data.id);
+              if (rollbackError) {
+                throw new Error(
+                  `No se guardaron los datos privados (${privateError.message}) y no se pudo revertir el evento (${rollbackError.message}).`
+                );
+              }
+              throw new Error(`No se guardó el evento porque falló el guardado privado: ${privateError.message}`);
+            }
+            throw new Error(`El evento se guardó, pero fallaron sus datos privados: ${privateError.message}`);
+          }
+        }
         closeModal();
         await refreshAvailableMonths(false);
         const [year, month] = payload.fecha.split('-').map(Number);
@@ -2080,7 +2131,7 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
         </div>
       ` : '';
 
-      const privateRows = currentUser ? [
+      const privateRows = currentUser?.id === event.createdBy ? [
         event.clienteContacto
           ? `<div class="modal-row"><div class="modal-icon">📞</div><div class="modal-content-wrapper"><div class="modal-label">CONTACTO DEL CLIENTE</div><div class="modal-value">${escapeHtml(event.clienteContacto)}</div></div></div>`
           : '',

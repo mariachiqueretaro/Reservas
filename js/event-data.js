@@ -3,8 +3,12 @@
 
   function databaseRowToEvent(row) {
     const date = new Date(`${row.fecha}T12:00:00`);
+    const privateDetails = Array.isArray(row.event_private_details)
+      ? row.event_private_details[0] || {}
+      : row.event_private_details || {};
     return {
       id: row.id,
+      createdBy: row.created_by || null,
       fecha: date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
       dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
       hora: dateUtils.formatTimeForDisplay(row.hora),
@@ -15,10 +19,10 @@
       pago: String(row.pago ?? 0),
       numMusicos: String(row.num_musicos ?? 0),
       transPago: String(row.trans_pago ?? 0),
-      clienteContacto: row.cliente_contacto || '',
-      valorEvento: row.valor_evento == null ? '' : String(row.valor_evento),
-      abonoCliente: row.abono_cliente == null ? '' : String(row.abono_cliente),
-      valorCobrarCliente: row.valor_cobrar_cliente == null ? '' : String(row.valor_cobrar_cliente),
+      clienteContacto: privateDetails.cliente_contacto || '',
+      valorEvento: privateDetails.valor_evento == null ? '' : String(privateDetails.valor_evento),
+      abonoCliente: privateDetails.abono_cliente == null ? '' : String(privateDetails.abono_cliente),
+      valorCobrarCliente: privateDetails.valor_cobrar_cliente == null ? '' : String(privateDetails.valor_cobrar_cliente),
       avisos: row.avisos || ''
     };
   }
