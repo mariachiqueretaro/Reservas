@@ -177,6 +177,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       const authStatus = document.getElementById('authStatus');
       const loginButton = document.getElementById('loginButton');
       const logoutButton = document.getElementById('logoutButton');
+      const inviteUserButton = document.getElementById('inviteUserButton');
       const addEventButton = document.getElementById('addEventButton');
       const shareAgendaButton = document.getElementById('shareAgendaButton');
       if (!authStatus) return;
@@ -186,6 +187,11 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         : 'Solo lectura';
       loginButton.hidden = Boolean(currentUser);
       logoutButton.hidden = !currentUser;
+      inviteUserButton.hidden = !isEventAdmin;
+      inviteUserButton.disabled = !isEventAdmin || !supabaseClient;
+      inviteUserButton.title = isEventAdmin
+        ? 'Invitar un usuario a la agenda'
+        : 'Solo el administrador puede invitar usuarios';
       addEventButton.disabled = !currentUser || !supabaseClient;
       addEventButton.title = currentUser ? 'Agregar un evento' : 'Inicia sesión para agregar eventos';
       if (shareAgendaButton) {
@@ -1848,6 +1854,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       document.getElementById('shareAgendaButton')?.addEventListener('click', prepareAgendaShare);
       document.getElementById('loginButton')?.addEventListener('click', showLoginForm);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
+      document.getElementById('inviteUserButton')?.addEventListener('click', showInviteUserForm);
       document.getElementById('addEventButton')?.addEventListener('click', () => openEventForm());
       document.getElementById('modalBody')?.addEventListener('submit', (event) => {
         if (event.target.id === 'loginForm') {
@@ -1856,6 +1863,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         } else if (event.target.id === 'eventForm') {
           event.preventDefault();
           saveEvent(event.target);
+        } else if (event.target.id === 'inviteUserForm') {
+          event.preventDefault();
+          inviteUser(event.target);
         }
       });
       document.getElementById('modalBody')?.addEventListener('click', (event) => {
@@ -1931,6 +1941,70 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         </form>
       `;
       body.querySelector('input')?.focus();
+    }
+
+    function showInviteUserForm() {
+      if (!currentUser || !isEventAdmin) {
+        showBackendStatus('Solo el administrador puede invitar usuarios.', 'warning');
+        return;
+      }
+
+      const body = openModal('Invitar usuario');
+      body.innerHTML = `
+        <form id="inviteUserForm" class="event-form">
+          <p class="form-help">Enviaremos un enlace de invitación para que esta persona configure su contraseña. La cuenta tendrá permisos normales y solo podrá gestionar sus propias reservas.</p>
+          <label class="form-field">
+            <span>Correo electrónico</span>
+            <input name="email" type="email" maxlength="254" autocomplete="email" required>
+          </label>
+          <div class="form-error" id="inviteError" role="alert" aria-live="polite"></div>
+          <div class="form-help" id="inviteSuccess" role="status" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
+            <button type="submit" class="modal-btn-primary">Enviar invitación</button>
+          </div>
+        </form>
+      `;
+      body.querySelector('input')?.focus();
+    }
+
+    async function inviteUser(form) {
+      if (!currentUser || !isEventAdmin || !supabaseClient) {
+        showBackendStatus('Solo el administrador puede invitar usuarios.', 'warning');
+        return;
+      }
+
+      const email = form.elements.email.value.trim().toLowerCase();
+      const errorBox = form.querySelector('#inviteError');
+      const successBox = form.querySelector('#inviteSuccess');
+      const submit = form.querySelector('[type="submit"]');
+      errorBox.textContent = '';
+      successBox.textContent = '';
+      if (!form.reportValidity()) return;
+
+      submit.disabled = true;
+      try {
+        const {data, error} = await supabaseClient.functions.invoke('admin-invite-user', {
+          body: {email}
+        });
+        if (error) {
+          if (error.context instanceof Response) {
+            const responseBody = await error.context.clone().json();
+            if (responseBody && typeof responseBody.error === 'string') {
+              throw new Error(responseBody.error);
+            }
+          }
+          throw error;
+        }
+
+        successBox.textContent = `Se envió la invitación a ${data?.email || email}.`;
+        form.reset();
+      } catch (error) {
+        console.error('Error enviando invitación:', error);
+        errorBox.textContent = `No fue posible enviar la invitación: ${error.message}`;
+      } finally {
+        submit.disabled = false;
+      }
     }
 
     async function login(form) {
