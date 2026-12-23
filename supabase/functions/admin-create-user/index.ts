@@ -6,7 +6,7 @@ export default {
       return Response.json({error: 'Método no permitido.'}, {status: 405});
     }
 
-    const userId = userClaims?.sub;
+    const userId = userClaims?.id;
     if (typeof userId !== 'string') {
       return Response.json({error: 'Inicia sesión para crear usuarios.'}, {status: 401});
     }
