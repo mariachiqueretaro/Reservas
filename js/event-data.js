@@ -3,6 +3,13 @@
 
   function databaseRowToEvent(row) {
     const date = new Date(`${row.fecha}T12:00:00`);
+    const pagoMusico = row.pago_musico == null ? '' : String(row.pago_musico);
+    const numMusicos = String(row.num_musicos ?? 0);
+    const totalMusicianPay = calculateTotalMusicianPay({
+      pagoMusico,
+      numMusicos,
+      pago: row.pago
+    });
     const privateDetails = Array.isArray(row.event_private_details)
       ? row.event_private_details[0] || {}
       : row.event_private_details || {};
@@ -19,9 +26,9 @@
       notas: row.notas || '',
       lugar: row.lugar || '',
       encargado: row.encargado || '',
-      pago: String(row.pago ?? 0),
-      pagoMusico: row.pago_musico == null ? '' : String(row.pago_musico),
-      numMusicos: String(row.num_musicos ?? 0),
+      pago: String(totalMusicianPay ?? row.pago ?? 0),
+      pagoMusico,
+      numMusicos,
       transPago: String(row.trans_pago ?? 0),
       clienteContacto: privateDetails.cliente_contacto || '',
       valorEvento: privateDetails.valor_evento == null ? '' : String(privateDetails.valor_evento),
@@ -89,13 +96,31 @@
     return value - costs.reduce((total, cost) => total + cost, 0);
   }
 
+  function calculateTotalMusicianPay(event) {
+    if (!event) return null;
+    if (event.pagoMusico != null && String(event.pagoMusico).trim() !== '') {
+      const rate = Number(event.pagoMusico);
+      const count = Number(event.numMusicos);
+      if (!Number.isFinite(rate) || rate < 0 || !Number.isInteger(count) || count < 0) {
+        return null;
+      }
+      return rate * count;
+    }
+
+    if (event.pago == null || String(event.pago).trim() === '') return 0;
+    const total = Number(event.pago);
+    return Number.isFinite(total) && total >= 0 ? total : null;
+  }
+
   function calculateEventUtilityForEvent(event) {
     if (!event) return null;
     const hasMusicianRate = event.pagoMusico != null && event.pagoMusico !== '';
     if (hasMusicianRate && Number(event.numMusicos) <= 0) return null;
+    const totalMusicianPay = calculateTotalMusicianPay(event);
+    if (totalMusicianPay === null) return null;
     return calculateEventUtility(
       event.valorEvento,
-      [event.pago, event.pagoSonido, event.transPago, event.gastoExtra]
+      [totalMusicianPay, event.pagoSonido, event.transPago, event.gastoExtra]
     );
   }
 
@@ -292,6 +317,7 @@
     eventFormToDatabase,
     privateEventFormToDatabase,
     calculateEventUtility,
+    calculateTotalMusicianPay,
     calculateEventUtilityForEvent,
     summarizeEventUtilities,
     canManageEvent,

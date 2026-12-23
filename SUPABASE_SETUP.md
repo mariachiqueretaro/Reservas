@@ -22,7 +22,7 @@ Al iniciar sesión, **Mi perfil** muestra las reservas creadas por esa cuenta, s
 
 Solo la cuenta administradora ve la utilidad estimada del encargado: el total del mes y el desglose por encargado están en **Estadísticas**, y cada evento muestra su utilidad en el detalle. Se calcula como valor del evento menos pago total de músicos, sonido, transporte y gasto extra; no confirma por sí mismo que el cliente ya haya pagado.
 
-Vuelve a ejecutar el esquema actualizado para crear los campos privados de sonido y gasto extra, la tarifa por músico y las restricciones para los datos obligatorios. El total histórico `pago` se conserva; la nueva tarifa por músico se guarda por separado.
+Vuelve a ejecutar el esquema actualizado para crear los campos privados de sonido y gasto extra, la tarifa por músico y las restricciones para los datos obligatorios. El total de músicos se calcula como tarifa individual por cantidad; para eventos históricos sin tarifa individual se conserva el total guardado en `pago`.
 
 Antes de crear usuarios desde la aplicación, ejecuta el `schema.sql` actualizado en Supabase. Además de aplicar políticas RLS, impide que una cuenta con contraseña temporal consulte o modifique la agenda hasta cambiarla. El esquema es idempotente.
 

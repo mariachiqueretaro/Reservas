@@ -82,6 +82,7 @@ const privateDatabaseEvent = vm.runInContext(`databaseRowToEvent({
   }
 })`, context);
 assert.equal(privateDatabaseEvent.createdBy, 'owner-1');
+assert.equal(privateDatabaseEvent.pago, '560000');
 assert.equal(privateDatabaseEvent.pagoMusico, '70000');
 assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
 assert.equal(privateDatabaseEvent.valorEvento, '300000');
@@ -257,6 +258,24 @@ assert.equal(
 assert.equal(
   vm.runInContext(`window.ReservasEventData.calculateEventUtility('', [70000, 0, 0, 0])`, context),
   null
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.calculateTotalMusicianPay({
+      pago: '70000', pagoMusico: '70000', numMusicos: '8'
+    })`,
+    context
+  ),
+  560000
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.calculateTotalMusicianPay({
+      pago: '150000', pagoMusico: '', numMusicos: '8'
+    })`,
+    context
+  ),
+  150000
 );
 
 const validForm = {
@@ -507,7 +526,7 @@ context.utilityEvents = [
     valorEvento: '800000',
     pagoMusico: '70000',
     numMusicos: '8',
-    pago: '560000',
+    pago: '70000',
     pagoSonido: '20000',
     transPago: '50000',
     gastoExtra: '10000'
@@ -517,7 +536,7 @@ context.utilityEvents = [
     valorEvento: '300000',
     pagoMusico: '70000',
     numMusicos: '2',
-    pago: '140000',
+    pago: '70000',
     pagoSonido: '',
     transPago: '20000',
     gastoExtra: '10000'
