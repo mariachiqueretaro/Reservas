@@ -55,8 +55,8 @@
     };
   }
 
-  function isEventOwner(event, user) {
-    return Boolean(event?.createdBy && user?.id && event.createdBy === user.id);
+  function canManageEvent(event, user, isAdmin = false) {
+    return Boolean(event && user?.id && (isAdmin === true || event.createdBy === user.id));
   }
 
   function validateEventForm(form) {
@@ -200,7 +200,7 @@
     databaseRowToEvent,
     eventFormToDatabase,
     privateEventFormToDatabase,
-    isEventOwner,
+    canManageEvent,
     validateEventForm,
     filterFutureReservations,
     formatAgendaText

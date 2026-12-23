@@ -20,6 +20,56 @@ alter table public.events
 alter table public.events
   alter column created_by set default auth.uid();
 
+create table if not exists public.event_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+
+alter table public.event_admins enable row level security;
+revoke all on public.event_admins from anon, public, authenticated;
+grant select on public.event_admins to authenticated;
+
+drop policy if exists "Users can read their own admin status" on public.event_admins;
+create policy "Users can read their own admin status"
+  on public.event_admins for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create or replace function public.is_event_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.event_admins
+    where user_id = (select auth.uid())
+  );
+$$;
+
+revoke all on function public.is_event_admin() from public, anon, authenticated;
+grant execute on function public.is_event_admin() to authenticated;
+
+do $$
+declare
+  admin_user_id uuid;
+begin
+  select id into admin_user_id
+  from auth.users
+  where lower(email) = lower('mariachiqueretarooriente@gmail.com')
+    and deleted_at is null
+  limit 1;
+
+  if admin_user_id is null then
+    raise exception 'Create the Supabase Auth user mariachiqueretarooriente@gmail.com before applying this schema.';
+  end if;
+
+  insert into public.event_admins (user_id)
+  values (admin_user_id)
+  on conflict (user_id) do nothing;
+end;
+$$;
+
 create table if not exists public.event_private_details (
   event_id uuid primary key references public.events(id) on delete cascade,
   owner_id uuid references auth.users(id),
@@ -86,80 +136,111 @@ create policy "Authenticated users can create events"
 
 drop policy if exists "Authenticated users can update events" on public.events;
 drop policy if exists "Event creators can update events" on public.events;
-create policy "Event creators can update events"
+drop policy if exists "Event creators and admins can update events" on public.events;
+create policy "Event creators and admins can update events"
   on public.events for update
   to authenticated
-  using ((select auth.uid()) = created_by)
-  with check ((select auth.uid()) = created_by);
+  using ((select auth.uid()) = created_by or public.is_event_admin())
+  with check ((select auth.uid()) = created_by or public.is_event_admin());
 
 drop policy if exists "Authenticated users can delete events" on public.events;
 drop policy if exists "Event creators can delete events" on public.events;
-create policy "Event creators can delete events"
+drop policy if exists "Event creators and admins can delete events" on public.events;
+create policy "Event creators and admins can delete events"
   on public.events for delete
   to authenticated
-  using ((select auth.uid()) = created_by);
+  using ((select auth.uid()) = created_by or public.is_event_admin());
 
 alter table public.event_private_details enable row level security;
 revoke all on public.event_private_details from anon, public, authenticated;
 grant select, insert, update, delete on public.event_private_details to authenticated;
 
 drop policy if exists "Event creators can read private details" on public.event_private_details;
-create policy "Event creators can read private details"
+drop policy if exists "Event creators and admins can read private details" on public.event_private_details;
+create policy "Event creators and admins can read private details"
   on public.event_private_details for select
   to authenticated
   using (
-    owner_id = (select auth.uid())
-    and exists (
-      select 1 from public.events e
-      where e.id = event_id
-        and e.created_by = (select auth.uid())
+    public.is_event_admin()
+    or (
+      owner_id = (select auth.uid())
+      and exists (
+        select 1 from public.events e
+        where e.id = event_id
+          and e.created_by = (select auth.uid())
+      )
     )
   );
 
 drop policy if exists "Event creators can insert private details" on public.event_private_details;
-create policy "Event creators can insert private details"
+drop policy if exists "Event creators and admins can insert private details" on public.event_private_details;
+create policy "Event creators and admins can insert private details"
   on public.event_private_details for insert
   to authenticated
   with check (
-    owner_id = (select auth.uid())
-    and exists (
+    exists (
       select 1 from public.events e
       where e.id = event_id
-        and e.created_by = (select auth.uid())
+        and (
+          (
+            public.is_event_admin()
+            and owner_id = coalesce(e.created_by, (select auth.uid()))
+          )
+          or (
+            owner_id = (select auth.uid())
+            and e.created_by = (select auth.uid())
+          )
+        )
     )
   );
 
 drop policy if exists "Event creators can update private details" on public.event_private_details;
-create policy "Event creators can update private details"
+drop policy if exists "Event creators and admins can update private details" on public.event_private_details;
+create policy "Event creators and admins can update private details"
   on public.event_private_details for update
   to authenticated
   using (
-    owner_id = (select auth.uid())
-    and exists (
-      select 1 from public.events e
-      where e.id = event_id
-        and e.created_by = (select auth.uid())
+    public.is_event_admin()
+    or (
+      owner_id = (select auth.uid())
+      and exists (
+        select 1 from public.events e
+        where e.id = event_id
+          and e.created_by = (select auth.uid())
+      )
     )
   )
   with check (
-    owner_id = (select auth.uid())
-    and exists (
+    exists (
       select 1 from public.events e
       where e.id = event_id
-        and e.created_by = (select auth.uid())
+        and (
+          (
+            public.is_event_admin()
+            and owner_id = coalesce(e.created_by, (select auth.uid()))
+          )
+          or (
+            owner_id = (select auth.uid())
+            and e.created_by = (select auth.uid())
+          )
+        )
     )
   );
 
 drop policy if exists "Event creators can delete private details" on public.event_private_details;
-create policy "Event creators can delete private details"
+drop policy if exists "Event creators and admins can delete private details" on public.event_private_details;
+create policy "Event creators and admins can delete private details"
   on public.event_private_details for delete
   to authenticated
   using (
-    owner_id = (select auth.uid())
-    and exists (
-      select 1 from public.events e
-      where e.id = event_id
-        and e.created_by = (select auth.uid())
+    public.is_event_admin()
+    or (
+      owner_id = (select auth.uid())
+      and exists (
+        select 1 from public.events e
+        where e.id = event_id
+          and e.created_by = (select auth.uid())
+      )
     )
   );
 

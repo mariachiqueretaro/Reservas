@@ -21,6 +21,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     let monthLoadRequestId = 0;
     let supabaseClient = null;
     let currentUser = null;
+    let isEventAdmin = false;
     let activeEventId = null;
     let preparedAgendaText = '';
 
@@ -55,11 +56,22 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         if (error) throw error;
 
         currentUser = data.session?.user || null;
+        if (currentUser) {
+          try {
+            await refreshEventAdminStatus(currentUser);
+          } catch (adminError) {
+            reportEventAdminStatusError(adminError);
+          }
+        }
         supabaseClient.auth.onAuthStateChange((_event, session) => {
           const previousUserId = currentUser?.id;
           currentUser = session?.user || null;
+          if (previousUserId === currentUser?.id) {
+            updateAuthControls();
+            return;
+          }
+          isEventAdmin = false;
           updateAuthControls();
-          if (previousUserId === currentUser?.id) return;
 
           monthLoadRequestId++;
           allEvents.forEach(event => {
@@ -74,6 +86,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
           if (SHEETS_CONFIG[currentMonth]) {
             setTimeout(() => loadMonthData(currentMonth), 0);
           }
+          if (currentUser) {
+            const user = currentUser;
+            setTimeout(() => {
+              refreshEventAdminStatus(user).catch(reportEventAdminStatusError);
+            }, 0);
+          }
         });
 
         updateAuthControls();
@@ -83,6 +101,31 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         updateAuthControls();
         showBackendStatus(`No fue posible conectar con Supabase: ${error.message}`, 'error');
       }
+    }
+
+    async function refreshEventAdminStatus(user) {
+      if (!user || !supabaseClient) return;
+      const {data, error} = await supabaseClient
+        .from('event_admins')
+        .select('user_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (error) throw error;
+      if (currentUser?.id === user.id) {
+        isEventAdmin = Boolean(data);
+        updateAuthControls();
+        const event = allEvents.find(item => item.id === activeEventId);
+        const modal = document.getElementById('eventModal');
+        if (event && modal?.classList.contains('active') &&
+            !modal.classList.contains('form-modal-active')) {
+          renderEventDetails(event);
+        }
+      }
+    }
+
+    function reportEventAdminStatusError(error) {
+      console.error('Error verificando el rol de administrador:', error);
+      showBackendStatus(`No fue posible verificar el rol de administrador: ${error.message}`, 'error');
     }
 
     async function refreshAvailableMonths(loadSelected = true) {
@@ -138,7 +181,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       const shareAgendaButton = document.getElementById('shareAgendaButton');
       if (!authStatus) return;
 
-      authStatus.textContent = currentUser ? currentUser.email : 'Solo lectura';
+      authStatus.textContent = currentUser
+        ? `${currentUser.email}${isEventAdmin ? ' · Administrador' : ''}`
+        : 'Solo lectura';
       loginButton.hidden = Boolean(currentUser);
       logoutButton.hidden = !currentUser;
       addEventButton.disabled = !currentUser || !supabaseClient;
@@ -1890,7 +1935,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         showLoginForm();
         return;
       }
-      if (event && !window.ReservasEventData.isEventOwner(event, currentUser)) {
+      if (event && !window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin)) {
         renderEventDetails(event);
         return;
       }
@@ -1906,11 +1951,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate())
         : monthStart;
       const defaultDate = event ? eventDate : today;
-      const privateFieldsSection = !event || event.createdBy === currentUser.id
+      const privateFieldsSection = !event ||
+        window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin)
         ? `
           <div class="form-field-wide private-fields-heading">
             <strong>Datos privados del cliente</strong>
-            <span>Solo la cuenta que creó la reserva puede verlos.</span>
+            <span>Solo el creador o el administrador puede verlos.</span>
           </div>
           <label class="form-field">
             <span>Contacto del cliente</span>
@@ -1998,7 +2044,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     const eventFormToDatabase = form => window.ReservasEventData.eventFormToDatabase(form);
     const privateEventFormToDatabase = form => window.ReservasEventData.privateEventFormToDatabase(form);
 
-    async function savePrivateEventDetails(eventId, details) {
+    async function savePrivateEventDetails(eventId, ownerId, details) {
       if (Object.values(details).every(value => value === null)) {
         const {error} = await supabaseClient
           .from('event_private_details')
@@ -2012,7 +2058,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         .from('event_private_details')
         .upsert({
           event_id: eventId,
-          owner_id: currentUser.id,
+          owner_id: ownerId,
           ...details
         }, {onConflict: 'event_id'});
       if (error) throw error;
@@ -2023,11 +2069,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       const errorBox = form.querySelector('#formError');
       const submit = form.querySelector('[type="submit"]');
       errorBox.textContent = '';
-      if (activeEventId && !window.ReservasEventData.isEventOwner(
-        allEvents.find(event => event.id === activeEventId),
-        currentUser
-      )) {
-        errorBox.textContent = 'Solo la cuenta que creó esta reserva puede modificarla.';
+      const eventToEdit = activeEventId
+        ? allEvents.find(event => event.id === activeEventId)
+        : null;
+      if (activeEventId &&
+          !window.ReservasEventData.canManageEvent(eventToEdit, currentUser, isEventAdmin)) {
+        errorBox.textContent = 'Solo el creador o el administrador puede modificar esta reserva.';
         return;
       }
       if (!form.reportValidity()) return;
@@ -2058,7 +2105,8 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         if (result.error) throw result.error;
         if (privatePayload) {
           try {
-            await savePrivateEventDetails(result.data.id, privatePayload);
+            const ownerId = eventToEdit?.createdBy || currentUser.id;
+            await savePrivateEventDetails(result.data.id, ownerId, privatePayload);
           } catch (privateError) {
             if (isNewEvent) {
               const {error: rollbackError} = await supabaseClient
@@ -2094,11 +2142,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
 
     async function deleteEvent(id) {
       if (!currentUser || !supabaseClient || !id) return;
-      if (!window.ReservasEventData.isEventOwner(
+      if (!window.ReservasEventData.canManageEvent(
         allEvents.find(event => event.id === id),
-        currentUser
+        currentUser,
+        isEventAdmin
       )) {
-        showBackendStatus('Solo la cuenta que creó esta reserva puede eliminarla.', 'warning');
+        showBackendStatus('Solo el creador o el administrador puede eliminar esta reserva.', 'warning');
         return;
       }
       if (!window.confirm('¿Eliminar este evento? Esta acción no se puede deshacer.')) return;
@@ -2149,7 +2198,11 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         </div>
       ` : '';
 
-      const privateRows = currentUser?.id === event.createdBy ? [
+      const privateRows = window.ReservasEventData.canManageEvent(
+        event,
+        currentUser,
+        isEventAdmin
+      ) ? [
         event.clienteContacto
           ? `<div class="modal-row"><div class="modal-icon">📞</div><div class="modal-content-wrapper"><div class="modal-label">CONTACTO DEL CLIENTE</div><div class="modal-value">${escapeHtml(event.clienteContacto)}</div></div></div>`
           : '',
@@ -2176,7 +2229,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO EVENTO</div><div class="modal-value money-event">${formatMoney(event.pago)}</div></div></div>` +
         privateRows +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
-        `<div class="form-actions event-detail-actions">${window.ReservasEventData.isEventOwner(event, currentUser) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
+        `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
     }
 
     // ========================================

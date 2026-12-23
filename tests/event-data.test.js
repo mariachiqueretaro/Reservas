@@ -69,21 +69,28 @@ assert.equal(privateDatabaseEvent.abonoCliente, '50000');
 assert.equal(privateDatabaseEvent.valorCobrarCliente, '250000');
 assert.equal(
   vm.runInContext(
-    `window.ReservasEventData.isEventOwner({createdBy: 'owner-1'}, {id: 'owner-1'})`,
+    `window.ReservasEventData.canManageEvent({createdBy: 'owner-1'}, {id: 'owner-1'})`,
     context
   ),
   true
 );
 assert.equal(
   vm.runInContext(
-    `window.ReservasEventData.isEventOwner({createdBy: 'owner-1'}, {id: 'other-user'})`,
+    `window.ReservasEventData.canManageEvent({createdBy: 'owner-1'}, {id: 'other-user'})`,
     context
   ),
   false
 );
 assert.equal(
-  vm.runInContext(`window.ReservasEventData.isEventOwner({}, {id: 'other-user'})`, context),
+  vm.runInContext(`window.ReservasEventData.canManageEvent({}, {id: 'other-user'})`, context),
   false
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.canManageEvent({createdBy: 'owner-1'}, {id: 'admin-1'}, true)`,
+    context
+  ),
+  true
 );
 
 const privateDetailsHidden = vm.runInContext(`databaseRowToEvent({
