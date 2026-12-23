@@ -166,17 +166,29 @@ const agendaText = vm.runInContext(
   'window.ReservasEventData.formatAgendaText(futureReservations)',
   context
 );
-assert(agendaText.includes('DICIEMBRE DE 2026'));
-assert(agendaText.includes('ENERO DE 2027'));
+assert(agendaText.startsWith('Miércoles, 23 de diciembre de 2026\n'));
 assert(agendaText.includes('Hoy'));
 assert(agendaText.includes('María'));
-assert(agendaText.includes('Miércoles, 23 de diciembre de 2026'));
-assert(agendaText.includes('7:01 a. m.'));
+assert(agendaText.includes('7:01a. m. 📍Hoy 👤 María'));
+assert(!agendaText.includes(' · '));
+assert(!agendaText.includes('\n\n'));
+assert(!agendaText.includes('🎺 AGENDA'));
 assert(!agendaText.includes('Dato interno'));
 assert(!agendaText.includes('músicos'));
 assert(!agendaText.includes('Llamar al llegar'));
 assert(!agendaText.includes('1000'));
 assert(!agendaText.includes('200'));
+
+context.compactSample = [{
+  fecha: '2026-12-23',
+  hora: '18:30:00',
+  lugar: 'Marinilla',
+  encargado: 'Cacho'
+}];
+assert.equal(
+  vm.runInContext('window.ReservasEventData.formatAgendaText(compactSample)', context),
+  'Miércoles, 23 de diciembre de 2026\n  • 6:30p. m. 📍Marinilla 👤 Cacho'
+);
 
 context.orderReservations = [
   {fecha: '2026-12-24', hora: '20:00:00', lugar: 'Casa', encargado: 'Ximena'},
@@ -193,10 +205,10 @@ assert.equal(
   1
 );
 const reservationOrder = [
-  '• 7:00 p. m. · 📍 Alfa · 👤 Ana',
-  '• 7:00 p. m. · 📍 Alfa · 👤 Zoe',
-  '• 7:00 p. m. · 📍 Zeta · 👤 Andrés',
-  '• 8:00 p. m. · 📍 Casa · 👤 Ximena'
+  '  • 7:00p. m. 📍Alfa 👤 Ana',
+  '  • 7:00p. m. 📍Alfa 👤 Zoe',
+  '  • 7:00p. m. 📍Zeta 👤 Andrés',
+  '  • 8:00p. m. 📍Casa 👤 Ximena'
 ].map(reservation => orderedAgendaText.indexOf(reservation));
 assert(reservationOrder.every((position, index) =>
   position !== -1 && (index === 0 || reservationOrder[index - 1] < position)
