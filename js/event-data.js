@@ -62,6 +62,20 @@
     return Boolean(event && user?.id && (isAdmin === true || event.createdBy === user.id));
   }
 
+  function findSchedulingConflict(events, fecha, hora, excludedEventId = null) {
+    const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hora);
+    if (!timeMatch) return null;
+    const requestedMinutes = (Number(timeMatch[1]) * 60) + Number(timeMatch[2]);
+
+    return events.find(event => {
+      if (event.id === excludedEventId || event.fecha !== fecha) return false;
+      const eventTime = /^([01]\d|2[0-3]):([0-5]\d)/.exec(String(event.hora || '').slice(0, 5));
+      if (!eventTime) return false;
+      const eventMinutes = (Number(eventTime[1]) * 60) + Number(eventTime[2]);
+      return Math.abs(requestedMinutes - eventMinutes) < 30;
+    }) || null;
+  }
+
   function requiresPasswordChange(user) {
     return user?.app_metadata?.must_change_password === true;
   }
@@ -208,6 +222,7 @@
     eventFormToDatabase,
     privateEventFormToDatabase,
     canManageEvent,
+    findSchedulingConflict,
     requiresPasswordChange,
     validateEventForm,
     filterFutureReservations,

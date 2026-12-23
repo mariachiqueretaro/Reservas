@@ -350,4 +350,30 @@ assert(reservationOrder.every((position, index) =>
   position !== -1 && (index === 0 || reservationOrder[index - 1] < position)
 ));
 
+context.scheduleEvents = [
+  {id: 'other', fecha: '2026-12-24', hora: '19:20:00', lugar: 'Centro'},
+  {id: 'far', fecha: '2026-12-24', hora: '21:00:00', lugar: 'Norte'}
+];
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.findSchedulingConflict(scheduleEvents, '2026-12-24', '19:45', null)?.id`,
+    context
+  ),
+  'other'
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.findSchedulingConflict(scheduleEvents, '2026-12-24', '19:45', 'other')`,
+    context
+  ),
+  null
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.findSchedulingConflict(scheduleEvents, '2026-12-24', '20:30', null)`,
+    context
+  ),
+  null
+);
+
 console.log('Event data mapping tests passed.');

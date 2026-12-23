@@ -339,3 +339,46 @@ create trigger set_events_updated_at
 create index if not exists events_fecha_idx on public.events (fecha);
 create index if not exists event_private_details_owner_id_idx
   on public.event_private_details (owner_id);
+
+create or replace function public.prevent_event_schedule_conflict()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  conflict_row public.events%rowtype;
+begin
+  if new.fecha is null or new.hora is null then
+    return new;
+  end if;
+
+  select e.*
+  into conflict_row
+  from public.events e
+  where e.fecha = new.fecha
+    and (tg_op = 'INSERT' or e.id <> new.id)
+    and abs(extract(epoch from (e.hora::time - new.hora::time))) < 1800
+  order by abs(extract(epoch from (e.hora::time - new.hora::time)))
+  limit 1;
+
+  if conflict_row.id is not null then
+    raise exception 'Ya existe una reserva a las % el %. Debe haber al menos 30 minutos de diferencia.',
+      conflict_row.hora, conflict_row.fecha
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.prevent_event_schedule_conflict() from public, anon, authenticated;
+
+drop trigger if exists prevent_event_schedule_conflict on public.events;
+create trigger prevent_event_schedule_conflict
+  before insert or update of fecha, hora
+  on public.events
+  for each row
+  execute function public.prevent_event_schedule_conflict();
+
+create index if not exists events_fecha_hora_idx
+  on public.events (fecha, hora);

@@ -2369,6 +2369,26 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       submit.disabled = true;
       errorBox.textContent = '';
       try {
+        const {data: reservationsOnDate, error: scheduleError} = await supabaseClient
+          .from('events')
+          .select('id,fecha,hora,lugar,encargado')
+          .eq('fecha', payload.fecha);
+        if (scheduleError) throw scheduleError;
+        const conflict = window.ReservasEventData.findSchedulingConflict(
+          reservationsOnDate || [],
+          payload.fecha,
+          payload.hora,
+          isNewEvent ? null : activeEventId
+        );
+        if (conflict) {
+          const conflictTime = window.ReservasDateUtils.formatTimeForDisplay(conflict.hora);
+          const conflictPlace = String(conflict.lugar || '').trim();
+          throw new Error(
+            `Ya existe una reserva a las ${conflictTime}${conflictPlace ? ` en ${conflictPlace}` : ''}. ` +
+            'Debe haber al menos 30 minutos de diferencia.'
+          );
+        }
+
         const result = !isNewEvent
           ? await supabaseClient.from('events').update(payload).eq('id', activeEventId).select('id').single()
           : await supabaseClient.from('events').insert(payload).select('id').single();
