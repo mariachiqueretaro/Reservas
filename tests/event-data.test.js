@@ -44,8 +44,27 @@ assert.equal(databaseEvent.hora, '7:30 PM');
 assert.equal(databaseEvent._timeValue, '19:30');
 assert.equal(databaseEvent.numMusicos, '8');
 assert.equal(databaseEvent.transPago, '50000');
+assert.equal(databaseEvent.clienteContacto, '');
+assert.equal(databaseEvent.valorEvento, '');
+assert.equal(databaseEvent.abonoCliente, '');
+assert.equal(databaseEvent.valorCobrarCliente, '');
 
-const databasePayload = vm.runInContext(`eventFormToDatabase({elements: {
+const privateDatabaseEvent = vm.runInContext(`databaseRowToEvent({
+  id: 'event-private',
+  fecha: '2026-12-22',
+  hora: '19:30',
+  lugar: 'Querétaro',
+  cliente_contacto: '555-0100',
+  valor_evento: 300000,
+  abono_cliente: 50000,
+  valor_cobrar_cliente: 250000
+})`, context);
+assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
+assert.equal(privateDatabaseEvent.valorEvento, '300000');
+assert.equal(privateDatabaseEvent.abonoCliente, '50000');
+assert.equal(privateDatabaseEvent.valorCobrarCliente, '250000');
+
+context.eventForm = {elements: {
   fecha: {value: '2026-12-23'},
   hora: {value: '20:15'},
   lugar: {value: 'Centro'},
@@ -54,8 +73,13 @@ const databasePayload = vm.runInContext(`eventFormToDatabase({elements: {
   avisos: {value: ''},
   pago: {value: '125000'},
   numMusicos: {value: '7'},
-  transPago: {value: '25000'}
-}})`, context);
+  transPago: {value: '25000'},
+  clienteContacto: {value: '  555-0100  '},
+  valorEvento: {value: '300000'},
+  abonoCliente: {value: '50000'},
+  valorCobrarCliente: {value: '250000'}
+}};
+const databasePayload = vm.runInContext('eventFormToDatabase(eventForm)', context);
 
 assert.equal(databasePayload.fecha, '2026-12-23');
 assert.equal(databasePayload.hora, '20:15');
@@ -63,6 +87,29 @@ assert.equal(databasePayload.dia.length > 0, true);
 assert.equal(databasePayload.pago, 125000);
 assert.equal(databasePayload.num_musicos, 7);
 assert.equal(databasePayload.trans_pago, 25000);
+const privateDatabasePayload = vm.runInContext(
+  'window.ReservasEventData.privateEventFormToDatabase(eventForm)',
+  context
+);
+assert.equal(privateDatabasePayload.cliente_contacto, '555-0100');
+assert.equal(privateDatabasePayload.valor_evento, 300000);
+assert.equal(privateDatabasePayload.abono_cliente, 50000);
+assert.equal(privateDatabasePayload.valor_cobrar_cliente, 250000);
+
+context.emptyPrivateForm = {elements: {
+  clienteContacto: {value: ' '},
+  valorEvento: {value: ''},
+  abonoCliente: {value: ''},
+  valorCobrarCliente: {value: ''}
+}};
+const emptyPrivatePayload = vm.runInContext(
+  'window.ReservasEventData.privateEventFormToDatabase(emptyPrivateForm)',
+  context
+);
+assert.equal(emptyPrivatePayload.cliente_contacto, null);
+assert.equal(emptyPrivatePayload.valor_evento, null);
+assert.equal(emptyPrivatePayload.abono_cliente, null);
+assert.equal(emptyPrivatePayload.valor_cobrar_cliente, null);
 
 const validForm = {
   elements: {
@@ -71,7 +118,11 @@ const validForm = {
     lugar: {value: 'Centro'},
     pago: {value: '125000'},
     numMusicos: {value: '7'},
-    transPago: {value: '25000'}
+    transPago: {value: '25000'},
+    clienteContacto: {value: ''},
+    valorEvento: {value: ''},
+    abonoCliente: {value: ''},
+    valorCobrarCliente: {value: ''}
   }
 };
 context.validForm = validForm;
@@ -84,7 +135,11 @@ const invalidForm = {
     lugar: {value: '   '},
     pago: {value: '-1'},
     numMusicos: {value: '2.5'},
-    transPago: {value: 'abc'}
+    transPago: {value: 'abc'},
+    clienteContacto: {value: ''},
+    valorEvento: {value: '-1'},
+    abonoCliente: {value: ''},
+    valorCobrarCliente: {value: ''}
   }
 };
 context.invalidForm = invalidForm;
@@ -95,6 +150,7 @@ assert(validationErrors.some(error => error.field === 'lugar'));
 assert(validationErrors.some(error => error.field === 'pago'));
 assert(validationErrors.some(error => error.field === 'numMusicos'));
 assert(validationErrors.some(error => error.field === 'transPago'));
+assert(validationErrors.some(error => error.field === 'valorEvento'));
 
 const outOfMonthForm = {
   elements: {
@@ -149,6 +205,10 @@ const reservationsForSharing = [
     num_musicos: 5,
     avisos: 'Llamar al llegar',
     notas: 'Dato interno',
+    cliente_contacto: '555-0100',
+    valor_evento: 300000,
+    abono_cliente: 50000,
+    valor_cobrar_cliente: 250000,
     pago: 1000,
     trans_pago: 200
   },
@@ -177,6 +237,10 @@ assert(!agendaText.includes('🎺 AGENDA'));
 assert(!agendaText.includes('Dato interno'));
 assert(!agendaText.includes('músicos'));
 assert(!agendaText.includes('Llamar al llegar'));
+assert(!agendaText.includes('555-0100'));
+assert(!agendaText.includes('300000'));
+assert(!agendaText.includes('50000'));
+assert(!agendaText.includes('250000'));
 assert(!agendaText.includes('1000'));
 assert(!agendaText.includes('200'));
 

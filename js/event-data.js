@@ -15,6 +15,10 @@
       pago: String(row.pago ?? 0),
       numMusicos: String(row.num_musicos ?? 0),
       transPago: String(row.trans_pago ?? 0),
+      clienteContacto: row.cliente_contacto || '',
+      valorEvento: row.valor_evento == null ? '' : String(row.valor_evento),
+      abonoCliente: row.abono_cliente == null ? '' : String(row.abono_cliente),
+      valorCobrarCliente: row.valor_cobrar_cliente == null ? '' : String(row.valor_cobrar_cliente),
       avisos: row.avisos || ''
     };
   }
@@ -33,6 +37,17 @@
       pago: Number(form.elements.pago.value || 0),
       num_musicos: Number(form.elements.numMusicos.value || 0),
       trans_pago: Number(form.elements.transPago.value || 0)
+    };
+  }
+
+  function privateEventFormToDatabase(form) {
+    const fields = form.elements;
+    const optionalAmount = value => value.trim() === '' ? null : Number(value);
+    return {
+      cliente_contacto: fields.clienteContacto.value.trim() || null,
+      valor_evento: optionalAmount(fields.valorEvento.value),
+      abono_cliente: optionalAmount(fields.abonoCliente.value),
+      valor_cobrar_cliente: optionalAmount(fields.valorCobrarCliente.value)
     };
   }
 
@@ -84,6 +99,21 @@
     const musicians = musiciansValue === '' ? 0 : Number(musiciansValue);
     if (!Number.isSafeInteger(musicians) || musicians < 0) {
       errors.push({field: 'numMusicos', message: 'El número de músicos debe ser un entero mayor o igual a cero.'});
+    }
+
+    [
+      ['valorEvento', 'El valor del evento debe ser un número mayor o igual a cero.'],
+      ['abonoCliente', 'El abono del cliente debe ser un número mayor o igual a cero.'],
+      ['valorCobrarCliente', 'El valor a cobrar debe ser un número mayor o igual a cero.']
+    ].forEach(([name, message]) => {
+      const rawValue = fields[name]?.value?.trim() || '';
+      if (!rawValue) return;
+      const value = Number(rawValue);
+      if (!Number.isFinite(value) || value < 0) errors.push({field: name, message});
+    });
+
+    if ((fields.clienteContacto?.value?.length || 0) > 180) {
+      errors.push({field: 'clienteContacto', message: 'El contacto del cliente no puede superar 180 caracteres.'});
     }
 
     return {valid: errors.length === 0, errors};
@@ -161,6 +191,7 @@
   global.ReservasEventData = {
     databaseRowToEvent,
     eventFormToDatabase,
+    privateEventFormToDatabase,
     validateEventForm,
     filterFutureReservations,
     formatAgendaText

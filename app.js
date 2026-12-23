@@ -2,6 +2,8 @@
     // CONFIGURACIÓN
     // ========================================
     const SHEETS_CONFIG = {};
+const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_musicos,trans_pago,avisos';
+const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente';
 
     const PERSON_COLORS = {
       'tatan': '#2c912c', 'cacho': '#ce843b',
@@ -54,8 +56,23 @@
 
         currentUser = data.session?.user || null;
         supabaseClient.auth.onAuthStateChange((_event, session) => {
+          const previousUserId = currentUser?.id;
           currentUser = session?.user || null;
           updateAuthControls();
+          if (previousUserId === currentUser?.id) return;
+
+          monthLoadRequestId++;
+          allEvents.forEach(event => {
+            event.clienteContacto = '';
+            event.valorEvento = '';
+            event.abonoCliente = '';
+            event.valorCobrarCliente = '';
+          });
+          closeModal();
+          document.getElementById('modalBody')?.replaceChildren();
+          if (SHEETS_CONFIG[currentMonth]) {
+            setTimeout(() => loadMonthData(currentMonth), 0);
+          }
         });
 
         updateAuthControls();
@@ -597,9 +614,12 @@
         if (!supabaseClient) throw new Error('Supabase no está configurado.');
         const startDate = monthDateString(config.year, config.month, 1);
         const endDate = monthDateString(config.year, config.month + 1, 1);
+        const eventColumns = currentUser
+          ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}`
+          : PUBLIC_EVENT_COLUMNS;
         const {data, error} = await supabaseClient
           .from('events')
-          .select('*')
+          .select(eventColumns)
           .gte('fecha', startDate)
           .lt('fecha', endDate)
           .order('fecha')
@@ -1803,15 +1823,12 @@
       submit.disabled = true;
       errorBox.textContent = '';
       try {
-        const {data, error} = await supabaseClient.auth.signInWithPassword({
+        const {error} = await supabaseClient.auth.signInWithPassword({
           email: form.elements.email.value.trim(),
           password: form.elements.password.value
         });
         if (error) throw error;
-        currentUser = data.user;
-        updateAuthControls();
         closeModal();
-        await loadMonthData(currentMonth);
       } catch (error) {
         console.error('Error iniciando sesión:', error);
         errorBox.textContent = `No fue posible iniciar sesión: ${error.message}`;
@@ -1825,9 +1842,6 @@
       try {
         const {error} = await supabaseClient.auth.signOut();
         if (error) throw error;
-        currentUser = null;
-        updateAuthControls();
-        closeModal();
       } catch (error) {
         console.error('Error cerrando sesión:', error);
         showBackendStatus(`No fue posible cerrar sesión: ${error.message}`, 'error');
@@ -1891,6 +1905,26 @@
               <span>Avisos</span>
               <textarea name="avisos" maxlength="1000" rows="2">${escapeHtml(event?.avisos || '')}</textarea>
             </label>
+            <div class="form-field-wide private-fields-heading">
+              <strong>Datos privados del cliente</strong>
+              <span>Solo visibles para usuarios con sesión iniciada.</span>
+            </div>
+            <label class="form-field">
+              <span>Contacto del cliente</span>
+              <input name="clienteContacto" type="text" maxlength="180" autocomplete="tel" value="${escapeHtml(event?.clienteContacto || '')}">
+            </label>
+            <label class="form-field">
+              <span>Valor del evento (COP)</span>
+              <input name="valorEvento" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorEvento ?? '')}">
+            </label>
+            <label class="form-field">
+              <span>Abono del cliente (COP)</span>
+              <input name="abonoCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.abonoCliente ?? '')}">
+            </label>
+            <label class="form-field">
+              <span>Valor a cobrar al cliente (COP)</span>
+              <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
+            </label>
           </div>
           <div class="form-error" id="formError" role="alert" aria-live="polite"></div>
           <div class="form-actions">
@@ -1911,6 +1945,7 @@
 
     const timeToInput = value => window.ReservasDateUtils.timeToInput(value);
     const eventFormToDatabase = form => window.ReservasEventData.eventFormToDatabase(form);
+    const privateEventFormToDatabase = form => window.ReservasEventData.privateEventFormToDatabase(form);
 
     async function saveEvent(form) {
       if (!currentUser || !supabaseClient) return;
@@ -1931,7 +1966,10 @@
         return;
       }
 
-      const payload = eventFormToDatabase(form);
+      const payload = {
+        ...eventFormToDatabase(form),
+        ...privateEventFormToDatabase(form)
+      };
       submit.disabled = true;
       errorBox.textContent = '';
       try {
@@ -2006,6 +2044,21 @@
         </div>
       ` : '';
 
+      const privateRows = currentUser ? [
+        event.clienteContacto
+          ? `<div class="modal-row"><div class="modal-icon">📞</div><div class="modal-content-wrapper"><div class="modal-label">CONTACTO DEL CLIENTE</div><div class="modal-value">${escapeHtml(event.clienteContacto)}</div></div></div>`
+          : '',
+        event.valorEvento !== ''
+          ? `<div class="modal-row"><div class="modal-icon">💵</div><div class="modal-content-wrapper"><div class="modal-label">VALOR DEL EVENTO</div><div class="modal-value">${formatMoney(event.valorEvento)}</div></div></div>`
+          : '',
+        event.abonoCliente !== ''
+          ? `<div class="modal-row"><div class="modal-icon">💳</div><div class="modal-content-wrapper"><div class="modal-label">ABONO DEL CLIENTE</div><div class="modal-value">${formatMoney(event.abonoCliente)}</div></div></div>`
+          : '',
+        event.valorCobrarCliente !== ''
+          ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">VALOR A COBRAR AL CLIENTE</div><div class="modal-value">${formatMoney(event.valorCobrarCliente)}</div></div></div>`
+          : ''
+      ].filter(Boolean).join('') : '';
+
       const modalBody = openModal('📅 Detalles del Evento');
       modalBody.innerHTML =
         `<div class="modal-date-section"><div class="modal-date-main"><span style="background:#d32f2f;color:white;padding:2px 10px;border-radius:6px;font-size:0.85rem;font-weight:700;">${d.getDate()}</span> ${dn.charAt(0).toUpperCase() + dn.slice(1)}, ${fd}</div><div class="modal-date-time"><span>🕐</span><span>${event._safe.hora}</span></div></div>` +
@@ -2016,6 +2069,7 @@
         `<div class="modal-row"><div class="modal-icon">📝</div><div class="modal-content-wrapper"><div class="modal-label">NOTAS</div><div class="modal-value">${event._safe.notas || 'Sin notas'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🚗</div><div class="modal-content-wrapper"><div class="modal-label">TRANSPORTE</div><div class="modal-value money-transport">${formatMoney(event.transPago)}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO EVENTO</div><div class="modal-value money-event">${formatMoney(event.pago)}</div></div></div>` +
+        privateRows +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         `<div class="form-actions event-detail-actions">${currentUser ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
     }

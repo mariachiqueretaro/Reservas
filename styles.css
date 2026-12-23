@@ -2017,6 +2017,21 @@
       grid-column: 1 / -1;
     }
 
+    .private-fields-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .private-fields-heading span {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 400;
+    }
+
     .form-field input,
     .form-field textarea {
       width: 100%;
