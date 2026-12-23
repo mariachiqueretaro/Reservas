@@ -5,8 +5,9 @@ create table if not exists public.events (
   hora text not null,
   notas text not null default '',
   lugar text not null,
-  encargado text not null default '',
+  encargado text not null,
   pago numeric(12, 2) not null default 0 check (pago >= 0),
+  pago_musico numeric(12, 2) default 70000 check (pago_musico is null or pago_musico >= 0),
   num_musicos integer not null default 0 check (num_musicos >= 0),
   trans_pago numeric(12, 2) not null default 0 check (trans_pago >= 0),
   avisos text not null default '',
@@ -16,9 +17,23 @@ create table if not exists public.events (
 );
 
 alter table public.events
-  add column if not exists created_by uuid default auth.uid() references auth.users(id);
+  add column if not exists created_by uuid default auth.uid() references auth.users(id),
+  add column if not exists pago_musico numeric(12, 2)
+    check (pago_musico is null or pago_musico >= 0);
 alter table public.events
-  alter column created_by set default auth.uid();
+  alter column created_by set default auth.uid(),
+  alter column pago set default 0,
+  alter column pago_musico set default 70000;
+alter table public.events
+  alter column encargado drop default,
+  alter column encargado set not null;
+
+alter table public.events
+  drop constraint if exists events_required_details_check;
+alter table public.events
+  add constraint events_required_details_check
+  check (btrim(hora) <> '' and btrim(lugar) <> '' and btrim(encargado) <> '')
+  not valid;
 
 create table if not exists public.event_admins (
   user_id uuid primary key references auth.users(id) on delete cascade
@@ -122,8 +137,16 @@ create table if not exists public.event_private_details (
   cliente_contacto text check (cliente_contacto is null or char_length(cliente_contacto) <= 180),
   valor_evento numeric(12, 2) check (valor_evento is null or valor_evento >= 0),
   abono_cliente numeric(12, 2) check (abono_cliente is null or abono_cliente >= 0),
-  valor_cobrar_cliente numeric(12, 2) check (valor_cobrar_cliente is null or valor_cobrar_cliente >= 0)
+  valor_cobrar_cliente numeric(12, 2) check (valor_cobrar_cliente is null or valor_cobrar_cliente >= 0),
+  pago_sonido numeric(12, 2) check (pago_sonido is null or pago_sonido >= 0),
+  gasto_extra numeric(12, 2) check (gasto_extra is null or gasto_extra >= 0)
 );
+
+alter table public.event_private_details
+  add column if not exists pago_sonido numeric(12, 2)
+    check (pago_sonido is null or pago_sonido >= 0),
+  add column if not exists gasto_extra numeric(12, 2)
+    check (gasto_extra is null or gasto_extra >= 0);
 
 do $$
 begin
@@ -159,12 +182,12 @@ alter table public.events
   drop column if exists abono_cliente,
   drop column if exists valor_cobrar_cliente;
 
-grant select (id, fecha, dia, hora, notas, lugar, encargado, pago, num_musicos, trans_pago, avisos)
+grant select (id, fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago, avisos)
   on public.events to anon;
 grant select on public.events to authenticated;
-grant insert (fecha, dia, hora, notas, lugar, encargado, pago, num_musicos, trans_pago, avisos)
+grant insert (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago, avisos)
   on public.events to authenticated;
-grant update (fecha, dia, hora, notas, lugar, encargado, pago, num_musicos, trans_pago, avisos)
+grant update (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago, avisos)
   on public.events to authenticated;
 grant delete on public.events to authenticated;
 

@@ -20,12 +20,15 @@
       lugar: row.lugar || '',
       encargado: row.encargado || '',
       pago: String(row.pago ?? 0),
+      pagoMusico: row.pago_musico == null ? '' : String(row.pago_musico),
       numMusicos: String(row.num_musicos ?? 0),
       transPago: String(row.trans_pago ?? 0),
       clienteContacto: privateDetails.cliente_contacto || '',
       valorEvento: privateDetails.valor_evento == null ? '' : String(privateDetails.valor_evento),
       abonoCliente: privateDetails.abono_cliente == null ? '' : String(privateDetails.abono_cliente),
       valorCobrarCliente: privateDetails.valor_cobrar_cliente == null ? '' : String(privateDetails.valor_cobrar_cliente),
+      pagoSonido: privateDetails.pago_sonido == null ? '' : String(privateDetails.pago_sonido),
+      gastoExtra: privateDetails.gasto_extra == null ? '' : String(privateDetails.gasto_extra),
       avisos: row.avisos || ''
     };
   }
@@ -33,6 +36,15 @@
   function eventFormToDatabase(form) {
     const dateValue = form.elements.fecha.value;
     const date = new Date(`${dateValue}T12:00:00`);
+    const musicianPayValue = form.elements.pagoMusico.value.trim();
+    const musicianPay = musicianPayValue === '' ? null : Number(musicianPayValue);
+    const musicianCount = Number(form.elements.numMusicos.value || 0);
+    const legacyTotalPay = Number(form.elements.pagoTotalOriginal?.value || 0);
+    const originalMusicianPay = form.elements.pagoMusicoOriginal?.value ?? '';
+    const originalMusicianCount = form.elements.numMusicosOriginal?.value ?? '';
+    const preserveLegacyTotal = form.elements.pagoTotalOriginal?.value !== '' &&
+      musicianPayValue === originalMusicianPay &&
+      musicianCount === Number(originalMusicianCount);
     return {
       fecha: dateValue,
       dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
@@ -41,8 +53,13 @@
       encargado: form.elements.encargado.value.trim(),
       notas: form.elements.notas.value.trim(),
       avisos: form.elements.avisos.value.trim(),
-      pago: Number(form.elements.pago.value || 0),
-      num_musicos: Number(form.elements.numMusicos.value || 0),
+      pago: preserveLegacyTotal
+        ? legacyTotalPay
+        : musicianPay === null
+          ? 0
+          : musicianPay * musicianCount,
+      pago_musico: musicianPay,
+      num_musicos: musicianCount,
       trans_pago: Number(form.elements.transPago.value || 0)
     };
   }
@@ -54,8 +71,22 @@
       cliente_contacto: fields.clienteContacto.value.trim() || null,
       valor_evento: optionalAmount(fields.valorEvento.value),
       abono_cliente: optionalAmount(fields.abonoCliente.value),
-      valor_cobrar_cliente: optionalAmount(fields.valorCobrarCliente.value)
+      valor_cobrar_cliente: optionalAmount(fields.valorCobrarCliente.value),
+      pago_sonido: optionalAmount(fields.pagoSonido.value),
+      gasto_extra: optionalAmount(fields.gastoExtra.value)
     };
+  }
+
+  function calculateEventUtility(eventValue, expenses) {
+    if (eventValue == null || String(eventValue).trim() === '') return null;
+    const value = Number(eventValue);
+    if (!Number.isFinite(value) || value < 0) return null;
+
+    const costs = expenses.map(expense =>
+      expense == null || String(expense).trim() === '' ? 0 : Number(expense)
+    );
+    if (costs.some(cost => !Number.isFinite(cost) || cost < 0)) return null;
+    return value - costs.reduce((total, cost) => total + cost, 0);
   }
 
   function canManageEvent(event, user, isAdmin = false) {
@@ -114,10 +145,15 @@
     if (!fields.lugar.value.trim()) {
       errors.push({field: 'lugar', message: 'El lugar es obligatorio.'});
     }
+    if (!fields.encargado.value.trim()) {
+      errors.push({field: 'encargado', message: 'El encargado es obligatorio.'});
+    }
 
     [
-      ['pago', 'El pago debe ser un número mayor o igual a cero.'],
-      ['transPago', 'El transporte debe ser un número mayor o igual a cero.']
+      ['pagoMusico', 'El pago por músico debe ser un número mayor o igual a cero.'],
+      ['transPago', 'El transporte debe ser un número mayor o igual a cero.'],
+      ['pagoSonido', 'El pago de sonido debe ser un número mayor o igual a cero.'],
+      ['gastoExtra', 'El gasto extra debe ser un número mayor o igual a cero.']
     ].forEach(([name, message]) => {
       const rawValue = fields[name].value.trim();
       const value = rawValue === '' ? 0 : Number(rawValue);
@@ -221,6 +257,7 @@
     databaseRowToEvent,
     eventFormToDatabase,
     privateEventFormToDatabase,
+    calculateEventUtility,
     canManageEvent,
     findSchedulingConflict,
     requiresPasswordChange,

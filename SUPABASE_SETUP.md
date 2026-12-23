@@ -18,6 +18,10 @@ Estas dos propiedades son públicas por diseño. Nunca pongas una `service_role`
 
 Usa **Iniciar sesión** para entrar con correo y contraseña. El registro público no está habilitado. Para asignar otro administrador, agrega su UUID a `public.event_admins` desde SQL Editor; para revocarlo, elimina esa fila. Los usuarios autenticados no pueden cambiar esta tabla desde la aplicación.
 
+Al iniciar sesión, **Mi perfil** muestra las reservas creadas por esa cuenta, separadas entre próximas y pasadas; “agendado por” no se confunde con el campo de texto **Encargado**. El perfil calcula una utilidad estimada como valor del evento menos pago total de músicos, paso de sonido, transporte y gasto extra. El cálculo aparece cuando se registra el valor del evento; no confirma por sí mismo que el cliente ya haya pagado. La tarifa de músicos es editable y comienza en 70.000 COP por músico. Fecha, hora, lugar y encargado son obligatorios; los demás importes pueden quedar vacíos. La agenda global continúa mostrando las reservas de todo el grupo.
+
+Vuelve a ejecutar el esquema actualizado para crear los campos privados de sonido y gasto extra, la tarifa por músico y las restricciones para los datos obligatorios. El total histórico `pago` se conserva; la nueva tarifa por músico se guarda por separado.
+
 Antes de crear usuarios desde la aplicación, ejecuta el `schema.sql` actualizado en Supabase. Además de aplicar políticas RLS, impide que una cuenta con contraseña temporal consulte o modifique la agenda hasta cambiarla. El esquema es idempotente.
 
 ## 4. Crear usuarios con contraseña temporal
