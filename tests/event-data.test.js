@@ -104,6 +104,24 @@ assert.equal(
   ),
   true
 );
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.requiresPasswordChange({app_metadata: {must_change_password: true}})`,
+    context
+  ),
+  true
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.requiresPasswordChange({app_metadata: {must_change_password: false}})`,
+    context
+  ),
+  false
+);
+assert.equal(
+  vm.runInContext(`window.ReservasEventData.requiresPasswordChange(null)`, context),
+  false
+);
 
 const privateDetailsHidden = vm.runInContext(`databaseRowToEvent({
   id: 'event-owned-by-someone-else',

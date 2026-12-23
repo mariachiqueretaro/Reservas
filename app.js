@@ -22,6 +22,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     let supabaseClient = null;
     let currentUser = null;
     let isEventAdmin = false;
+    let mustChangePassword = false;
     let activeEventId = null;
     let preparedAgendaText = '';
 
@@ -56,6 +57,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         if (error) throw error;
 
         currentUser = data.session?.user || null;
+        mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
         if (currentUser) {
           try {
             await refreshEventAdminStatus(currentUser);
@@ -66,8 +68,11 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         supabaseClient.auth.onAuthStateChange((_event, session) => {
           const previousUserId = currentUser?.id;
           currentUser = session?.user || null;
+          mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
           if (previousUserId === currentUser?.id) {
             updateAuthControls();
+            if (mustChangePassword) showPasswordChangeForm();
+            else if (document.getElementById('passwordChangeForm')) closeModal(true);
             return;
           }
           isEventAdmin = false;
@@ -81,7 +86,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
             event.abonoCliente = '';
             event.valorCobrarCliente = '';
           });
-          closeModal();
+          closeModal(true);
           document.getElementById('modalBody')?.replaceChildren();
           if (SHEETS_CONFIG[currentMonth]) {
             setTimeout(() => loadMonthData(currentMonth), 0);
@@ -92,9 +97,13 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
               refreshEventAdminStatus(user).catch(reportEventAdminStatusError);
             }, 0);
           }
+          if (mustChangePassword) {
+            setTimeout(showPasswordChangeForm, 0);
+          }
         });
 
         updateAuthControls();
+        if (mustChangePassword) showPasswordChangeForm();
         await refreshAvailableMonths();
       } catch (error) {
         console.error('Error inicializando Supabase:', error);
@@ -183,30 +192,45 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       if (!authStatus) return;
 
       authStatus.textContent = currentUser
-        ? `${currentUser.email}${isEventAdmin ? ' · Administrador' : ''}`
+        ? `${currentUser.email}${mustChangePassword
+          ? ' · Cambio de contraseña requerido'
+          : isEventAdmin
+            ? ' · Administrador'
+            : ''}`
         : 'Solo lectura';
       loginButton.hidden = Boolean(currentUser);
       logoutButton.hidden = !currentUser;
-      inviteUserButton.hidden = !isEventAdmin;
-      inviteUserButton.disabled = !isEventAdmin || !supabaseClient;
+      inviteUserButton.hidden = !isEventAdmin || mustChangePassword;
+      inviteUserButton.disabled = !isEventAdmin || !supabaseClient || mustChangePassword;
       inviteUserButton.title = isEventAdmin
-        ? 'Invitar un usuario a la agenda'
-        : 'Solo el administrador puede invitar usuarios';
-      addEventButton.disabled = !currentUser || !supabaseClient;
-      addEventButton.title = currentUser ? 'Agregar un evento' : 'Inicia sesión para agregar eventos';
+        ? 'Crear una cuenta de usuario'
+        : 'Solo el administrador puede crear usuarios';
+      addEventButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
+      addEventButton.title = mustChangePassword
+        ? 'Cambia tu contraseña para continuar'
+        : currentUser
+          ? 'Agregar un evento'
+          : 'Inicia sesión para agregar eventos';
       if (shareAgendaButton) {
-        const canShareAgenda = Boolean(currentUser && supabaseClient);
+        const canShareAgenda = Boolean(currentUser && supabaseClient && !mustChangePassword);
         shareAgendaButton.disabled = !canShareAgenda;
         shareAgendaButton.title = canShareAgenda
           ? 'Compartir la agenda futura'
-          : supabaseClient
-            ? 'Inicia sesión para compartir la agenda'
-            : 'Conecta Supabase para compartir la agenda';
+          : mustChangePassword
+            ? 'Cambia tu contraseña para continuar'
+            : supabaseClient
+              ? 'Inicia sesión para compartir la agenda'
+              : 'Conecta Supabase para compartir la agenda';
         shareAgendaButton.setAttribute('aria-label', shareAgendaButton.title);
 
         const shareStatus = document.getElementById('shareStatus');
         if (!canShareAgenda && supabaseClient) {
-          setShareStatus('Inicia sesión para compartir la agenda.', 'info');
+          setShareStatus(
+            mustChangePassword
+              ? 'Cambia tu contraseña para continuar.'
+              : 'Inicia sesión para compartir la agenda.',
+            'info'
+          );
           if (shareStatus) shareStatus.dataset.authPrompt = 'true';
         } else if (shareStatus?.dataset.authPrompt) {
           delete shareStatus.dataset.authPrompt;
@@ -272,6 +296,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
 
     async function prepareAgendaShare() {
       const button = document.getElementById('shareAgendaButton');
+      if (mustChangePassword) {
+        showPasswordChangeForm();
+        return;
+      }
       if (!supabaseClient) {
         setShareStatus('No se puede compartir: Supabase no está conectado.', 'error');
         return;
@@ -1854,7 +1882,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       document.getElementById('shareAgendaButton')?.addEventListener('click', prepareAgendaShare);
       document.getElementById('loginButton')?.addEventListener('click', showLoginForm);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
-      document.getElementById('inviteUserButton')?.addEventListener('click', showInviteUserForm);
+      document.getElementById('inviteUserButton')?.addEventListener('click', showCreateUserForm);
       document.getElementById('addEventButton')?.addEventListener('click', () => openEventForm());
       document.getElementById('modalBody')?.addEventListener('submit', (event) => {
         if (event.target.id === 'loginForm') {
@@ -1863,9 +1891,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         } else if (event.target.id === 'eventForm') {
           event.preventDefault();
           saveEvent(event.target);
-        } else if (event.target.id === 'inviteUserForm') {
+        } else if (event.target.id === 'createUserForm') {
           event.preventDefault();
-          inviteUser(event.target);
+          createUser(event.target);
+        } else if (event.target.id === 'passwordChangeForm') {
+          event.preventDefault();
+          changePassword(event.target);
         }
       });
       document.getElementById('modalBody')?.addEventListener('click', (event) => {
@@ -1893,7 +1924,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       });
     }
 
-    function closeModal() {
+    function closeModal(forceOrEvent = false) {
+      const force = forceOrEvent === true;
+      if (mustChangePassword && !force) return;
       document.getElementById('eventModal')?.classList.remove(
         'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal'
       );
@@ -1917,6 +1950,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     }
 
     function showLoginForm() {
+      if (mustChangePassword) {
+        showPasswordChangeForm();
+        return;
+      }
       if (!supabaseClient) {
         showBackendStatus('Configura primero las credenciales públicas de Supabase.', 'warning');
         return;
@@ -1943,65 +1980,182 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       body.querySelector('input')?.focus();
     }
 
-    function showInviteUserForm() {
+    function showCreateUserForm() {
       if (!currentUser || !isEventAdmin) {
-        showBackendStatus('Solo el administrador puede invitar usuarios.', 'warning');
+        showBackendStatus('Solo el administrador puede crear usuarios.', 'warning');
         return;
       }
 
-      const body = openModal('Invitar usuario');
+      const body = openModal('Crear usuario');
       body.innerHTML = `
-        <form id="inviteUserForm" class="event-form">
-          <p class="form-help">Enviaremos un enlace de invitación para que esta persona configure su contraseña. La cuenta tendrá permisos normales y solo podrá gestionar sus propias reservas.</p>
+        <form id="createUserForm" class="event-form">
+          <p class="form-help">Asigna una contraseña temporal. La persona deberá cambiarla al iniciar sesión por primera vez. Comparte la contraseña por un canal seguro; no se enviará por correo.</p>
           <label class="form-field">
             <span>Correo electrónico</span>
             <input name="email" type="email" maxlength="254" autocomplete="email" required>
           </label>
-          <div class="form-error" id="inviteError" role="alert" aria-live="polite"></div>
-          <div class="form-help" id="inviteSuccess" role="status" aria-live="polite"></div>
+          <label class="form-field">
+            <span>Contraseña temporal (mínimo 12 caracteres)</span>
+            <input name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <label class="form-field">
+            <span>Confirmar contraseña temporal</span>
+            <input name="confirmTemporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <div class="form-error" id="createUserError" role="alert" aria-live="polite"></div>
+          <div class="form-help" id="createUserSuccess" role="status" aria-live="polite"></div>
           <div class="form-actions">
             <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
-            <button type="submit" class="modal-btn-primary">Enviar invitación</button>
+            <button type="submit" class="modal-btn-primary">Crear cuenta</button>
           </div>
         </form>
       `;
       body.querySelector('input')?.focus();
     }
 
-    async function inviteUser(form) {
+    async function getFunctionInvocationError(error) {
+      if (error.context instanceof Response) {
+        const responseBody = await error.context.clone().json();
+        if (responseBody && typeof responseBody.error === 'string') {
+          return new Error(responseBody.error);
+        }
+      }
+      return error;
+    }
+
+    async function createUser(form) {
       if (!currentUser || !isEventAdmin || !supabaseClient) {
-        showBackendStatus('Solo el administrador puede invitar usuarios.', 'warning');
+        showBackendStatus('Solo el administrador puede crear usuarios.', 'warning');
         return;
       }
 
       const email = form.elements.email.value.trim().toLowerCase();
-      const errorBox = form.querySelector('#inviteError');
-      const successBox = form.querySelector('#inviteSuccess');
+      const temporaryPassword = form.elements.temporaryPassword.value;
+      const confirmTemporaryPassword = form.elements.confirmTemporaryPassword.value;
+      const errorBox = form.querySelector('#createUserError');
+      const successBox = form.querySelector('#createUserSuccess');
       const submit = form.querySelector('[type="submit"]');
       errorBox.textContent = '';
       successBox.textContent = '';
       if (!form.reportValidity()) return;
+      if (temporaryPassword !== confirmTemporaryPassword) {
+        errorBox.textContent = 'Las contraseñas temporales no coinciden.';
+        return;
+      }
 
       submit.disabled = true;
       try {
-        const {data, error} = await supabaseClient.functions.invoke('admin-invite-user', {
-          body: {email}
+        const {data, error} = await supabaseClient.functions.invoke('admin-create-user', {
+          body: {email, temporaryPassword}
         });
-        if (error) {
-          if (error.context instanceof Response) {
-            const responseBody = await error.context.clone().json();
-            if (responseBody && typeof responseBody.error === 'string') {
-              throw new Error(responseBody.error);
-            }
-          }
-          throw error;
-        }
+        if (error) throw await getFunctionInvocationError(error);
 
-        successBox.textContent = `Se envió la invitación a ${data?.email || email}.`;
+        successBox.textContent = `Cuenta creada para ${data?.email || email}. Comparte la contraseña temporal por un canal seguro.`;
         form.reset();
       } catch (error) {
-        console.error('Error enviando invitación:', error);
-        errorBox.textContent = `No fue posible enviar la invitación: ${error.message}`;
+        console.error('Error creando usuario:', error);
+        errorBox.textContent = `No fue posible crear la cuenta: ${error.message}`;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    function showPasswordChangeForm() {
+      if (!currentUser || !mustChangePassword || !supabaseClient) return;
+      const modal = document.getElementById('eventModal');
+      if (modal?.classList.contains('active') && document.getElementById('passwordChangeForm')) return;
+
+      const body = openModal('Cambia tu contraseña');
+      body.innerHTML = `
+        <form id="passwordChangeForm" class="event-form">
+          <p class="form-help">Antes de usar la agenda, confirma tu contraseña temporal y define una contraseña nueva. Debe tener al menos 12 caracteres.</p>
+          <label class="form-field">
+            <span>Contraseña temporal actual</span>
+            <input name="currentPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required>
+          </label>
+          <label class="form-field">
+            <span>Nueva contraseña</span>
+            <input name="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <label class="form-field">
+            <span>Confirmar nueva contraseña</span>
+            <input name="confirmNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <div class="form-error" id="passwordChangeError" role="alert" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" class="modal-btn-secondary" onclick="logout()">Cerrar sesión</button>
+            <button type="submit" class="modal-btn-primary">Cambiar y continuar</button>
+          </div>
+        </form>
+      `;
+      body.querySelector('input')?.focus();
+    }
+
+    async function changePassword(form) {
+      if (!currentUser || !mustChangePassword || !supabaseClient) return;
+      const errorBox = form.querySelector('#passwordChangeError');
+      const submit = form.querySelector('[type="submit"]');
+      const currentPassword = form.elements.currentPassword.value;
+      const newPassword = form.elements.newPassword.value;
+      const confirmNewPassword = form.elements.confirmNewPassword.value;
+      errorBox.textContent = '';
+      if (!form.reportValidity()) return;
+      if (newPassword !== confirmNewPassword) {
+        errorBox.textContent = 'Las contraseñas nuevas no coinciden.';
+        return;
+      }
+      if (newPassword === currentPassword) {
+        errorBox.textContent = 'La nueva contraseña debe ser diferente de la temporal.';
+        return;
+      }
+
+      submit.disabled = true;
+      try {
+        const {error} = await supabaseClient.functions.invoke('complete-password-change', {
+          body: {currentPassword, newPassword}
+        });
+        if (error) throw await getFunctionInvocationError(error);
+
+        const {data, error: loginError} = await supabaseClient.auth.signInWithPassword({
+          email: currentUser.email,
+          password: newPassword
+        });
+        if (loginError) {
+          const {error: signOutError} = await supabaseClient.auth.signOut();
+          if (signOutError) {
+            console.error('No fue posible cerrar sesión después de cambiar la contraseña:', signOutError);
+          }
+          showBackendStatus(
+            `La contraseña se actualizó, pero no fue posible renovar la sesión. ${signOutError ? 'Cierra sesión manualmente y ' : ''}Inicia sesión con la nueva contraseña: ${loginError.message}`,
+            'warning'
+          );
+          if (signOutError) {
+            errorBox.textContent = 'La contraseña se actualizó, pero no se pudo cerrar la sesión. Cierra sesión manualmente y vuelve a entrar con tu nueva contraseña.';
+          }
+          return;
+        }
+
+        currentUser = data.user;
+        mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
+        if (mustChangePassword) {
+          throw new Error('La contraseña se actualizó, pero el cambio obligatorio sigue activo. Vuelve a iniciar sesión.');
+        }
+        closeModal(true);
+        updateAuthControls();
+        showBackendStatus('Contraseña actualizada. Ya puedes usar la agenda.', 'success');
+        try {
+          await refreshAvailableMonths(false);
+          if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
+        } catch (refreshError) {
+          console.error('No fue posible recargar la agenda después de cambiar la contraseña:', refreshError);
+          showBackendStatus(
+            `La contraseña se actualizó, pero no fue posible recargar la agenda: ${refreshError.message}`,
+            'warning'
+          );
+        }
+      } catch (error) {
+        console.error('Error cambiando contraseña:', error);
+        errorBox.textContent = `No fue posible cambiar la contraseña: ${error.message}`;
       } finally {
         submit.disabled = false;
       }
@@ -2039,6 +2193,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     }
 
     function openEventForm(event = null) {
+      if (mustChangePassword) {
+        showPasswordChangeForm();
+        return;
+      }
       if (!currentUser) {
         showLoginForm();
         return;
@@ -2173,6 +2331,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     }
 
     async function saveEvent(form) {
+      if (mustChangePassword) {
+        showPasswordChangeForm();
+        return;
+      }
       if (!currentUser || !supabaseClient) return;
       const errorBox = form.querySelector('#formError');
       const submit = form.querySelector('[type="submit"]');
@@ -2249,6 +2411,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     }
 
     async function deleteEvent(id) {
+      if (mustChangePassword) {
+        showPasswordChangeForm();
+        return;
+      }
       if (!currentUser || !supabaseClient || !id) return;
       if (!window.ReservasEventData.canManageEvent(
         allEvents.find(event => event.id === id),

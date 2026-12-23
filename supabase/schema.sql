@@ -50,6 +50,21 @@ $$;
 revoke all on function public.is_event_admin() from public, anon, authenticated;
 grant execute on function public.is_event_admin() to authenticated;
 
+create or replace function public.must_change_password()
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(
+    (select auth.jwt()) -> 'app_metadata' ->> 'must_change_password' = 'true',
+    false
+  );
+$$;
+
+revoke all on function public.must_change_password() from public, anon, authenticated;
+grant execute on function public.must_change_password() to authenticated;
+
 create or replace function public.get_event_creation_metadata(p_event_ids uuid[])
 returns table (
   event_id uuid,
@@ -63,7 +78,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not exists (
+  if public.must_change_password() or not exists (
     select 1 from public.event_admins
     where user_id = (select auth.uid())
   ) then
@@ -154,16 +169,25 @@ grant update (fecha, dia, hora, notas, lugar, encargado, pago, num_musicos, tran
 grant delete on public.events to authenticated;
 
 drop policy if exists "Anyone can read events" on public.events;
+drop policy if exists "Authenticated users can read events after password setup" on public.events;
 create policy "Anyone can read events"
   on public.events for select
-  to anon, authenticated
+  to anon
   using (true);
+
+create policy "Authenticated users can read events after password setup"
+  on public.events for select
+  to authenticated
+  using (not public.must_change_password());
 
 drop policy if exists "Authenticated users can create events" on public.events;
 create policy "Authenticated users can create events"
   on public.events for insert
   to authenticated
-  with check (auth.uid() = created_by);
+  with check (
+    not public.must_change_password()
+    and (select auth.uid()) = created_by
+  );
 
 drop policy if exists "Authenticated users can update events" on public.events;
 drop policy if exists "Event creators can update events" on public.events;
@@ -171,8 +195,14 @@ drop policy if exists "Event creators and admins can update events" on public.ev
 create policy "Event creators and admins can update events"
   on public.events for update
   to authenticated
-  using ((select auth.uid()) = created_by or public.is_event_admin())
-  with check ((select auth.uid()) = created_by or public.is_event_admin());
+  using (
+    not public.must_change_password()
+    and ((select auth.uid()) = created_by or public.is_event_admin())
+  )
+  with check (
+    not public.must_change_password()
+    and ((select auth.uid()) = created_by or public.is_event_admin())
+  );
 
 drop policy if exists "Authenticated users can delete events" on public.events;
 drop policy if exists "Event creators can delete events" on public.events;
@@ -180,7 +210,10 @@ drop policy if exists "Event creators and admins can delete events" on public.ev
 create policy "Event creators and admins can delete events"
   on public.events for delete
   to authenticated
-  using ((select auth.uid()) = created_by or public.is_event_admin());
+  using (
+    not public.must_change_password()
+    and ((select auth.uid()) = created_by or public.is_event_admin())
+  );
 
 alter table public.event_private_details enable row level security;
 revoke all on public.event_private_details from anon, public, authenticated;
@@ -192,13 +225,16 @@ create policy "Event creators and admins can read private details"
   on public.event_private_details for select
   to authenticated
   using (
-    public.is_event_admin()
-    or (
-      owner_id = (select auth.uid())
-      and exists (
-        select 1 from public.events e
-        where e.id = event_id
-          and e.created_by = (select auth.uid())
+    not public.must_change_password()
+    and (
+      public.is_event_admin()
+      or (
+        owner_id = (select auth.uid())
+        and exists (
+          select 1 from public.events e
+          where e.id = event_id
+            and e.created_by = (select auth.uid())
+        )
       )
     )
   );
@@ -209,7 +245,8 @@ create policy "Event creators and admins can insert private details"
   on public.event_private_details for insert
   to authenticated
   with check (
-    exists (
+    not public.must_change_password()
+    and exists (
       select 1 from public.events e
       where e.id = event_id
         and (
@@ -231,18 +268,22 @@ create policy "Event creators and admins can update private details"
   on public.event_private_details for update
   to authenticated
   using (
-    public.is_event_admin()
-    or (
-      owner_id = (select auth.uid())
-      and exists (
-        select 1 from public.events e
-        where e.id = event_id
-          and e.created_by = (select auth.uid())
+    not public.must_change_password()
+    and (
+      public.is_event_admin()
+      or (
+        owner_id = (select auth.uid())
+        and exists (
+          select 1 from public.events e
+          where e.id = event_id
+            and e.created_by = (select auth.uid())
+        )
       )
     )
   )
   with check (
-    exists (
+    not public.must_change_password()
+    and exists (
       select 1 from public.events e
       where e.id = event_id
         and (
@@ -264,13 +305,16 @@ create policy "Event creators and admins can delete private details"
   on public.event_private_details for delete
   to authenticated
   using (
-    public.is_event_admin()
-    or (
-      owner_id = (select auth.uid())
-      and exists (
-        select 1 from public.events e
-        where e.id = event_id
-          and e.created_by = (select auth.uid())
+    not public.must_change_password()
+    and (
+      public.is_event_admin()
+      or (
+        owner_id = (select auth.uid())
+        and exists (
+          select 1 from public.events e
+          where e.id = event_id
+            and e.created_by = (select auth.uid())
+        )
       )
     )
   );

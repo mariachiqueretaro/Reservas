@@ -14,23 +14,24 @@ En **Project Settings → API** copia la Project URL y la clave pública (`publi
 
 Estas dos propiedades son públicas por diseño. Nunca pongas una `service_role` o una clave secreta en el navegador. La seguridad de escritura depende de las políticas RLS aplicadas por `schema.sql`.
 
-## 3. Iniciar sesión
+## 3. Iniciar sesión y asignar administradores
 
-Crea usuarios en **Authentication → Users** o envía invitaciones. Usa el botón **Iniciar sesión** de la aplicación para entrar con correo y contraseña. El formulario de registro público no está habilitado. Para asignar otro administrador, agrega su UUID a `public.event_admins` desde SQL Editor; para revocarlo, elimina esa fila. Los usuarios autenticados no pueden cambiar esta tabla desde la aplicación.
+Usa **Iniciar sesión** para entrar con correo y contraseña. El registro público no está habilitado. Para asignar otro administrador, agrega su UUID a `public.event_admins` desde SQL Editor; para revocarlo, elimina esa fila. Los usuarios autenticados no pueden cambiar esta tabla desde la aplicación.
 
-Antes de publicar una versión que dependa de nuevas tablas o políticas, ejecuta el `schema.sql` actualizado en Supabase y confirma que terminó sin errores. El esquema es idempotente y aplica las políticas RLS que protegen las operaciones aunque se intenten fuera de la interfaz.
+Antes de crear usuarios desde la aplicación, ejecuta el `schema.sql` actualizado en Supabase. Además de aplicar políticas RLS, impide que una cuenta con contraseña temporal consulte o modifique la agenda hasta cambiarla. El esquema es idempotente.
 
-## 4. Invitar usuarios desde la aplicación
+## 4. Crear usuarios con contraseña temporal
 
-El botón **Invitar usuario** solo aparece para el administrador. Envía un enlace de invitación; la persona invitada crea su contraseña y obtiene una cuenta normal, sin permisos de administrador.
+El botón **Crear usuario** solo aparece para el administrador. Ingresa el correo y asigna una contraseña temporal de al menos 12 caracteres. La cuenta queda confirmada, obtiene permisos normales y debe cambiar esa contraseña en su primer inicio de sesión. Comparte la contraseña temporal por un canal seguro; la aplicación no la envía por correo.
 
-El envío usa una Edge Function protegida que verifica la sesión y el registro en `public.event_admins` antes de llamar a Supabase Auth. Nunca copies una clave `secret` o `service_role` al navegador. Despliega la función desde la raíz del proyecto con Supabase CLI:
+La creación y el cambio obligatorio usan Edge Functions protegidas: la primera confirma que quien crea la cuenta está en `public.event_admins`; la segunda verifica la contraseña temporal y solo permite cambiar la contraseña de la propia cuenta. Despliega ambas desde la raíz del proyecto con Supabase CLI:
 
 ```sh
 supabase login
-supabase functions deploy admin-invite-user --project-ref onudkvulykvjhavogpnm
+supabase functions deploy admin-create-user --project-ref onudkvulykvjhavogpnm
+supabase functions deploy complete-password-change --project-ref onudkvulykvjhavogpnm
 ```
 
 Si no tienes Supabase CLI instalado, sigue la [guía oficial de instalación](https://supabase.com/docs/guides/local-development/cli/getting-started).
 
-Configura **Authentication → URL Configuration → Site URL** con la URL publicada de la aplicación y habilita el envío de correos de Auth (SMTP) para que los enlaces de invitación lleguen correctamente. El despliegue de GitHub Pages no despliega esta Edge Function.
+Si `admin-invite-user` se había desplegado antes, elimínala con `supabase functions delete admin-invite-user --project-ref onudkvulykvjhavogpnm`. No se requiere configurar SMTP ni la URL de invitación de Auth, porque este flujo no envía correos. El despliegue de GitHub Pages tampoco despliega las Edge Functions: actualiza la web y las funciones por separado. Nunca copies una clave `secret` o `service_role` al navegador.

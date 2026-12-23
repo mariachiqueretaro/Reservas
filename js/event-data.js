@@ -62,6 +62,10 @@
     return Boolean(event && user?.id && (isAdmin === true || event.createdBy === user.id));
   }
 
+  function requiresPasswordChange(user) {
+    return user?.app_metadata?.must_change_password === true;
+  }
+
   function validateEventForm(form) {
     const fields = form.elements;
     const errors = [];
@@ -204,6 +208,7 @@
     eventFormToDatabase,
     privateEventFormToDatabase,
     canManageEvent,
+    requiresPasswordChange,
     validateEventForm,
     filterFutureReservations,
     formatAgendaText

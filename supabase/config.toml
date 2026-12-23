@@ -1,4 +1,7 @@
 project_id = "onudkvulykvjhavogpnm"
 
-[functions.admin-invite-user]
+[functions.admin-create-user]
+verify_jwt = true
+
+[functions.complete-password-change]
 verify_jwt = true
