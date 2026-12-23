@@ -1890,6 +1890,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         showLoginForm();
         return;
       }
+      if (event && !window.ReservasEventData.isEventOwner(event, currentUser)) {
+        renderEventDetails(event);
+        return;
+      }
 
       activeEventId = event?.id || null;
       const config = SHEETS_CONFIG[currentMonth];
@@ -2019,6 +2023,13 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
       const errorBox = form.querySelector('#formError');
       const submit = form.querySelector('[type="submit"]');
       errorBox.textContent = '';
+      if (activeEventId && !window.ReservasEventData.isEventOwner(
+        allEvents.find(event => event.id === activeEventId),
+        currentUser
+      )) {
+        errorBox.textContent = 'Solo la cuenta que creó esta reserva puede modificarla.';
+        return;
+      }
       if (!form.reportValidity()) return;
 
       const validation = window.ReservasEventData.validateEventForm(form);
@@ -2083,6 +2094,13 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
 
     async function deleteEvent(id) {
       if (!currentUser || !supabaseClient || !id) return;
+      if (!window.ReservasEventData.isEventOwner(
+        allEvents.find(event => event.id === id),
+        currentUser
+      )) {
+        showBackendStatus('Solo la cuenta que creó esta reserva puede eliminarla.', 'warning');
+        return;
+      }
       if (!window.confirm('¿Eliminar este evento? Esta acción no se puede deshacer.')) return;
 
       try {
@@ -2158,7 +2176,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO EVENTO</div><div class="modal-value money-event">${formatMoney(event.pago)}</div></div></div>` +
         privateRows +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
-        `<div class="form-actions event-detail-actions">${currentUser ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
+        `<div class="form-actions event-detail-actions">${window.ReservasEventData.isEventOwner(event, currentUser) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
     }
 
     // ========================================

@@ -6,7 +6,7 @@ La agenda ahora lee los eventos de `public.events` en Supabase. Google Sheets de
 
 En Supabase, abre **SQL Editor**, pega el contenido actualizado de [`supabase/schema.sql`](./supabase/schema.sql) y ejecútalo. Al actualizar una instalación existente, el script mueve los campos privados de `events` a `event_private_details`, elimina las columnas privadas de la tabla pública y conserva las reservas.
 
-La agenda pública conserva acceso de lectura a los datos públicos. Los datos de contacto y cobro se guardan por separado y las políticas RLS permiten leerlos o editarlos únicamente a la cuenta que creó la reserva. Los eventos antiguos sin creador registrado siguen mostrando sus datos públicos y no permiten añadir datos privados. Los usuarios autenticados pueden editar los datos públicos de los eventos. Mantén desactivado el registro público y crea/invita usuarios desde el panel de Supabase.
+La agenda pública conserva acceso de lectura a los datos públicos. Los datos de contacto y cobro se guardan por separado y las políticas RLS permiten leerlos o editarlos únicamente a la cuenta que creó la reserva. Solo esa cuenta puede modificar o eliminar la reserva; las demás cuentas pueden consultar sus datos públicos. Los eventos antiguos sin creador registrado siguen mostrando sus datos públicos y no se pueden modificar ni eliminar desde la aplicación. Mantén desactivado el registro público y crea/invita usuarios desde el panel de Supabase.
 
 ## 2. Configurar el cliente
 

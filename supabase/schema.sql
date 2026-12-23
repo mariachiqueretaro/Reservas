@@ -85,17 +85,19 @@ create policy "Authenticated users can create events"
   with check (auth.uid() = created_by);
 
 drop policy if exists "Authenticated users can update events" on public.events;
-create policy "Authenticated users can update events"
+drop policy if exists "Event creators can update events" on public.events;
+create policy "Event creators can update events"
   on public.events for update
   to authenticated
-  using (auth.uid() is not null)
-  with check (auth.uid() is not null);
+  using ((select auth.uid()) = created_by)
+  with check ((select auth.uid()) = created_by);
 
 drop policy if exists "Authenticated users can delete events" on public.events;
-create policy "Authenticated users can delete events"
+drop policy if exists "Event creators can delete events" on public.events;
+create policy "Event creators can delete events"
   on public.events for delete
   to authenticated
-  using (auth.uid() is not null);
+  using ((select auth.uid()) = created_by);
 
 alter table public.event_private_details enable row level security;
 revoke all on public.event_private_details from anon, public, authenticated;

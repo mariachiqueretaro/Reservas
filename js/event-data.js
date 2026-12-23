@@ -55,6 +55,10 @@
     };
   }
 
+  function isEventOwner(event, user) {
+    return Boolean(event?.createdBy && user?.id && event.createdBy === user.id);
+  }
+
   function validateEventForm(form) {
     const fields = form.elements;
     const errors = [];
@@ -196,6 +200,7 @@
     databaseRowToEvent,
     eventFormToDatabase,
     privateEventFormToDatabase,
+    isEventOwner,
     validateEventForm,
     filterFutureReservations,
     formatAgendaText

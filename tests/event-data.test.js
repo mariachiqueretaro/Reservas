@@ -67,6 +67,24 @@ assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
 assert.equal(privateDatabaseEvent.valorEvento, '300000');
 assert.equal(privateDatabaseEvent.abonoCliente, '50000');
 assert.equal(privateDatabaseEvent.valorCobrarCliente, '250000');
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.isEventOwner({createdBy: 'owner-1'}, {id: 'owner-1'})`,
+    context
+  ),
+  true
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.isEventOwner({createdBy: 'owner-1'}, {id: 'other-user'})`,
+    context
+  ),
+  false
+);
+assert.equal(
+  vm.runInContext(`window.ReservasEventData.isEventOwner({}, {id: 'other-user'})`, context),
+  false
+);
 
 const privateDetailsHidden = vm.runInContext(`databaseRowToEvent({
   id: 'event-owned-by-someone-else',
