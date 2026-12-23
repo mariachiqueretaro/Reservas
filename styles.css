@@ -541,7 +541,8 @@
 
     /* ===== PRÓXIMOS 3 DÍAS ===== */
     .overview-details,
-    .upcoming-section {
+    .upcoming-section,
+    .reservations-details {
       background: var(--bg-card);
       border-radius: var(--radius);
       margin-bottom: 16px;
@@ -550,7 +551,8 @@
     }
 
     .overview-details > summary,
-    .upcoming-section > summary {
+    .upcoming-section > summary,
+    .reservations-details > summary {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -564,12 +566,14 @@
     }
 
     .overview-details > summary::-webkit-details-marker,
-    .upcoming-section > summary::-webkit-details-marker {
+    .upcoming-section > summary::-webkit-details-marker,
+    .reservations-details > summary::-webkit-details-marker {
       display: none;
     }
 
     .overview-details > summary::after,
-    .upcoming-section > summary::after {
+    .upcoming-section > summary::after,
+    .reservations-details > summary::after {
       content: '+';
       color: var(--primary);
       font-size: 1.25rem;
@@ -577,12 +581,14 @@
     }
 
     .overview-details[open] > summary::after,
-    .upcoming-section[open] > summary::after {
+    .upcoming-section[open] > summary::after,
+    .reservations-details[open] > summary::after {
       content: '−';
     }
 
     .overview-details > summary:focus-visible,
-    .upcoming-section > summary:focus-visible {
+    .upcoming-section > summary:focus-visible,
+    .reservations-details > summary:focus-visible {
       outline: 2px solid var(--border-input-focus);
       outline-offset: -2px;
     }
@@ -1025,6 +1031,23 @@
       padding: 16px;
       box-shadow: var(--shadow);
       border-left: 4px solid var(--border-section-accent);
+    }
+
+    .table-section.reservations-details {
+      padding: 0;
+    }
+
+    .reservations-details > .reservations-header {
+      margin-bottom: 0;
+    }
+
+    .reservations-details[open] > .reservations-header {
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .reservations-content {
+      padding: 0 16px 16px;
     }
 
     .table-header {

@@ -59,36 +59,38 @@
 
     <!-- CONTENIDO TABLA -->
     <div id="tab-tabla" class="tab-content active">
-      <div class="table-section">
-        <div class="table-header">
+      <details class="table-section reservations-details" id="reservationsDetails" open>
+        <summary class="table-header reservations-header">
           <h2>Reservas del mes</h2>
+        </summary>
+        <div class="reservations-content">
+          <div id="backendStatusPanel" class="backend-status-panel" role="status" aria-live="polite"></div>
+          <div class="table-responsive">
+            <table id="eventsTable">
+              <thead>
+                <tr>
+                  <th>FECHA</th>
+                  <th>DÍA</th>
+                  <th>HORA</th>
+                  <th>LUGAR</th>
+                  <th>ENCARGADO</th>
+                  <th>NOTAS</th>
+                  <th>🚨 AVISOS</th>
+                  <th>TRANSP.</th>
+                  <th>PAGO</th>
+                  <th>ESTADO</th>
+                  <th>👥 MÚSICOS</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody">
+                <tr>
+                  <td colspan="11" class="loading">Cargando datos...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div id="backendStatusPanel" class="backend-status-panel" role="status" aria-live="polite"></div>
-        <div class="table-responsive">
-          <table id="eventsTable">
-            <thead>
-              <tr>
-                <th>FECHA</th>
-                <th>DÍA</th>
-                <th>HORA</th>
-                <th>LUGAR</th>
-                <th>ENCARGADO</th>
-                <th>NOTAS</th>
-                <th>🚨 AVISOS</th>
-                <th>TRANSP.</th>
-                <th>PAGO</th>
-                <th>ESTADO</th>
-                <th>👥 MÚSICOS</th>
-              </tr>
-            </thead>
-            <tbody id="tableBody">
-              <tr>
-                <td colspan="11" class="loading">Cargando datos...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      </details>
     </div>
 
     <!-- CONTENIDO LISTA -->
