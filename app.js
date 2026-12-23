@@ -360,6 +360,10 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
     function initMonthSelector() {
       const container = document.getElementById('monthSelector');
       container.innerHTML = '';
+      const years = [...new Set(Object.values(SHEETS_CONFIG).map(config => config.year))].sort();
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonthNum = now.getMonth();
 
       // 📅 Agrupar meses por año
       const monthsByYear = {};
@@ -373,23 +377,36 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
         months.sort((a, b) => a.config.month - b.config.month);
       });
 
-      const years = Object.keys(monthsByYear).map(Number).sort();
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonthNum = now.getMonth();
-
       // Asegurar que el año actual esté seleccionado si existe
       if (monthsByYear[currentYear]) {
         currentYearFilter = currentYear;
       } else {
-        currentYearFilter = years[0];
+        currentYearFilter = years[0] ?? null;
       }
+
+      const selectedMonth = SHEETS_CONFIG[currentMonth];
+      const initialLabel = selectedMonth?.label ||
+        (currentYearFilter ? `Selecciona un mes de ${currentYearFilter}` : 'Sin meses disponibles');
+      const picker = document.createElement('details');
+      picker.className = 'month-picker';
+      picker.id = 'monthPicker';
+      picker.innerHTML = `
+        <summary class="month-picker-summary" aria-controls="monthPickerPanel">
+          <span class="month-picker-icon" aria-hidden="true">📅</span>
+          <span class="month-picker-current" id="selectedMonthLabel">${initialLabel}</span>
+          <span class="month-picker-hint">Cambiar mes</span>
+          <span class="month-picker-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="month-picker-panel" id="monthPickerPanel"></div>
+      `;
+      container.appendChild(picker);
+      const panel = picker.querySelector('.month-picker-panel');
 
       // 🔖 SELECTOR DE AÑOS (tabs)
       const yearSelector = document.createElement('div');
       yearSelector.className = 'year-selector';
       yearSelector.innerHTML = `
-        <span class="year-selector-label">Año · meses con reservas</span>
+        <span class="year-selector-label">Año</span>
         ${years.map(year => {
         const count = monthsByYear[year].length;
         const monthLabel = count === 1 ? 'mes' : 'meses';
@@ -397,6 +414,7 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
         return `
                 <button class="year-tab ${isActive ? 'active' : ''}"
                         data-year="${year}"
+                        aria-pressed="${isActive}"
                         aria-label="${year}, ${count} ${monthLabel} con reservas"
                         title="${count} ${monthLabel} con reservas en ${year}"
                         onclick="filterMonthsByYear(${year})">
@@ -406,16 +424,26 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
             `;
       }).join('')}
     `;
-      container.appendChild(yearSelector);
+      panel.appendChild(yearSelector);
 
       // 📆 GRID DE MESES del año seleccionado
       const monthsGrid = document.createElement('div');
       monthsGrid.className = 'months-grid';
       monthsGrid.id = 'monthsGrid';
-      container.appendChild(monthsGrid);
+      panel.appendChild(monthsGrid);
 
       // Renderizar meses del año activo
       renderMonthsGrid(monthsByYear[currentYearFilter], currentMonthNum, currentYear);
+    }
+
+    function updateMonthPickerSummary(label) {
+      const labelElement = document.getElementById('selectedMonthLabel');
+      if (!labelElement) return;
+      labelElement.textContent = label;
+      labelElement.closest('summary')?.setAttribute(
+        'aria-label',
+        `Mes seleccionado: ${label}. Abrir para cambiar mes y año.`
+      );
     }
 
     function renderMonthsGrid(months, currentMonthNum, currentYear) {
@@ -439,10 +467,12 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
 
         return `
             <button class="btn ${isActive ? 'active' : ''} ${isCurrentMonth ? 'current-month' : ''}"
+                    data-month="${config.month}"
+                    data-year="${config.year}"
+                    aria-pressed="${isActive}"
                     onclick="switchMonth('${key}')"
                     title="${config.label}${isCurrentMonth ? ' (Mes actual)' : ''}">
                 <span class="month-name">${shortName}</span>
-                <span class="month-year">${config.year}</span>
             </button>
         `;
       }).join('');
@@ -451,10 +481,13 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
     function filterMonthsByYear(year) {
       currentYearFilter = year;
       monthSelected = false; // ✅ Resetear selección de mes
+      updateMonthPickerSummary(`Selecciona un mes de ${year}`);
 
       // Actualizar tabs de años
       document.querySelectorAll('.year-tab').forEach(tab => {
-        tab.classList.toggle('active', parseInt(tab.dataset.year) === year);
+        const isActive = Number(tab.dataset.year) === year;
+        tab.classList.toggle('active', isActive);
+        tab.setAttribute('aria-pressed', String(isActive));
       });
 
       // Re-agrupar y renderizar solo los meses
@@ -559,7 +592,15 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
     }
 
     function switchMonth(monthKey) {
-      if (currentMonth === monthKey && monthSelected) return;
+      const config = SHEETS_CONFIG[monthKey];
+      if (!config) return;
+      currentYearFilter = config.year;
+      updateMonthPickerSummary(config.label);
+      const picker = document.getElementById('monthPicker');
+      if (currentMonth === monthKey && monthSelected) {
+        if (picker) picker.open = false;
+        return;
+      }
 
       currentMonth = monthKey;
       monthSelected = true; // ✅ Marcar que hay mes seleccionado
@@ -576,18 +617,13 @@ const PRIVATE_EVENT_COLUMNS = 'cliente_contacto,valor_evento,abono_cliente,valor
 
       // Actualizar botones de meses
       document.querySelectorAll('.months-grid .btn').forEach(btn => {
-        const monthName = btn.querySelector('.month-name')?.textContent.toLowerCase();
-        const monthYear = btn.querySelector('.month-year')?.textContent;
-        const config = SHEETS_CONFIG[monthKey];
-        const monthNames = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-        const btnMonth = monthNames[config.month];
-
-        if (monthName === btnMonth && monthYear == config.year) {
-          btn.classList.add('active');
-        } else {
-          btn.classList.remove('active');
-        }
+        const isActive =
+          Number(btn.dataset.month) === config.month &&
+          Number(btn.dataset.year) === config.year;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
       });
+      if (picker) picker.open = false;
 
       dateCache.clear();
 
