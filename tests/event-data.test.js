@@ -189,12 +189,18 @@ const orderedAgendaText = vm.runInContext(
   'window.ReservasEventData.formatAgendaText(orderReservations)',
   context
 );
-const reservationOrder = ['Ana', 'Zoe', 'Andrés', 'Ximena']
-  .map(name => orderedAgendaText.indexOf(`👤 ${name}`));
+assert.equal(
+  (orderedAgendaText.match(/Jueves, 24 de diciembre de 2026/g) || []).length,
+  1
+);
+const reservationOrder = [
+  '• 7:00 p. m. · 📍 Alfa · 👤 Ana',
+  '• 7:00 p. m. · 📍 Alfa · 👤 Zoe',
+  '• 7:00 p. m. · 📍 Zeta · 👤 Andrés',
+  '• 8:00 p. m. · 📍 Casa · 👤 Ximena'
+].map(reservation => orderedAgendaText.indexOf(reservation));
 assert(reservationOrder.every((position, index) =>
-  index === 0 || reservationOrder[index - 1] < position
+  position !== -1 && (index === 0 || reservationOrder[index - 1] < position)
 ));
-assert(orderedAgendaText.indexOf('8:00 p. m.') > reservationOrder[2]);
-assert(orderedAgendaText.indexOf('👤 Ximena') > orderedAgendaText.indexOf('8:00 p. m.'));
 
 console.log('Event data mapping tests passed.');

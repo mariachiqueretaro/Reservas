@@ -99,6 +99,7 @@
   function formatAgendaText(events) {
     const lines = ['🎺 AGENDA DE RESERVAS FUTURAS'];
     let activeMonth = '';
+    let activeDate = '';
 
     [...events].sort((a, b) =>
       String(a.fecha || '').localeCompare(String(b.fecha || '')) ||
@@ -112,7 +113,8 @@
       }
 
       const monthKey = event.fecha.slice(0, 7);
-      if (monthKey !== activeMonth) {
+      const newMonth = monthKey !== activeMonth;
+      if (newMonth) {
         activeMonth = monthKey;
         const monthLabel = date.toLocaleDateString('es-CO', {
           month: 'long',
@@ -130,6 +132,12 @@
         timeZone: 'UTC'
       });
       const dayLabel = weekday.charAt(0).toLocaleUpperCase('es-CO') + weekday.slice(1);
+      if (event.fecha !== activeDate) {
+        if (!newMonth) lines.push('');
+        activeDate = event.fecha;
+        lines.push(`${dayLabel}, ${dateLabel}`);
+      }
+
       const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)/.exec(String(event.hora || ''));
       let timeLabel = String(event.hora || 'Hora sin definir');
       if (timeMatch) {
@@ -138,11 +146,9 @@
         timeLabel = `${hour % 12 || 12}:${timeMatch[2]} ${suffix}`;
       }
 
-      lines.push(`• ${dayLabel}, ${dateLabel} · ${timeLabel}`);
       const place = String(event.lugar || '').replace(/\s+/g, ' ').trim();
       const person = String(event.encargado || '').replace(/\s+/g, ' ').trim();
-      if (place) lines.push(`  📍 ${place}`);
-      if (person) lines.push(`  👤 ${person}`);
+      lines.push(`  • ${timeLabel}${place ? ` · 📍 ${place}` : ''}${person ? ` · 👤 ${person}` : ''}`);
     });
 
     return lines.join('\n');
