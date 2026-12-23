@@ -499,6 +499,72 @@ assert(profileHtml.includes('<strong>1</strong><span>Próximos</span>'));
 assert(profileHtml.includes('<strong>1</strong><span>Pasados</span>'));
 assert(profileHtml.includes('&lt;Casa&gt;'));
 assert(!profileHtml.includes('<Casa>'));
-assert(profileHtml.includes('Utilidad estimada del encargado'));
+assert(!profileHtml.includes('Utilidad estimada del encargado'));
+
+context.utilityEvents = [
+  {
+    encargado: 'Mateo',
+    valorEvento: '800000',
+    pagoMusico: '70000',
+    numMusicos: '8',
+    pago: '560000',
+    pagoSonido: '20000',
+    transPago: '50000',
+    gastoExtra: '10000'
+  },
+  {
+    encargado: 'Mateo',
+    valorEvento: '300000',
+    pagoMusico: '70000',
+    numMusicos: '2',
+    pago: '140000',
+    pagoSonido: '',
+    transPago: '20000',
+    gastoExtra: '10000'
+  },
+  {
+    encargado: 'Sin valor',
+    valorEvento: '',
+    pagoMusico: '70000',
+    numMusicos: '5',
+    pago: '350000',
+    pagoSonido: '',
+    transPago: '0',
+    gastoExtra: ''
+  },
+  {
+    encargado: 'Sin músicos registrados',
+    valorEvento: '100000',
+    pagoMusico: '70000',
+    numMusicos: '0',
+    pago: '0',
+    pagoSonido: '',
+    transPago: '0',
+    gastoExtra: ''
+  }
+];
+const monthlyUtilities = JSON.parse(vm.runInContext(
+  'JSON.stringify(window.ReservasEventData.summarizeEventUtilities(utilityEvents))',
+  context
+));
+assert.deepEqual(monthlyUtilities, {
+  total: 290000,
+  eventCount: 2,
+  byEncargado: [{encargado: 'Mateo', total: 290000, eventCount: 2}]
+});
+vm.runInContext(`
+  allEvents = utilityEvents;
+  currentMonth = 'diciembre-2026';
+  SHEETS_CONFIG[currentMonth] = {label: 'Diciembre 2026'};
+  isEventAdmin = true;
+`, context);
+const adminUtilitySummary = vm.runInContext('renderAdminMonthlyUtilitySummary()', context);
+assert(adminUtilitySummary.includes('Mateo'));
+assert(adminUtilitySummary.includes('290'));
+assert(adminUtilitySummary.includes('Utilidad estimada del encargado'));
+assert.equal(
+  vm.runInContext('isEventAdmin = false; renderAdminMonthlyUtilitySummary()', context),
+  ''
+);
 
 console.log('Event data mapping tests passed.');

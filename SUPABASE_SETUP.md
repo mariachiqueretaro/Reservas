@@ -18,7 +18,9 @@ Estas dos propiedades son públicas por diseño. Nunca pongas una `service_role`
 
 Usa **Iniciar sesión** para entrar con correo y contraseña. El registro público no está habilitado. Para asignar otro administrador, agrega su UUID a `public.event_admins` desde SQL Editor; para revocarlo, elimina esa fila. Los usuarios autenticados no pueden cambiar esta tabla desde la aplicación.
 
-Al iniciar sesión, **Mi perfil** muestra las reservas creadas por esa cuenta, separadas entre próximas y pasadas; “agendado por” no se confunde con el campo de texto **Encargado**. El perfil calcula una utilidad estimada como valor del evento menos pago total de músicos, paso de sonido, transporte y gasto extra. El cálculo aparece cuando se registra el valor del evento; no confirma por sí mismo que el cliente ya haya pagado. La tarifa de músicos es editable y comienza en 70.000 COP por músico. Fecha, hora, lugar y encargado son obligatorios; los demás importes pueden quedar vacíos. La agenda global continúa mostrando las reservas de todo el grupo.
+Al iniciar sesión, **Mi perfil** muestra las reservas creadas por esa cuenta, separadas entre próximas y pasadas; “agendado por” no se confunde con el campo de texto **Encargado**. La agenda global continúa mostrando las reservas de todo el grupo. La tarifa de músicos es editable y comienza en 70.000 COP por músico. Fecha, hora, lugar y encargado son obligatorios; los demás importes pueden quedar vacíos.
+
+Solo la cuenta administradora ve la utilidad estimada del encargado: el total del mes y el desglose por encargado están en **Estadísticas**, y cada evento muestra su utilidad en el detalle. Se calcula como valor del evento menos pago total de músicos, sonido, transporte y gasto extra; no confirma por sí mismo que el cliente ya haya pagado.
 
 Vuelve a ejecutar el esquema actualizado para crear los campos privados de sonido y gasto extra, la tarifa por músico y las restricciones para los datos obligatorios. El total histórico `pago` se conserva; la nueva tarifa por músico se guarda por separado.
 

@@ -124,8 +124,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         .maybeSingle();
       if (error) throw error;
       if (currentUser?.id === user.id) {
+        const roleChanged = isEventAdmin !== Boolean(data);
         isEventAdmin = Boolean(data);
         updateAuthControls();
+        if (roleChanged && SHEETS_CONFIG[currentMonth]) {
+          loadMonthData(currentMonth);
+        }
         const event = allEvents.find(item => item.id === activeEventId);
         const modal = document.getElementById('eventModal');
         if (event && modal?.classList.contains('active') &&
@@ -313,7 +317,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         }
         const {data, error} = await supabaseClient
           .from('events')
-          .select(`${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}`)
+          .select(PUBLIC_EVENT_COLUMNS)
           .eq('created_by', userId)
           .order('fecha', {ascending: true})
           .order('hora', {ascending: true})
@@ -335,9 +339,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const past = events.filter(event => !upcomingIds.has(event.id));
       const renderEventCard = event => {
         const eventDate = new Date(`${event.fecha}T12:00:00Z`);
-        const privateDetails = Array.isArray(event.event_private_details)
-          ? event.event_private_details[0] || {}
-          : event.event_private_details || {};
         const dateLabel = eventDate.toLocaleDateString('es-CO', {
           weekday: 'long',
           day: 'numeric',
@@ -345,33 +346,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           year: 'numeric',
           timeZone: 'UTC'
         });
-        const musicianExpenseKnown = event.pago_musico == null || Number(event.num_musicos) > 0;
-        const utility = musicianExpenseKnown
-          ? window.ReservasEventData.calculateEventUtility(
-              privateDetails.valor_evento,
-              [event.pago, privateDetails.pago_sonido, event.trans_pago, privateDetails.gasto_extra]
-            )
-          : null;
-        const financialDetails = utility === null
-          ? `<p class="profile-financial-missing">${
-              privateDetails.valor_evento == null
-                ? 'Agrega el valor del evento para calcular la utilidad.'
-                : !musicianExpenseKnown
-                  ? 'Indica el número de músicos para calcular la utilidad.'
-                  : 'No se pudo calcular la utilidad con los importes registrados.'
-            }</p>`
-          : `
-            <div class="profile-financials">
-              <span>Valor del evento: ${escapeHtml(formatMoney(privateDetails.valor_evento))}</span>
-              <span>Número de músicos: ${escapeHtml(event.num_musicos || 0)}</span>
-              ${event.pago_musico == null ? '' : `<span>Pago por músico: ${escapeHtml(formatMoney(event.pago_musico))}</span>`}
-              <span>Pago total músicos: ${escapeHtml(formatMoney(event.pago))}</span>
-              <span>Paso de sonido: ${escapeHtml(formatMoney(privateDetails.pago_sonido))}</span>
-              <span>Transporte: ${escapeHtml(formatMoney(event.trans_pago))}</span>
-              <span>Extra: ${escapeHtml(formatMoney(privateDetails.gasto_extra))}</span>
-              <strong>Utilidad estimada del encargado: ${escapeHtml(formatMoney(utility))}</strong>
-            </div>
-          `;
         return `
           <article class="profile-event-card">
             <div class="profile-event-date">${escapeHtml(dateLabel)} · ${escapeHtml(
@@ -379,7 +353,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
             )}</div>
             <div class="profile-event-place">${escapeHtml(event.lugar || 'Sin lugar')}</div>
             <div class="profile-event-contact">Encargado: ${escapeHtml(event.encargado || 'Sin asignar')}</div>
-            ${financialDetails}
           </article>
         `;
       };
@@ -1350,15 +1323,49 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       container.innerHTML = html;
     }
 
+    function renderAdminMonthlyUtilitySummary() {
+      if (!isEventAdmin) return '';
+      const summary = window.ReservasEventData.summarizeEventUtilities(allEvents);
+      const monthLabel = SHEETS_CONFIG[currentMonth]?.label || 'mes seleccionado';
+      const managerBreakdown = summary.byEncargado.length
+        ? `<div class="admin-utility-managers">${summary.byEncargado.map(manager => `
+            <div class="admin-utility-manager">
+              <span>${escapeHtml(manager.encargado)} <small>(${manager.eventCount} eventos)</small></span>
+              <strong>${escapeHtml(formatMoney(manager.total))}</strong>
+            </div>
+          `).join('')}</div>`
+        : '';
+      const summaryContent = summary.eventCount
+        ? `
+          <div class="admin-utility-total">
+            <strong>${escapeHtml(formatMoney(summary.total))}</strong>
+            <span>Calculada en ${summary.eventCount} de ${allEvents.length} reservas del mes</span>
+          </div>
+          ${managerBreakdown}
+        `
+        : '<p class="admin-utility-empty">No hay reservas con valor del evento y gastos suficientes para calcular utilidades.</p>';
+
+      return `
+        <section class="table-section admin-utility-summary" aria-label="Utilidad estimada del mes, solo administrador">
+          <div>
+            <h3>Utilidad estimada del encargado · ${escapeHtml(monthLabel)}</h3>
+            <p>Valor del evento menos pago total de músicos, sonido, transporte y gastos extra.</p>
+          </div>
+          ${summaryContent}
+        </section>
+      `;
+    }
+
     function renderEstadisticas() {
       const container = document.getElementById('estadisticasView');
       const searchTerm = document.getElementById('searchInput')?.value?.trim() || '';
       const events = filteredEvents;
+      const monthlyUtilitySummary = renderAdminMonthlyUtilitySummary();
 
       if (!events.length) {
-        container.innerHTML = searchTerm
+        container.innerHTML = monthlyUtilitySummary + (searchTerm
           ? `<div class="no-results">🔍 No hay coincidencias para "${escapeHtml(searchTerm)}"</div>`
-          : '<div class="no-results">📭 No hay datos para mostrar estadísticas</div>';
+          : '<div class="no-results">📭 No hay datos para mostrar estadísticas</div>');
         return;
       }
 
@@ -1429,7 +1436,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const totalAnalisis = isFutureOnly ? ingresoProyectado : totalGanancias;
 
       // --- RENDER ---
-      let html = '';
+      let html = monthlyUtilitySummary;
 
       // 💰 BLOQUE SUPERIOR - Adaptativo
       if (isFutureOnly) {
@@ -2646,12 +2653,8 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         </div>
       ` : '';
 
-      const musicianExpenseKnown = event.pagoMusico === '' || Number(event.numMusicos) > 0;
-      const eventUtility = musicianExpenseKnown
-        ? window.ReservasEventData.calculateEventUtility(
-            event.valorEvento,
-            [event.pago, event.pagoSonido, event.transPago, event.gastoExtra]
-          )
+      const eventUtility = isEventAdmin
+        ? window.ReservasEventData.calculateEventUtilityForEvent(event)
         : null;
       const privateRows = window.ReservasEventData.canManageEvent(
         event,
@@ -2675,11 +2678,16 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           : '',
         event.gastoExtra !== ''
           ? `<div class="modal-row"><div class="modal-icon">➕</div><div class="modal-content-wrapper"><div class="modal-label">GASTO EXTRA</div><div class="modal-value">${formatMoney(event.gastoExtra)}</div></div></div>`
-          : '',
-        eventUtility !== null
-          ? `<div class="modal-row"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">UTILIDAD ESTIMADA DEL ENCARGADO</div><div class="modal-value">${formatMoney(eventUtility)}</div></div></div>`
           : ''
       ].filter(Boolean).join('') : '';
+      const adminEventUtilityMessage = event.valorEvento === ''
+        ? 'No calculada: falta registrar el valor del evento.'
+        : event.pagoMusico !== '' && Number(event.numMusicos) <= 0
+          ? 'No calculada: indica el número de músicos.'
+          : 'No calculada: revisa los importes de los gastos.';
+      const adminEventUtilityRow = isEventAdmin
+        ? `<div class="modal-row admin-event-utility"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">UTILIDAD ESTIMADA DEL ENCARGADO</div><div class="modal-value">${eventUtility === null ? adminEventUtilityMessage : formatMoney(eventUtility)}</div></div></div>`
+        : '';
       const musicianPayRows = event.pagoMusico !== ''
         ? `<div class="modal-row"><div class="modal-icon">🎼</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value">${formatMoney(event.pagoMusico)}</div></div></div>`
         : '';
@@ -2700,6 +2708,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         musicianPayRows +
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO TOTAL MÚSICOS (${event.numMusicos || 0})</div><div class="modal-value money-event">${formatMoney(event.pago)}</div></div></div>` +
         privateRows +
+        adminEventUtilityRow +
         creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;

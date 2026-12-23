@@ -2030,30 +2030,66 @@
       font-weight: 700;
     }
 
-    .profile-financials {
+    .admin-utility-summary {
       display: grid;
-      gap: 4px;
-      margin-top: 6px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border-card);
+      gap: 14px;
+      margin-bottom: 18px;
+      border-left-color: var(--success);
+    }
+
+    .admin-utility-summary h3 {
+      margin: 0 0 4px;
+      color: var(--text-primary);
+    }
+
+    .admin-utility-summary p,
+    .admin-utility-manager small,
+    .admin-utility-total span {
       color: var(--text-secondary);
-      font-size: 0.82rem;
+      font-size: 0.85rem;
     }
 
-    .profile-financials strong {
-      margin-top: 3px;
+    .admin-utility-total {
+      display: grid;
+      gap: 3px;
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: var(--success-light);
+    }
+
+    .admin-utility-total strong {
       color: var(--success);
+      font-size: 1.5rem;
     }
 
-    .profile-financial-missing {
-      margin: 4px 0 0;
-      color: var(--text-muted);
-      font-size: 0.8rem;
+    .admin-utility-managers {
+      display: grid;
+      gap: 8px;
+    }
+
+    .admin-utility-manager {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-card);
+    }
+
+    .admin-utility-manager strong {
+      color: var(--text-primary);
+    }
+
+    .admin-utility-empty {
+      margin: 0;
     }
 
     .profile-empty {
       margin: 0;
       padding: 10px 0;
+    }
+
+    .modal-row.admin-event-utility {
+      border-left: 4px solid var(--success);
     }
 
     @keyframes modalContentIn {

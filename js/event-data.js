@@ -89,6 +89,40 @@
     return value - costs.reduce((total, cost) => total + cost, 0);
   }
 
+  function calculateEventUtilityForEvent(event) {
+    if (!event) return null;
+    const hasMusicianRate = event.pagoMusico != null && event.pagoMusico !== '';
+    if (hasMusicianRate && Number(event.numMusicos) <= 0) return null;
+    return calculateEventUtility(
+      event.valorEvento,
+      [event.pago, event.pagoSonido, event.transPago, event.gastoExtra]
+    );
+  }
+
+  function summarizeEventUtilities(events) {
+    const byManager = new Map();
+    let total = 0;
+    let eventCount = 0;
+
+    events.forEach(event => {
+      const utility = calculateEventUtilityForEvent(event);
+      if (utility === null) return;
+      const encargado = String(event.encargado || '').trim() || 'Sin asignar';
+      const managerSummary = byManager.get(encargado) || {encargado, total: 0, eventCount: 0};
+      managerSummary.total += utility;
+      managerSummary.eventCount++;
+      byManager.set(encargado, managerSummary);
+      total += utility;
+      eventCount++;
+    });
+
+    return {
+      total,
+      eventCount,
+      byEncargado: [...byManager.values()].sort((a, b) => b.total - a.total)
+    };
+  }
+
   function canManageEvent(event, user, isAdmin = false) {
     return Boolean(event && user?.id && (isAdmin === true || event.createdBy === user.id));
   }
@@ -258,6 +292,8 @@
     eventFormToDatabase,
     privateEventFormToDatabase,
     calculateEventUtility,
+    calculateEventUtilityForEvent,
+    summarizeEventUtilities,
     canManageEvent,
     findSchedulingConflict,
     requiresPasswordChange,
