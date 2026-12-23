@@ -50,6 +50,37 @@ $$;
 revoke all on function public.is_event_admin() from public, anon, authenticated;
 grant execute on function public.is_event_admin() to authenticated;
 
+create or replace function public.get_event_creation_metadata(p_event_ids uuid[])
+returns table (
+  event_id uuid,
+  created_at timestamptz,
+  updated_at timestamptz,
+  creator_email text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.event_admins
+    where user_id = (select auth.uid())
+  ) then
+    raise exception 'Only event administrators can view event creation metadata.';
+  end if;
+
+  return query
+    select e.id, e.created_at, e.updated_at, u.email::text
+    from public.events e
+    left join auth.users u on u.id = e.created_by
+    where e.id = any(p_event_ids);
+end;
+$$;
+
+revoke all on function public.get_event_creation_metadata(uuid[]) from public, anon, authenticated;
+grant execute on function public.get_event_creation_metadata(uuid[]) to authenticated;
+
 do $$
 declare
   admin_user_id uuid;

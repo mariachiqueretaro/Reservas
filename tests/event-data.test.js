@@ -67,6 +67,18 @@ assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
 assert.equal(privateDatabaseEvent.valorEvento, '300000');
 assert.equal(privateDatabaseEvent.abonoCliente, '50000');
 assert.equal(privateDatabaseEvent.valorCobrarCliente, '250000');
+const eventWithCreationMetadata = vm.runInContext(`databaseRowToEvent({
+  id: 'event-with-metadata',
+  fecha: '2026-12-22',
+  hora: '19:30',
+  lugar: 'Querétaro',
+  created_at: '2026-12-20T15:00:00Z',
+  updated_at: '2026-12-21T16:00:00Z',
+  creator_email: 'owner@example.test'
+})`, context);
+assert.equal(eventWithCreationMetadata.createdAt, '2026-12-20T15:00:00Z');
+assert.equal(eventWithCreationMetadata.updatedAt, '2026-12-21T16:00:00Z');
+assert.equal(eventWithCreationMetadata.creatorEmail, 'owner@example.test');
 assert.equal(
   vm.runInContext(
     `window.ReservasEventData.canManageEvent({createdBy: 'owner-1'}, {id: 'owner-1'})`,

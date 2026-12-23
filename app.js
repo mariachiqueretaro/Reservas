@@ -709,7 +709,35 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         if (error) throw error;
         if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
 
-        allEvents = data.map(databaseRowToEvent).map(event => {
+        const creationMetadataByEventId = new Map();
+        let creationMetadataError = null;
+        if (isEventAdmin && data.length) {
+          const {data: metadataRows, error: metadataError} = await supabaseClient.rpc(
+            'get_event_creation_metadata',
+            {p_event_ids: data.map(row => row.id)}
+          );
+          if (metadataError) {
+            creationMetadataError = metadataError;
+            console.error('Error cargando los datos de creación:', metadataError);
+          } else {
+            metadataRows.forEach(row => creationMetadataByEventId.set(row.event_id, row));
+          }
+        }
+        if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
+
+        allEvents = data.map(row => {
+          const creationMetadata = creationMetadataByEventId.get(row.id);
+          const event = databaseRowToEvent(creationMetadata
+            ? {
+                ...row,
+                created_at: creationMetadata.created_at,
+                updated_at: creationMetadata.updated_at,
+                creator_email: creationMetadata.creator_email
+              }
+            : row);
+          event.creationMetadataUnavailable = Boolean(creationMetadataError);
+          return event;
+        }).map(event => {
           const cacheKey = `${event.id}|${event.fecha}|${event.hora}`;
           event._dateObj = parseEventDateObjectCached(event.fecha, event.hora, cacheKey);
           event._isPast = event._dateObj ? event._dateObj < new Date() : false;
@@ -737,6 +765,12 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
             switchTab('calendario');
           } else {
             switchToDefaultTab(monthKey);
+          }
+          if (creationMetadataError) {
+            showBackendStatus(
+              `No se pudieron cargar los datos de creación; ejecuta el schema.sql actualizado en Supabase: ${creationMetadataError.message}`,
+              'warning'
+            );
           }
         });
 
@@ -2217,6 +2251,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
           : ''
       ].filter(Boolean).join('') : '';
 
+      const creationMetadataSection = isEventAdmin
+        ? `<div class="modal-row admin-event-metadata"><div class="modal-icon">🛡️</div><div class="modal-content-wrapper"><div class="modal-label">DATOS DE CREACIÓN</div><div class="modal-value">${event.creationMetadataUnavailable ? 'No disponibles; actualiza el esquema de Supabase.' : `Cuenta creadora: ${event.creatorEmail ? escapeHtml(event.creatorEmail) : 'Sin cuenta registrada'}<br>Creada: ${formatAuditTimestamp(event.createdAt)}<br>Última actualización: ${formatAuditTimestamp(event.updatedAt)}`}</div></div></div>`
+        : '';
+
       const modalBody = openModal('📅 Detalles del Evento');
       modalBody.innerHTML =
         `<div class="modal-date-section"><div class="modal-date-main"><span style="background:#d32f2f;color:white;padding:2px 10px;border-radius:6px;font-size:0.85rem;font-weight:700;">${d.getDate()}</span> ${dn.charAt(0).toUpperCase() + dn.slice(1)}, ${fd}</div><div class="modal-date-time"><span>🕐</span><span>${event._safe.hora}</span></div></div>` +
@@ -2228,6 +2266,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
         `<div class="modal-row"><div class="modal-icon">🚗</div><div class="modal-content-wrapper"><div class="modal-label">TRANSPORTE</div><div class="modal-value money-transport">${formatMoney(event.transPago)}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO EVENTO</div><div class="modal-value money-event">${formatMoney(event.pago)}</div></div></div>` +
         privateRows +
+        creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
     }
@@ -2338,6 +2377,16 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,num_m
     // UTILIDADES
     // ========================================
     function formatDate(s) {return s ? s.charAt(0).toUpperCase() + s.slice(1) : '-';}
+
+    function formatAuditTimestamp(value) {
+      const date = value ? new Date(value) : null;
+      if (!date || Number.isNaN(date.getTime())) return 'No disponible';
+      return new Intl.DateTimeFormat('es-CO', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'America/Bogota'
+      }).format(date);
+    }
 
     function formatMoney(amount) {
       if (!amount || isNaN(parseFloat(amount))) return '$0';

@@ -9,6 +9,9 @@
     return {
       id: row.id,
       createdBy: row.created_by || null,
+      creatorEmail: row.creator_email || null,
+      createdAt: row.created_at || null,
+      updatedAt: row.updated_at || null,
       fecha: date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
       dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
       hora: dateUtils.formatTimeForDisplay(row.hora),
