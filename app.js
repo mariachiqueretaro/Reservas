@@ -1675,17 +1675,22 @@
 
       activeEventId = event?.id || null;
       const config = SHEETS_CONFIG[currentMonth];
-      const minDate = monthDateString(config.year, config.month, 1);
-      const maxDate = monthDateString(config.year, config.month + 1, 0);
-      const today = monthDateString(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
-      const defaultDate = today >= minDate && today <= maxDate ? today : minDate;
+      const monthStart = monthDateString(config.year, config.month, 1);
+      const monthEnd = monthDateString(config.year, config.month + 1, 0);
+      const today = window.ReservasDateUtils.currentDateInBogota();
+      const minDate = event ? monthStart : today;
+      const maxDate = event ? monthEnd : '';
+      const eventDate = event?._dateObj
+        ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate())
+        : monthStart;
+      const defaultDate = event ? eventDate : today;
       const body = openModal(event ? 'Editar evento' : 'Agregar evento');
       body.innerHTML = `
         <form id="eventForm" class="event-form">
           <div class="form-grid">
             <label class="form-field">
               <span>Fecha *</span>
-              <input name="fecha" type="date" min="${minDate}" max="${maxDate}" value="${event?._dateObj ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate()) : defaultDate}" required aria-required="true">
+              <input name="fecha" type="date" min="${minDate}" ${maxDate ? `max="${maxDate}"` : ''} value="${defaultDate}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Hora *</span>
@@ -1769,7 +1774,13 @@
         if (result.error) throw result.error;
         closeModal();
         await refreshAvailableMonths(false);
-        if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
+        const [year, month] = payload.fecha.split('-').map(Number);
+        const savedMonth = `${getMonthName(month - 1).toLowerCase()}-${year}`;
+        if (SHEETS_CONFIG[savedMonth]) {
+          currentMonth = savedMonth;
+          filterMonthsByYear(year);
+          switchMonth(savedMonth);
+        }
       } catch (error) {
         console.error('Error guardando evento:', error);
         errorBox.textContent = `No fue posible guardar el evento: ${error.message}`;

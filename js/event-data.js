@@ -52,8 +52,14 @@
         date.getUTCDate() === day;
       if (!isRealDate) {
         errors.push({field: 'fecha', message: 'La fecha seleccionada no existe.'});
-      } else if ((fields.fecha.min && dateValue < fields.fecha.min) ||
-        (fields.fecha.max && dateValue > fields.fecha.max)) {
+      } else if (fields.fecha.min && dateValue < fields.fecha.min) {
+        errors.push({
+          field: 'fecha',
+          message: fields.fecha.max
+            ? 'La fecha debe estar dentro del mes seleccionado.'
+            : 'La fecha debe ser hoy o una fecha futura.'
+        });
+      } else if (fields.fecha.max && dateValue > fields.fecha.max) {
         errors.push({field: 'fecha', message: 'La fecha debe estar dentro del mes seleccionado.'});
       }
     }

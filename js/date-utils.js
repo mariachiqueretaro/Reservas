@@ -9,6 +9,17 @@
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
+  function currentDateInBogota() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+
   function formatTimeForDisplay(value) {
     const match = String(value || '').match(/^(\d{1,2}):(\d{2})/);
     if (!match) return String(value || '');
@@ -65,6 +76,7 @@
 
   global.ReservasDateUtils = {
     monthDateString,
+    currentDateInBogota,
     formatTimeForDisplay,
     timeToInput,
     parseEventDateObject

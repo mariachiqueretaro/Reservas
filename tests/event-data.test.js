@@ -104,4 +104,31 @@ context.outOfMonthForm = outOfMonthForm;
 const dateErrors = vm.runInContext('window.ReservasEventData.validateEventForm(outOfMonthForm).errors', context);
 assert(dateErrors.some(error => error.field === 'fecha' && error.message.includes('mes seleccionado')));
 
+const futureDateForm = {
+  elements: {
+    fecha: {value: '2099-12-31', min: '2026-12-23', max: ''},
+    hora: {value: '20:15'},
+    lugar: {value: 'Centro'},
+    pago: {value: '0'},
+    numMusicos: {value: '0'},
+    transPago: {value: '0'}
+  }
+};
+context.futureDateForm = futureDateForm;
+assert.equal(vm.runInContext('window.ReservasEventData.validateEventForm(futureDateForm).valid', context), true);
+
+const pastDateForm = {
+  elements: {
+    fecha: {value: '2026-12-22', min: '2026-12-23', max: ''},
+    hora: {value: '20:15'},
+    lugar: {value: 'Centro'},
+    pago: {value: '0'},
+    numMusicos: {value: '0'},
+    transPago: {value: '0'}
+  }
+};
+context.pastDateForm = pastDateForm;
+const pastDateErrors = vm.runInContext('window.ReservasEventData.validateEventForm(pastDateForm).errors', context);
+assert(pastDateErrors.some(error => error.field === 'fecha' && error.message.includes('fecha futura')));
+
 console.log('Event data mapping tests passed.');
