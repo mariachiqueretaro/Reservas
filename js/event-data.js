@@ -98,6 +98,7 @@
 
   function formatAgendaText(events) {
     const lines = [];
+    let activeMonth = '';
     let activeDate = '';
 
     [...events].sort((a, b) =>
@@ -109,6 +110,18 @@
       const date = new Date(`${event.fecha}T12:00:00Z`);
       if (Number.isNaN(date.getTime())) {
         throw new Error(`No se puede formatear la fecha de una reserva: ${event.fecha}`);
+      }
+
+      const monthKey = event.fecha.slice(0, 7);
+      if (monthKey !== activeMonth) {
+        if (activeMonth) lines.push('');
+        activeMonth = monthKey;
+        const monthLabel = date.toLocaleDateString('es-CO', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC'
+        });
+        lines.push(monthLabel.toLocaleUpperCase('es-CO'));
       }
 
       const weekday = date.toLocaleDateString('es-CO', {weekday: 'long', timeZone: 'UTC'});

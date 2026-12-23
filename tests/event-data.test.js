@@ -166,12 +166,13 @@ const agendaText = vm.runInContext(
   'window.ReservasEventData.formatAgendaText(futureReservations)',
   context
 );
-assert(agendaText.startsWith('Miércoles, 23 de diciembre de 2026\n'));
+assert(agendaText.startsWith('DICIEMBRE DE 2026\nMiércoles, 23 de diciembre de 2026\n'));
+assert(agendaText.includes('\n\nENERO DE 2027\nSábado, 2 de enero de 2027\n'));
 assert(agendaText.includes('Hoy'));
 assert(agendaText.includes('María'));
 assert(agendaText.includes('7:01a. m. 📍Hoy 👤 María'));
 assert(!agendaText.includes(' · '));
-assert(!agendaText.includes('\n\n'));
+assert(!agendaText.includes('\n\n\n'));
 assert(!agendaText.includes('🎺 AGENDA'));
 assert(!agendaText.includes('Dato interno'));
 assert(!agendaText.includes('músicos'));
@@ -187,7 +188,7 @@ context.compactSample = [{
 }];
 assert.equal(
   vm.runInContext('window.ReservasEventData.formatAgendaText(compactSample)', context),
-  'Miércoles, 23 de diciembre de 2026\n  • 6:30p. m. 📍Marinilla 👤 Cacho'
+  'DICIEMBRE DE 2026\nMiércoles, 23 de diciembre de 2026\n  • 6:30p. m. 📍Marinilla 👤 Cacho'
 );
 
 context.orderReservations = [

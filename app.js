@@ -249,7 +249,7 @@
         : '';
       body.innerHTML = `
         <div class="share-preview">
-          <p class="form-help">Reservas agrupadas por día y ordenadas por hora, lugar y encargado.</p>
+          <p class="form-help">Reservas agrupadas por mes y día, ordenadas por hora, lugar y encargado.</p>
           <label class="form-field">
             <span>Vista previa del mensaje</span>
             <textarea id="shareMessage" rows="14" readonly>${escapeHtml(message)}</textarea>
