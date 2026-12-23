@@ -1,20 +1,7 @@
 // ========================================
     // CONFIGURACIÓN
     // ========================================
-    const SHEETS_CONFIG = {
-      'marzo-2026': {label: 'Marzo 2026', month: 2, year: 2026},
-      'abril-2026': {label: 'Abril 2026', month: 3, year: 2026},
-      'mayo-2026': {label: 'Mayo 2026', month: 4, year: 2026},
-      'junio-2026': {label: 'Junio 2026', month: 5, year: 2026},
-      'julio-2026': {label: 'Julio 2026', month: 6, year: 2026},
-      'agosto-2026': {label: 'Agosto 2026', month: 7, year: 2026},
-      'septiembre-2026': {label: 'Septiembre 2026', month: 8, year: 2026},
-      'octubre-2026': {label: 'Octubre 2026', month: 9, year: 2026},
-      'noviembre-2026': {label: 'Noviembre 2026', month: 10, year: 2026},
-      'diciembre-2026': {label: 'Diciembre 2026', month: 11, year: 2026},
-      'enero-2027': {label: 'Enero 2027', month: 0, year: 2027},
-      'febrero-2027': {label: 'Febrero 2027', month: 1, year: 2027}
-    };
+    const SHEETS_CONFIG = {};
 
     const PERSON_COLORS = {
       'tatan': '#2c912c', 'cacho': '#ce843b',
@@ -73,12 +60,57 @@
         });
 
         updateAuthControls();
-        await loadMonthData(currentMonth);
+        await refreshAvailableMonths();
       } catch (error) {
         console.error('Error inicializando Supabase:', error);
         updateAuthControls();
         showBackendStatus(`No fue posible conectar con Supabase: ${error.message}`, 'error');
       }
+    }
+
+    async function refreshAvailableMonths(loadSelected = true) {
+      if (!supabaseClient) return;
+
+      const {data, error} = await supabaseClient
+        .from('events')
+        .select('fecha')
+        .order('fecha')
+        .limit(10000);
+      if (error) throw error;
+
+      Object.keys(SHEETS_CONFIG).forEach(key => delete SHEETS_CONFIG[key]);
+      const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+      (data || []).forEach(row => {
+        const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(row.fecha || '');
+        if (!match) return;
+        const year = Number(match[1]);
+        const month = Number(match[2]) - 1;
+        const key = `${monthNames[month]}-${year}`;
+        SHEETS_CONFIG[key] = {
+          label: `${monthNames[month].charAt(0).toUpperCase()}${monthNames[month].slice(1)} ${year}`,
+          month,
+          year
+        };
+      });
+
+      initMonthSelector();
+
+      const availableKeys = Object.keys(SHEETS_CONFIG);
+      if (availableKeys.length === 0) {
+        monthSelected = false;
+        hideDataSections();
+        showBackendStatus('No hay reservas registradas.', 'info');
+        return;
+      }
+
+      if (!loadSelected) return;
+
+      const currentKey = getCurrentColombiaMonth();
+      monthSelected = false;
+      currentMonth = SHEETS_CONFIG[currentKey] ? currentKey : availableKeys[0];
+      switchMonth(currentMonth);
     }
 
     function updateAuthControls() {
@@ -115,7 +147,6 @@
     document.addEventListener('DOMContentLoaded', () => {
       updateDateTime();
       setInterval(updateDateTime, 60000);
-      initMonthSelector();
 
       if (localStorage.getItem('avisoBannerClosed') === 'true') {
         document.getElementById('avisoBanner').style.display = 'none';
@@ -445,221 +476,22 @@
       }
     }
 
-    function monthDateString(year, month, day) {
-      const date = new Date(year, month, day);
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    }
-
-    function databaseRowToEvent(row) {
-      const date = new Date(`${row.fecha}T12:00:00`);
-      return {
-        id: row.id,
-        fecha: date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
-        dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
-        hora: formatTimeForDisplay(row.hora),
-        _timeValue: row.hora,
-        notas: row.notas || '',
-        lugar: row.lugar || '',
-        encargado: row.encargado || '',
-        pago: String(row.pago ?? 0),
-        numMusicos: String(row.num_musicos ?? 0),
-        transPago: String(row.trans_pago ?? 0),
-        avisos: row.avisos || ''
-      };
-    }
-
-    function formatTimeForDisplay(value) {
-      const match = String(value || '').match(/^(\d{1,2}):(\d{2})/);
-      if (!match) return String(value || '');
-      const hour = Number(match[1]);
-      const suffix = hour >= 12 ? 'PM' : 'AM';
-      return `${hour % 12 || 12}:${match[2]} ${suffix}`;
-    }
+    const monthDateString = (...args) => window.ReservasDateUtils.monthDateString(...args);
+    const databaseRowToEvent = row => window.ReservasEventData.databaseRowToEvent(row);
+    const formatTimeForDisplay = value => window.ReservasDateUtils.formatTimeForDisplay(value);
 
     // ========================================
     // 🔄 PARSING Y VALIDACIÓN DETALLADA DEL CSV
     // ========================================
-    const CSV_COLUMNS = [
-      {key: 'fecha', label: 'Fecha', required: true, aliases: ['fecha', 'fechas', 'date']},
-      {key: 'dia', label: 'Día', required: true, aliases: ['dia', 'día', 'day']},
-      {key: 'hora', label: 'Hora', required: true, aliases: ['hora', 'horario', 'time']},
-      {key: 'notas', label: 'Notas', required: false, aliases: ['nota', 'notas', 'observaciones', 'comments']},
-      {key: 'lugar', label: 'Lugar', required: true, aliases: ['lugar', 'lugar evento', 'ubicacion', 'ubicación', 'location']},
-      {key: 'encargado', label: 'Encargado', required: false, aliases: ['encargado', 'responsable', 'musico encargado', 'músico encargado']},
-      {key: 'pago', label: 'Pago', required: false, numeric: true, aliases: ['pago', 'pago evento', 'total pago', 'payment']},
-      {key: 'numMusicos', label: 'Número de músicos', required: false, numeric: true, aliases: ['musicos', 'músicos', 'numero musicos', 'número músicos', 'cantidad musicos', 'cantidad músicos']},
-      {key: 'transPago', label: 'Pago de transporte', required: false, numeric: true, aliases: ['transporte', 'pago transporte', 'trans pago', 'transport', 'transporte pago']},
-      {key: 'avisos', label: 'Avisos', required: false, aliases: ['aviso', 'avisos', 'alertas', 'warnings']}
-    ];
-
-    function parseCSVRows(csvText) {
-      const text = csvText.replace(/^\uFEFF/, '');
-      const rows = [];
-      let row = [];
-      let current = '';
-      let inQuotes = false;
-
-      for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        if (char === '"') {
-          if (inQuotes && text[i + 1] === '"') {
-            current += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (char === ',' && !inQuotes) {
-          row.push(current.trim());
-          current = '';
-        } else if ((char === '\n' || char === '\r') && !inQuotes) {
-          row.push(current.trim());
-          current = '';
-          if (row.some(value => value !== '')) rows.push(row);
-          row = [];
-          if (char === '\r' && text[i + 1] === '\n') i++;
-        } else {
-          current += char;
-        }
-      }
-
-      if (inQuotes) throw new Error('CSV con comillas sin cerrar');
-      if (current.length || row.length) {
-        row.push(current.trim());
-        if (row.some(value => value !== '')) rows.push(row);
-      }
-      return rows;
-    }
-
-    function normalizeCSVHeader(value) {
-      return (value || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim();
-    }
-
-    function validateCSV(rows) {
-      const errors = [];
-      const warnings = [];
-      let validRows = 0;
-
-      if (!rows.length) {
-        return {
-          valid: false,
-          errors: ['El archivo CSV está vacío o no contiene encabezados.'],
-          warnings,
-          validRows,
-          totalRows: 0,
-          headerErrors: 1
-        };
-      }
-
-      const headers = rows[0];
-      if (headers.length !== CSV_COLUMNS.length) {
-        errors.push(`Se encontraron ${headers.length} columnas en el encabezado; se requieren exactamente ${CSV_COLUMNS.length}.`);
-      }
-
-      CSV_COLUMNS.forEach((column, index) => {
-        const header = headers[index] || '';
-        const normalizedHeader = normalizeCSVHeader(header);
-        const aliases = [column.label, ...column.aliases].map(normalizeCSVHeader);
-        if (!header) {
-          errors.push(`Columna ${index + 1} (${column.label}): encabezado vacío.`);
-        } else if (!aliases.includes(normalizedHeader)) {
-          warnings.push(`Columna ${index + 1}: encabezado "${header}" no coincide con "${CSV_COLUMNS[index].label}".`);
-        }
-      });
-
-      rows.slice(1).forEach((row, rowIndex) => {
-        const csvRowNumber = rowIndex + 2;
-        let rowValid = true;
-
-        if (row.length !== CSV_COLUMNS.length) {
-          errors.push(`Fila ${csvRowNumber}: tiene ${row.length} columnas; se requieren ${CSV_COLUMNS.length}.`);
-          rowValid = false;
-        }
-
-        CSV_COLUMNS.forEach((column, index) => {
-          const value = (row[index] || '').trim();
-          if (column.required && !value) {
-            errors.push(`Fila ${csvRowNumber}, ${column.label}: campo obligatorio vacío.`);
-            rowValid = false;
-          }
-          if (column.numeric && value) {
-            const cleanedValue = value.replace(/[$.\s]/g, '').replace(/,/g, '.');
-            if (!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(cleanedValue)) {
-              errors.push(`Fila ${csvRowNumber}, ${column.label}: "${value}" no es un número válido.`);
-              rowValid = false;
-            }
-          }
-        });
-
-        const fecha = (row[0] || '').trim();
-        const hora = (row[2] || '').trim();
-        if (fecha && !parseEventDateObject(fecha, hora)) {
-          errors.push(`Fila ${csvRowNumber}, Fecha/Hora: "${fecha} ${hora}" no tiene un formato reconocible.`);
-          rowValid = false;
-        } else if (hora && !/^(\d{1,2})(:?)(\d{2})?\s*(am|pm)?$/i.test(hora.trim())) {
-          errors.push(`Fila ${csvRowNumber}, Hora: "${hora}" no tiene un formato válido (ej.: 7:30 PM).`);
-          rowValid = false;
-        }
-
-        if (rowValid) validRows++;
-      });
-
-      return {
-        valid: errors.length === 0,
-        errors,
-        warnings,
-        validRows,
-        totalRows: Math.max(rows.length - 1, 0)
-      };
-    }
-
+    const CSV_COLUMNS = window.ReservasCSV.CSV_COLUMNS;
+    const parseCSVRows = text => window.ReservasCSV.parseCSVRows(text);
+    const normalizeCSVHeader = value => window.ReservasCSV.normalizeCSVHeader(value);
+    const sanitizeNumber = value => window.ReservasCSV.sanitizeNumber(value);
+    function validateCSV(rows) { return window.ReservasCSV.validateCSV(rows); }
     function parseCSV(csvText) {
       const rows = parseCSVRows(csvText);
-      if (rows.length < 2) return [];
       csvValidation = validateCSV(rows);
-
-      return rows.slice(1).map((row, rowIndex) => {
-        if (row.length < CSV_COLUMNS.length) {
-          console.warn(`Fila CSV incompleta (${rowIndex + 2}):`, row);
-          return null;
-        }
-
-        return {
-          fecha: (row[0] || '').trim(),
-          dia: (row[1] || '').trim(),
-          hora: (row[2] || '').trim(),
-          notas: (row[3] || '').trim(),
-          lugar: (row[4] || '').trim(),
-          encargado: (row[5] || '').trim(),
-          pago: sanitizeNumber(row[6]),
-          numMusicos: sanitizeNumber(row[7]),
-          transPago: sanitizeNumber(row[8]),
-          avisos: (row[9] || '').trim()
-        };
-      }).filter(e => e && e.fecha); // ✅ CORRECCIÓN: Filtrar también nulls
-    }
-
-    // ✅ Función auxiliar para sanitizar números:
-    function sanitizeNumber(value) {
-      const clean = (value || '').toString().trim();
-      if (!clean) return '0';
-
-      let normalized = clean.replace(/[$\s]/g, '');
-      if (normalized.includes(',')) {
-        normalized = normalized.replace(/\./g, '').replace(',', '.');
-      } else if ((normalized.match(/\./g) || []).length > 0) {
-        const dotParts = normalized.split('.');
-        if (dotParts.length === 2 && dotParts[1].length === 3) {
-          normalized = dotParts.join('');
-        }
-      }
-
-      const number = Number(normalized);
-      return Number.isFinite(number) ? number.toString() : '0';
+      return window.ReservasCSV.parseCSV(csvText);
     }
 
     // ========================================
@@ -673,23 +505,11 @@
     }
 
     function parseEventDateObject(fechaStr, horaStr) {
-      if (!fechaStr || !horaStr) return null;
-      const meses = {'enero': 0, 'febrero': 1, 'marzo': 2, 'abril': 3, 'mayo': 4, 'junio': 5, 'julio': 6, 'agosto': 7, 'septiembre': 8, 'octubre': 9, 'noviembre': 10, 'diciembre': 11};
-      const parts = fechaStr.toLowerCase().split(' ');
-      if (parts.length < 3) return null;
-      const dia = parseInt(parts[0]), mes = meses[parts[2]?.replace('de', '')];
-      const anio = parseInt(parts[4]) || SHEETS_CONFIG[currentMonth]?.year || 2026;
-      if (mes === undefined || isNaN(dia)) return null;
-
-      let hora = 0, minuto = 0;
-      const timeMatch = horaStr.match(/(\d{1,2}):?(\d{2})?\s*(am|pm)?/i);
-      if (timeMatch) {
-        hora = parseInt(timeMatch[1]); minuto = parseInt(timeMatch[2]) || 0;
-        const period = timeMatch[3]?.toLowerCase();
-        if (period === 'pm' && hora < 12) hora += 12;
-        if (period === 'am' && hora === 12) hora = 0;
-      }
-      return new Date(anio, mes, dia, hora, minuto);
+      return window.ReservasDateUtils.parseEventDateObject(
+        fechaStr,
+        horaStr,
+        SHEETS_CONFIG[currentMonth]?.year || 2026
+      );
     }
 
     // ========================================
@@ -1907,31 +1727,8 @@
       body.querySelector('input')?.focus();
     }
 
-    function timeToInput(value) {
-      const match = String(value || '').match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-      if (!match) return '';
-      let hour = Number(match[1]);
-      if (match[3]?.toUpperCase() === 'PM' && hour < 12) hour += 12;
-      if (match[3]?.toUpperCase() === 'AM' && hour === 12) hour = 0;
-      return `${String(hour).padStart(2, '0')}:${match[2]}`;
-    }
-
-    function eventFormToDatabase(form) {
-      const dateValue = form.elements.fecha.value;
-      const date = new Date(`${dateValue}T12:00:00`);
-      return {
-        fecha: dateValue,
-        dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
-        hora: form.elements.hora.value,
-        lugar: form.elements.lugar.value.trim(),
-        encargado: form.elements.encargado.value.trim(),
-        notas: form.elements.notas.value.trim(),
-        avisos: form.elements.avisos.value.trim(),
-        pago: Number(form.elements.pago.value || 0),
-        num_musicos: Number(form.elements.numMusicos.value || 0),
-        trans_pago: Number(form.elements.transPago.value || 0)
-      };
-    }
+    const timeToInput = value => window.ReservasDateUtils.timeToInput(value);
+    const eventFormToDatabase = form => window.ReservasEventData.eventFormToDatabase(form);
 
     async function saveEvent(form) {
       if (!currentUser || !supabaseClient) return;
@@ -1948,7 +1745,8 @@
           : await supabaseClient.from('events').insert(payload).select('id').single();
         if (result.error) throw result.error;
         closeModal();
-        await loadMonthData(currentMonth);
+        await refreshAvailableMonths(false);
+        if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
       } catch (error) {
         console.error('Error guardando evento:', error);
         errorBox.textContent = `No fue posible guardar el evento: ${error.message}`;
@@ -1965,7 +1763,13 @@
         const {error} = await supabaseClient.from('events').delete().eq('id', id).select('id').single();
         if (error) throw error;
         closeModal();
-        await loadMonthData(currentMonth);
+        await refreshAvailableMonths(false);
+        if (SHEETS_CONFIG[currentMonth]) {
+          await loadMonthData(currentMonth);
+        } else {
+          monthSelected = false;
+          hideDataSections();
+        }
       } catch (error) {
         console.error('Error eliminando evento:', error);
         showBackendStatus(`No fue posible eliminar el evento: ${error.message}`, 'error');
@@ -2159,5 +1963,5 @@
         return monthKey;
       }
       const availableMonths = Object.keys(SHEETS_CONFIG);
-      return availableMonths.length > 0 ? availableMonths[0] : 'abril-2026';
+      return availableMonths.length > 0 ? availableMonths[0] : '';
     }

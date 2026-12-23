@@ -15,6 +15,9 @@ const context = vm.createContext({
   clearTimeout
 });
 
+vm.runInContext(fs.readFileSync('js/date-utils.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('js/csv.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('js/event-data.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
 
 const valid = vm.runInContext(`validateCSV([
