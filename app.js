@@ -20,7 +20,6 @@
     let supabaseClient = null;
     let currentUser = null;
     let activeEventId = null;
-    let csvValidation = null;
     let preparedAgendaText = '';
 
     // Variables para el banner andante
@@ -650,20 +649,6 @@
     const monthDateString = (...args) => window.ReservasDateUtils.monthDateString(...args);
     const databaseRowToEvent = row => window.ReservasEventData.databaseRowToEvent(row);
     const formatTimeForDisplay = value => window.ReservasDateUtils.formatTimeForDisplay(value);
-
-    // ========================================
-    // 🔄 PARSING Y VALIDACIÓN DETALLADA DEL CSV
-    // ========================================
-    const CSV_COLUMNS = window.ReservasCSV.CSV_COLUMNS;
-    const parseCSVRows = text => window.ReservasCSV.parseCSVRows(text);
-    const normalizeCSVHeader = value => window.ReservasCSV.normalizeCSVHeader(value);
-    const sanitizeNumber = value => window.ReservasCSV.sanitizeNumber(value);
-    function validateCSV(rows) { return window.ReservasCSV.validateCSV(rows); }
-    function parseCSV(csvText) {
-      const rows = parseCSVRows(csvText);
-      csvValidation = validateCSV(rows);
-      return window.ReservasCSV.parseCSV(csvText);
-    }
 
     // ========================================
     // FECHAS CON CACHE

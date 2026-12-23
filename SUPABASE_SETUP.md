@@ -14,22 +14,6 @@ En **Project Settings → API** copia la Project URL y la clave pública (`publi
 
 Estas dos propiedades son públicas por diseño. Nunca pongas una `service_role` o una clave secreta en el navegador. La seguridad de escritura depende de las políticas RLS aplicadas por `schema.sql`.
 
-## 3. Importar los eventos existentes
-
-Antes de cambiar a esta aplicación, prepara un CSV por mes con estos encabezados y este orden:
-
-```text
-fecha,dia,hora,notas,lugar,encargado,pago,num_musicos,trans_pago,avisos
-```
-
-- `fecha`: ISO `AAAA-MM-DD`.
-- `hora`: `HH:MM` (24 horas).
-- `pago` y `trans_pago`: números sin símbolo de moneda.
-- `num_musicos`: entero.
-- Los campos opcionales pueden quedar vacíos.
-
-En **Table Editor → events → Import data from CSV**, importa cada archivo. No incluyas `id` ni `created_by`; la base los genera. Comprueba el total de filas y algunos eventos antes de desplegar la nueva versión. Conserva una copia de las hojas originales como respaldo.
-
-## 4. Iniciar sesión
+## 3. Iniciar sesión
 
 Crea usuarios en **Authentication → Users** o envía invitaciones. Usa el botón **Iniciar sesión** de la aplicación para entrar con correo y contraseña. El formulario de registro público no está habilitado.
