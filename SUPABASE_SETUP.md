@@ -51,7 +51,8 @@ la agenda cuando cambia la sesión.
 
 Se mantienen los scripts clásicos y sus interfaces compartidas. En
 `index.html`, el orden es `js/date-utils.js`, `js/event-data.js`, `js/auth.js`,
-`js/reservations.js`, `js/calendar.js`, `js/stats.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+`js/reservations.js`, `js/calendar.js`, `js/stats.js`,
+`js/agenda-views.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
 Para ejecutar las pruebas locales (Node.js 20 o posterior):
 
@@ -107,3 +108,15 @@ reserva se mantiene en el perfil administrativo y en las funciones de
 Las pruebas de estadísticas usan eventos ficticios para verificar totales,
 proyecciones, filtros, agrupaciones y ausencia de datos privados en los
 resúmenes públicos.
+
+## 9. Organización de las vistas de agenda
+
+`js/agenda-views.js` contiene el rango de fechas, las tarjetas de próximas
+reservas, la tabla, la lista agrupada por día y el histórico. Las vistas
+conservan sus filtros y ordenación, las referencias al modal de detalle y
+sus estados vacíos. La navegación por pestañas y el estado global siguen
+en `app.js`; los resúmenes se calculan en `js/stats.js`.
+
+Las pruebas usan fechas y reservas ficticias para verificar ordenación,
+agrupación, estados vacíos, tarjetas de próximas fechas y que no se
+rendericen datos privados de clientes.

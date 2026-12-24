@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const user = {id: 'member', email: 'member@example.test', app_metadata: {}};
 const admin = {id: 'admin', email: 'admin@example.test', app_metadata: {}};
 const temporaryUser = {...user, app_metadata: {must_change_password: true}};
-const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js', 'js/reservations.js', 'js/calendar.js', 'js/stats.js', 'app.js'];
+const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js', 'js/reservations.js', 'js/calendar.js', 'js/stats.js', 'js/agenda-views.js', 'app.js'];
 
 function fixture() {
   const nodes = new Map();
@@ -103,6 +103,7 @@ test('script order loads shared auth bindings before app.js', () => {
   assert.equal(sources.find(source => source.startsWith('js/reservations.js?'))?.split('?')[1], version);
   assert.equal(sources.find(source => source.startsWith('js/calendar.js?'))?.split('?')[1], version);
   assert.equal(sources.find(source => source.startsWith('js/stats.js?'))?.split('?')[1], version);
+  assert.equal(sources.find(source => source.startsWith('js/agenda-views.js?'))?.split('?')[1], version);
   assert.deepEqual(files.filter(file => scripts.includes(file)), scripts);
   const {run} = fixture();
   assert.equal(run('typeof initializeSupabase'), 'function');
