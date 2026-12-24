@@ -160,6 +160,23 @@ async function run(engine, name) {
       await tab(/Tabla/);
       await row.waitFor();
       await check('tabla');
+      assert.equal(await page.locator('#eventsTable thead th').count(), 11);
+      const tableRows = page.locator('#tableBody tr[onclick]');
+      const invalidTableRows = await tableRows.evaluateAll(rows => rows.flatMap(row => {
+        const cells = [...row.cells];
+        const heights = cells.map(cell => cell.getBoundingClientRect().height);
+        const invalid = cells.length !== 11 ||
+          cells.some(cell => getComputedStyle(cell).whiteSpace !== 'nowrap') ||
+          cells.some(cell => Math.abs(cell.getBoundingClientRect().top - cells[0].getBoundingClientRect().top) > 1) ||
+          row.getBoundingClientRect().height > 44 ||
+          getComputedStyle(row.querySelector('.badge-person')).whiteSpace !== 'nowrap';
+        return invalid ? [{cellCount: cells.length, heights, height: row.getBoundingClientRect().height}] : [];
+      }));
+      assert.deepEqual(invalidTableRows, [], name + ' ' + width + 'px: main table must stay on one line');
+      assert.equal(await row.locator('td').nth(3).getAttribute('title'), example.lugar);
+      assert.equal(await row.locator('td').nth(4).getAttribute('title'), longName);
+      assert.equal(await row.locator('td').nth(5).getAttribute('title'), example.notas);
+      assert.equal(await row.locator('.table-date').innerText(), '20/05');
       if (width <= 600) {
         assert(await page.locator('#reservationsScrollHint').isVisible());
         assert(await page.locator('#tab-tabla .table-responsive').evaluate(el => el.scrollWidth > el.clientWidth));
@@ -167,6 +184,8 @@ async function run(engine, name) {
       await row.locator('td').first().click();
       await page.locator('#eventModal.active').waitFor();
       await check('detalle');
+      assert((await page.locator('#modalBody').innerText()).includes(longName));
+      assert((await page.locator('#modalBody').innerText()).includes(example.lugar));
       await close();
       await tab(/Lista/);
       await page.locator('#listaView:not(.loading)').waitFor();

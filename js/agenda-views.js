@@ -77,16 +77,21 @@
       const sorted = [...future].sort((a, b) => a._dateObj - b._dateObj);
       tbody.innerHTML = sorted.map(e => {
         const avisoCell = e._hasAviso
-          ? `<td><span class="badge-aviso" title="${e._safe.avisos}">⚠️ ${e._safe.avisos.substring(0, 20)}${e.avisos.length > 20 ? '...' : ''}</span></td>`
+          ? `<td title="${e._safe.avisos}"><span class="badge-aviso" title="${e._safe.avisos}">⚠️ ${e._safe.avisos}</span></td>`
           : `<td>-</td>`;
+        const shortDate = e._dateObj && !Number.isNaN(e._dateObj.getTime())
+          ? `${String(e._dateObj.getDate()).padStart(2, '0')}/${String(e._dateObj.getMonth() + 1).padStart(2, '0')}`
+          : formatDate(e._safe.fecha);
+        const transport = formatMoney(e.transPago);
+        const pay = formatMoney(individualMusicianPay(e));
 
         return `<tr onclick="showModalEventById('${escapeHtml(e.id)}')" style="cursor:pointer">` +
-          `<td><span class="table-date">${formatDate(e._safe.fecha)}</span></td><td><span class="table-day">${e._safe.dia}</span></td><td>${e._safe.hora}</td>` +
-          `<td title="${e._safe.lugar}">${e._safe.lugar || '-'}</td><td><span class="badge-person ${e._badgeClass}">${e._personIcon} ${e._safe.encargado || '-'}</span></td>` +
+          `<td title="${e._safe.fecha}"><span class="table-date">${shortDate}</span></td><td title="${e._safe.dia}"><span class="table-day">${e._safe.dia}</span></td><td title="${e._safe.hora}">${e._safe.hora}</td>` +
+          `<td title="${e._safe.lugar}">${e._safe.lugar || '-'}</td><td title="${e._safe.encargado}"><span class="badge-person ${e._badgeClass}">${e._personIcon} ${e._safe.encargado || '-'}</span></td>` +
           `<td title="${e._safe.notas}">${e._safe.notas || '-'}</td>` +
           avisoCell +
-          `<td class="table-money">${formatMoney(e.transPago)}</td>` +
-          `<td class="table-money ${e._isPast ? 'paid' : ''}">${formatMoney(individualMusicianPay(e))}</td>` +
+          `<td class="table-money" title="${escapeHtml(transport)}">${transport}</td>` +
+          `<td class="table-money ${e._isPast ? 'paid' : ''}" title="${escapeHtml(pay)}">${pay}</td>` +
           `<td><span class="badge-status ${e._isPast ? 'badge-confirmed' : 'badge-pending'}">${e._isPast ? '✓ CONFIRMADO' : '⏳ PENDIENTE'}</span></td>` +
           `<td><span class="musicians-count">👥 ${e.numMusicos || '0'}</span></td></tr>`;
       }).join('');

@@ -1032,6 +1032,90 @@
       color: var(--success);
     }
 
+    /* Solo la tabla principal: una línea por reserva, con todas sus columnas. */
+    #eventsTable {
+      table-layout: fixed;
+      min-width: 1208px;
+    }
+
+    #eventsTable .reservation-col-date { width: 58px; }
+    #eventsTable .reservation-col-day { width: 88px; }
+    #eventsTable .reservation-col-time { width: 76px; }
+    #eventsTable .reservation-col-place { width: 155px; }
+    #eventsTable .reservation-col-manager { width: 128px; }
+    #eventsTable .reservation-col-notes { width: 145px; }
+    #eventsTable .reservation-col-notice { width: 120px; }
+    #eventsTable .reservation-col-transport { width: 93px; }
+    #eventsTable .reservation-col-payment { width: 140px; }
+    #eventsTable .reservation-col-status { width: 114px; }
+    #eventsTable .reservation-col-musicians { width: 91px; }
+
+    #eventsTable th,
+    #eventsTable td:not([colspan]) {
+      padding: 7px 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+    }
+
+    #eventsTable .table-date,
+    #eventsTable .table-day {
+      white-space: nowrap;
+    }
+
+    #eventsTable .badge-person,
+    #eventsTable .badge-aviso,
+    #eventsTable .badge-status {
+      display: inline-block;
+      min-width: 0;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+      padding: 4px 7px;
+    }
+
+    #eventsTable .musicians-count {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1024px) {
+      #eventsTable { min-width: 922px; }
+      #eventsTable .reservation-col-date { width: 45px; }
+      #eventsTable .reservation-col-day { width: 58px; }
+      #eventsTable .reservation-col-time { width: 61px; }
+      #eventsTable .reservation-col-place { width: 84px; }
+      #eventsTable .reservation-col-manager { width: 87px; }
+      #eventsTable .reservation-col-notes { width: 110px; }
+      #eventsTable .reservation-col-notice { width: 104px; }
+      #eventsTable .reservation-col-transport { width: 82px; }
+      #eventsTable .reservation-col-payment { width: 111px; }
+      #eventsTable .reservation-col-status { width: 105px; }
+      #eventsTable .reservation-col-musicians { width: 75px; }
+
+      #eventsTable th,
+      #eventsTable td:not([colspan]) {
+        font-size: 0.72rem;
+        padding: 6px 4px;
+      }
+
+      #eventsTable .table-day,
+      #eventsTable .table-money,
+      #eventsTable .musicians-count {
+        font-size: 0.72rem;
+      }
+
+      #eventsTable .badge-person,
+      #eventsTable .badge-aviso,
+      #eventsTable .badge-status {
+        font-size: 0.69rem;
+        padding: 3px 5px;
+      }
+    }
+
     .badge-status {
       padding: 4px 10px;
       border-radius: 4px;

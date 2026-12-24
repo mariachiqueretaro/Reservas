@@ -87,6 +87,12 @@ test('table shows pending events chronologically, with avisos and detail links',
   assert.ok(html.includes('Aviso de prueba'));
   assert.ok(html.includes('PENDIENTE'));
   assert.ok(!html.includes('old-first') && !html.includes('old-last'));
+  const rows = [...html.matchAll(/<tr onclick=.*?<\/tr>/gs)].map(match => match[0]);
+  assert.equal(rows.length, 5);
+  assert.ok(rows.every(row => (row.match(/<td[ >]/g) || []).length === 11));
+  assert.match(rows[0], /class="table-date">16\/05<\/span>/);
+  assert.match(rows[0], /<td title="Lugar early">Lugar early<\/td><td title="Tatan">/);
+  assert.match(rows[0], /title="Aviso de prueba">⚠️ Aviso de prueba<\/span>/);
 });
 
 test('table and list handle historical months and empty filters', () => {
