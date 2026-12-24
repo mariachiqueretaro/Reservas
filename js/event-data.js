@@ -309,23 +309,21 @@
       }
 
       const weekday = date.toLocaleDateString('es-CO', {weekday: 'long', timeZone: 'UTC'});
-      const dateLabel = date.toLocaleDateString('es-CO', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
+      // El encabezado de mes ya indica el mes y el año. La fecha corta
+      // conserva el día de la semana sin repetir texto en WhatsApp.
+      const dateLabel = `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
       const dayLabel = weekday.charAt(0).toLocaleUpperCase('es-CO') + weekday.slice(1);
       if (event.fecha !== activeDate) {
         activeDate = event.fecha;
-        lines.push(`${dayLabel}, ${dateLabel}`);
+        lines.push(`${dateLabel} ${dayLabel}`);
       }
 
-      const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)/.exec(String(event.hora || ''));
-      let timeLabel = String(event.hora || 'Hora sin definir');
+      const rawTime = String(event.hora || '').replace(/\s+/g, ' ').trim();
+      const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)/.exec(rawTime);
+      let timeLabel = rawTime || 'Hora sin definir';
       if (timeMatch) {
         const hour = Number(timeMatch[1]);
-        const suffix = hour < 12 ? 'a. m.' : 'p. m.';
+        const suffix = hour < 12 ? 'am' : 'pm';
         timeLabel = `${hour % 12 || 12}:${timeMatch[2]}${suffix}`;
       }
 
@@ -334,9 +332,9 @@
       const reservationDetails = [
         timeLabel,
         place ? `📍${place}` : '',
-        person ? `👤 ${person}` : ''
+        person ? `👤${person}` : ''
       ].filter(Boolean);
-      lines.push(`  • ${reservationDetails.join(' ')}`);
+      lines.push(`• ${reservationDetails.join(' ')}`);
     });
 
     return lines.join('\n');

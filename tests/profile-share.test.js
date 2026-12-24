@@ -15,7 +15,7 @@ const sample = {
   clienteContacto:'TEST-CLIENTE-PRIVADO', valorEvento:987654321,
   event_private_details:{cliente_contacto:'TEST-CLIENTE-PRIVADO', valor_evento:987654321}
 };
-const expected = 'DICIEMBRE DE 2026\nMiércoles, 23 de diciembre de 2026\n  • 6:30p. m. 📍Marinilla 👤 Cacho';
+const expected = 'DICIEMBRE DE 2026\n23/12 Miércoles\n• 6:30pm 📍Marinilla 👤Cacho';
 const profileRows = [
   {id:'old',fecha:'2000-01-02',hora:'19:00',lugar:'<Lugar de prueba>',encargado:'Cacho',
     pago:70000,pago_musico:70000,num_musicos:6,trans_pago:50000,

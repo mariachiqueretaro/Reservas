@@ -433,11 +433,11 @@ const agendaText = vm.runInContext(
   'window.ReservasEventData.formatAgendaText(futureReservations)',
   context
 );
-assert(agendaText.startsWith('DICIEMBRE DE 2026\nMiércoles, 23 de diciembre de 2026\n'));
-assert(agendaText.includes('\n\nENERO DE 2027\nSábado, 2 de enero de 2027\n'));
+assert(agendaText.startsWith('DICIEMBRE DE 2026\n23/12 Miércoles\n'));
+assert(agendaText.includes('\n\nENERO DE 2027\n02/01 Sábado\n'));
 assert(agendaText.includes('Hoy'));
 assert(agendaText.includes('María'));
-assert(agendaText.includes('7:01a. m. 📍Hoy 👤 María'));
+assert(agendaText.includes('7:01am 📍Hoy 👤María'));
 assert(!agendaText.includes(' · '));
 assert(!agendaText.includes('\n\n\n'));
 assert(!agendaText.includes('🎺 AGENDA'));
@@ -459,7 +459,7 @@ context.compactSample = [{
 }];
 assert.equal(
   vm.runInContext('window.ReservasEventData.formatAgendaText(compactSample)', context),
-  'DICIEMBRE DE 2026\nMiércoles, 23 de diciembre de 2026\n  • 6:30p. m. 📍Marinilla 👤 Cacho'
+  'DICIEMBRE DE 2026\n23/12 Miércoles\n• 6:30pm 📍Marinilla 👤Cacho'
 );
 
 context.orderReservations = [
@@ -473,18 +473,37 @@ const orderedAgendaText = vm.runInContext(
   context
 );
 assert.equal(
-  (orderedAgendaText.match(/Jueves, 24 de diciembre de 2026/g) || []).length,
+  (orderedAgendaText.match(/24\/12 Jueves/g) || []).length,
   1
 );
 const reservationOrder = [
-  '  • 7:00p. m. 📍Alfa 👤 Ana',
-  '  • 7:00p. m. 📍Alfa 👤 Zoe',
-  '  • 7:00p. m. 📍Zeta 👤 Andrés',
-  '  • 8:00p. m. 📍Casa 👤 Ximena'
+  '• 7:00pm 📍Alfa 👤Ana',
+  '• 7:00pm 📍Alfa 👤Zoe',
+  '• 7:00pm 📍Zeta 👤Andrés',
+  '• 8:00pm 📍Casa 👤Ximena'
 ].map(reservation => orderedAgendaText.indexOf(reservation));
 assert(reservationOrder.every((position, index) =>
   position !== -1 && (index === 0 || reservationOrder[index - 1] < position)
 ));
+assert.deepEqual(orderedAgendaText.split('\n'), [
+  'DICIEMBRE DE 2026',
+  '24/12 Jueves',
+  '• 7:00pm 📍Alfa 👤Ana',
+  '• 7:00pm 📍Alfa 👤Zoe',
+  '• 7:00pm 📍Zeta 👤Andrés',
+  '• 8:00pm 📍Casa 👤Ximena'
+]);
+context.whitespaceReservations = [
+  {fecha: '2026-12-24', hora: '00:00:00', lugar: ' Salón\n  principal ', encargado: '  Tatan\n  Pérez '},
+  {fecha: '2026-12-25', hora: '12:00:00', lugar: 'Casa', encargado: 'Ana'},
+  {fecha: '2026-12-26', hora: 'Por\n definir', lugar: 'Centro', encargado: ''}
+];
+assert.equal(
+  vm.runInContext('window.ReservasEventData.formatAgendaText(whitespaceReservations)', context),
+  ['DICIEMBRE DE 2026', '24/12 Jueves', '• 12:00am 📍Salón principal 👤Tatan Pérez',
+    '25/12 Viernes', '• 12:00pm 📍Casa 👤Ana', '26/12 Sábado', '• Por definir 📍Centro'].join('\n')
+);
+
 
 context.scheduleEvents = [
   {id: 'other', fecha: '2026-12-24', hora: '19:20:00', lugar: 'Centro'},
