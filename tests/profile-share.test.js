@@ -1,0 +1,222 @@
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const scripts = ['js/date-utils.js','js/event-data.js','js/auth.js','js/reservations.js',
+  'js/calendar.js','js/stats.js','js/agenda-views.js','js/agenda-data.js','js/profile.js',
+  'js/share-agenda.js','app.js'];
+const root = path.join(__dirname,'..');
+const member = {id:'member',email:'miembro@example.test',app_metadata:{}};
+const other = {id:'other',email:'otro@example.test',app_metadata:{}};
+const sample = {
+  id:'sample', fecha:'2026-12-23', hora:'18:30:00', lugar:'Marinilla', encargado:'Cacho',
+  clienteContacto:'TEST-CLIENTE-PRIVADO', valorEvento:987654321,
+  event_private_details:{cliente_contacto:'TEST-CLIENTE-PRIVADO', valor_evento:987654321}
+};
+const expected = 'DICIEMBRE DE 2026\nMiércoles, 23 de diciembre de 2026\n  • 6:30p. m. 📍Marinilla 👤 Cacho';
+const profileRows = [
+  {id:'old',fecha:'2000-01-02',hora:'19:00',lugar:'<Lugar de prueba>',encargado:'Cacho',
+    pago:70000,pago_musico:70000,num_musicos:6,trans_pago:50000,
+    event_private_details:{cliente_contacto:'PRIVADO',valor_evento:800000,pago_sonido:20000,gasto_extra:10000}},
+  {id:'future',fecha:'2099-01-02',hora:'20:00',lugar:'Futuro de prueba',encargado:'Tatan'}
+];
+
+function fixture({profile=profileRows, reservations=[sample]} = {}) {
+  const nodes = new Map(), titles=[], calls=[], timers=[], copied=[], shared=[];
+  function node(id) {
+    if (!nodes.has(id)) {
+      const classes=new Set();
+      nodes.set(id,{innerHTML:'',textContent:'',disabled:false,dataset:{},
+        classList:{add:c=>classes.add(c),remove:(...items)=>items.forEach(c=>classes.delete(c)),
+          contains:c=>classes.has(c)},
+        setAttribute(){}, replaceChildren(){this.innerHTML='';}});
+    }
+    return nodes.get(id);
+  }
+  const navigator={
+    clipboard:{async writeText(text){copied.push(text);}},
+    async share(payload){shared.push(payload);}
+  };
+  const ctx=vm.createContext({
+    console:{error(){}}, window:{}, navigator, member, other, profile, reservations, titles, calls,
+    document:{
+      addEventListener(){}, body:{style:{}},
+      getElementById(id){return id==='passwordChangeForm' ? nodes.get(id)||null : node(id);},
+      createElement(){return {set textContent(v){
+        this.innerHTML=String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      }};}
+    },
+    setTimeout(fn){timers.push(fn);}
+  });
+  for(const file of scripts) vm.runInContext(readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
+  const run=code=>vm.runInContext(code,ctx);
+  run(`
+    supabaseClient={};
+    currentUser=member;
+    openModal=title=>{titles.push(title);return document.getElementById('modalBody');};
+    showPasswordChangeForm=()=>titles.push('password');
+    fetchEventsCreatedBy=async id=>{calls.push(['profile',id]);return profile;};
+    fetchReservationsForSharing=async now=>{calls.push(['share',now.date]);return reservations;};
+  `);
+  return {ctx,run,node,titles,calls,copied,shared,navigator};
+}
+function deferred() {
+  let resolve;
+  const promise=new Promise(r=>{resolve=r;});
+  return {promise,resolve};
+}
+
+test('anonymous and temporary-password users cannot open profile or share, copy, or use native sharing',async()=>{
+  const f=fixture();
+  f.run('currentUser=null');
+  await f.run('openProfilePanel()');
+  await f.run('prepareAgendaShare()');
+  await f.run('copyPreparedAgenda()');
+  await f.run('sharePreparedAgenda()');
+  assert.match(f.node('shareStatus').textContent,/Inicia sesión/);
+  assert.deepEqual(f.calls,[]);
+  assert.deepEqual(f.titles,[]);
+  f.run('currentUser=member; mustChangePassword=true; preparedAgendaText="texto de prueba"');
+  await f.run('openProfilePanel()');
+  await f.run('prepareAgendaShare()');
+  await f.run('copyPreparedAgenda()');
+  await f.run('sharePreparedAgenda()');
+  assert.deepEqual(f.titles,['password','password','password','password']);
+  assert.deepEqual(f.copied,[]);
+  assert.deepEqual(f.shared,[]);
+});
+
+test('profile queries own user and shows escaped historical details without private utility for members',async()=>{
+  const f=fixture();
+  await f.run('openProfilePanel()');
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profile','member']]);
+  assert.deepEqual(f.titles,['Mi perfil']);
+  const html=f.node('modalBody').innerHTML;
+  assert.match(html,/miembro@example\.test/);
+  assert.match(html,/<strong>2<\/strong><span>Total agendado/);
+  assert.match(html,/<strong>1<\/strong><span>Pasados/);
+  assert.match(html,/&lt;Lugar de prueba&gt;/);
+  assert.doesNotMatch(html,/<Lugar de prueba>|Futuro de prueba|Utilidad estimada|PRIVADO/);
+});
+
+test('admin profile preserves the utility formula and empty data behavior',async()=>{
+  const f=fixture();
+  f.run('isEventAdmin=true');
+  await f.run('openProfilePanel()');
+  const html=f.node('modalBody').innerHTML;
+  assert.match(html,/Utilidad estimada/);
+  assert.ok(html.includes(f.run('formatMoney(300000)')));
+  assert.doesNotMatch(html,/PRIVADO/);
+  f.ctx.profile=[];
+  await f.run('openProfilePanel()');
+  assert.match(f.node('modalBody').innerHTML,/No hay reservas con datos suficientes/);
+});
+
+test('profile failure displays an escaped error',async()=>{
+  const f=fixture();
+  f.run('fetchEventsCreatedBy=async()=>{throw new Error("<fallo>")};');
+  await f.run('openProfilePanel()');
+  assert.match(f.node('modalBody').innerHTML,/No fue posible cargar tus reservas: &lt;fallo&gt;/);
+});
+
+test('profile result from a prior session is discarded even after re-entering the same account',async()=>{
+  const slow=deferred();
+  const f=fixture({profile:slow.promise});
+  const pending=f.run('openProfilePanel()');
+  f.run('handleAuthStateChange("SIGNED_IN",{user:other}); handleAuthStateChange("SIGNED_IN",{user:member})');
+  slow.resolve(profileRows);
+  await pending;
+  assert.equal(f.node('modalBody').innerHTML,'');
+  assert.equal(f.run('agendaSessionVersion'),2);
+});
+
+test('share preview preserves the exact agenda format and URL encoding, excluding private fields',async()=>{
+  const f=fixture();
+  await f.run('prepareAgendaShare()');
+  assert.equal(f.run('preparedAgendaText'),expected);
+  const html=f.node('modalBody').innerHTML;
+  assert.ok(html.includes(expected));
+  const href=html.match(/href="(https:\/\/wa\.me\/\?text=[^"]+)"/)[1];
+  assert.equal(decodeURIComponent(href.split('?text=')[1]),expected);
+  assert.doesNotMatch(html,/TEST-CLIENTE-PRIVADO|987654321/);
+  assert.match(html,/target="_blank" rel="noopener noreferrer"/);
+  assert.match(html,/native-share-agenda/);
+  assert.match(f.node('shareStatus').textContent,/1 reservas preparadas/);
+  assert.equal(f.node('shareAgendaButton').disabled,false);
+  assert.deepEqual(f.copied,[]);
+  assert.deepEqual(f.shared,[]);
+});
+
+test('share handles no future reservations and connection failures without opening preview',async()=>{
+  const empty=fixture({reservations:[]});
+  await empty.run('prepareAgendaShare()');
+  assert.match(empty.node('shareStatus').textContent,/No hay reservas futuras/);
+  assert.deepEqual(empty.titles,[]);
+  assert.equal(empty.node('shareAgendaButton').disabled,false);
+  empty.run('supabaseClient=null');
+  await empty.run('prepareAgendaShare()');
+  assert.match(empty.node('shareStatus').textContent,/Supabase no está conectado/);
+  const failed=fixture();
+  failed.run('fetchReservationsForSharing=async()=>{throw new Error("offline")};');
+  await failed.run('prepareAgendaShare()');
+  assert.match(failed.node('shareStatus').textContent,/offline/);
+  assert.equal(failed.node('shareAgendaButton').disabled,false);
+});
+
+test('copy and native share use the exact prepared text and no message is sent by preparation',async()=>{
+  const f=fixture();
+  await f.run('prepareAgendaShare()');
+  await f.run('copyPreparedAgenda()');
+  await f.run('sharePreparedAgenda()');
+  assert.deepEqual(f.copied,[expected]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.shared)),[{title:'Agenda de reservas futuras',text:expected}]);
+  assert.equal(f.node('sharePreviewStatus').textContent,'Agenda compartida.');
+  f.run('closeModal(true)');
+  await f.run('copyPreparedAgenda()');
+  assert.equal(f.copied.length,1);
+  assert.equal(f.run('preparedAgendaText'),'');
+});
+
+test('missing clipboard and cancelled native sharing do not report success',async()=>{
+  const f=fixture();
+  await f.run('prepareAgendaShare()');
+  f.navigator.clipboard={};
+  await f.run('copyPreparedAgenda()');
+  assert.match(f.node('sharePreviewStatus').textContent,/No se pudo copiar/);
+  f.navigator.share=async()=>{throw Object.assign(new Error('cancelled'),{name:'AbortError'});};
+  f.node('sharePreviewStatus').textContent='';
+  await f.run('sharePreparedAgenda()');
+  assert.equal(f.node('sharePreviewStatus').textContent,'');
+});
+
+test('share result and its feedback are discarded when session changes during preparation',async()=>{
+  const slow=deferred();
+  const f=fixture({reservations:slow.promise});
+  const pending=f.run('prepareAgendaShare()');
+  assert.equal(f.node('shareAgendaButton').disabled,true);
+  f.run('handleAuthStateChange("SIGNED_IN",{user:other})');
+  const status=f.node('shareStatus').textContent;
+  slow.resolve([sample]);
+  await pending;
+  assert.equal(f.run('preparedAgendaText'),'');
+  assert.equal(f.node('modalBody').innerHTML,'');
+  assert.equal(f.node('shareStatus').textContent,status);
+  assert.deepEqual(f.titles,[]);
+  assert.equal(f.node('shareAgendaButton').disabled,false);
+});
+
+test('a previous clipboard request cannot update the preview of a new session',async()=>{
+  const slow=deferred();
+  const f=fixture();
+  await f.run('prepareAgendaShare()');
+  f.navigator.clipboard.writeText=()=>slow.promise;
+  const pending=f.run('copyPreparedAgenda()');
+  f.run('handleAuthStateChange("SIGNED_IN",{user:other})');
+  f.node('sharePreviewStatus').textContent='Nueva sesión';
+  slow.resolve();
+  await pending;
+  assert.equal(f.node('sharePreviewStatus').textContent,'Nueva sesión');
+  assert.equal(f.run('preparedAgendaText'),'');
+});

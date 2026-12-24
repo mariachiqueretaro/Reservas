@@ -17,7 +17,7 @@
     let filteredEvents = [];
     let monthLoadRequestId = 0;
     let activeEventId = null;
-    let preparedAgendaText = '';
+    let agendaSessionVersion = 0;
 
     // Variables para el banner andante
     let avisoSlides = [];
@@ -37,7 +37,13 @@
     // INTEGRACIÓN DE AUTENTICACIÓN CON LA AGENDA
     // ========================================
     // js/auth.js gestiona la sesión; app.js conserva el estado de las reservas.
+    function isCurrentAgendaSession(userId, version) {
+      return Boolean(userId && currentUser?.id === userId &&
+        agendaSessionVersion === version && !mustChangePassword);
+    }
+
     function resetAgendaAfterAuthUserChange() {
+      agendaSessionVersion++;
       monthLoadRequestId++;
       allEvents.forEach(event => {
         event.createdBy = null;
@@ -85,209 +91,6 @@
       if (!panel) return;
       panel.className = 'backend-status-panel';
       panel.textContent = '';
-    }
-
-    function setShareStatus(message, type = 'info') {
-      const status = document.getElementById('shareStatus');
-      if (!status) return;
-      status.className = `share-status ${type}`;
-      status.textContent = message;
-    }
-
-    function renderProfileEvents(events, now) {
-      const upcoming = window.ReservasEventData.filterFutureReservations(events, now);
-      const upcomingIds = new Set(upcoming.map(event => event.id));
-      const past = events.filter(event => !upcomingIds.has(event.id));
-      const utilitySummary = isEventAdmin
-        ? window.ReservasEventData.summarizeEventUtilities(events)
-        : null;
-      const renderEventCard = event => {
-        const eventDate = new Date(`${event.fecha}T12:00:00Z`);
-        const dateLabel = eventDate.toLocaleDateString('es-CO', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          timeZone: 'UTC'
-        });
-        return `
-          <article class="profile-event-card">
-            <div class="profile-event-date">${escapeHtml(dateLabel)} · ${escapeHtml(
-              window.ReservasDateUtils.formatTimeForDisplay(event.hora)
-            )}</div>
-            <div class="profile-event-place">${escapeHtml(event.lugar || 'Sin lugar')}</div>
-            <div class="profile-event-contact">Encargado: ${escapeHtml(event.encargado || 'Sin asignar')}</div>
-          </article>
-        `;
-      };
-      const userEmail = escapeHtml(currentUser?.email || '');
-
-      return `
-        <section class="profile-panel">
-          <p class="form-help">Reservas que agendaste: <strong>${userEmail}</strong>. La agenda general del grupo no cambia.</p>
-          <div class="profile-summary" aria-label="Resumen de tus reservas">
-            <div class="profile-summary-card"><strong>${events.length}</strong><span>Total agendado</span></div>
-            <div class="profile-summary-card"><strong>${past.length}</strong><span>Pasados</span></div>
-          </div>
-          ${utilitySummary ? `
-            <section class="profile-utility" aria-label="Utilidad estimada del administrador">
-              <h4>Utilidad estimada</h4>
-              <p class="form-help">Valor del evento menos músicos, transporte, sonido y gastos extras.</p>
-              ${utilitySummary.eventCount
-                ? `<div class="profile-summary-card"><strong>${escapeHtml(formatMoney(utilitySummary.total))}</strong><span>Utilidad de ${utilitySummary.eventCount} evento${utilitySummary.eventCount === 1 ? '' : 's'}</span></div>`
-                : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
-            </section>
-          ` : ''}
-          <details class="profile-history">
-            <summary>Eventos pasados (${past.length})</summary>
-            ${past.length
-              ? `<div class="profile-event-list">${past.map(renderEventCard).join('')}</div>`
-              : '<p class="profile-empty">Todavía no tienes eventos pasados.</p>'}
-          </details>
-        </section>
-      `;
-    }
-
-    async function openProfilePanel() {
-      if (!currentUser || !supabaseClient) return;
-      if (mustChangePassword) {
-        showPasswordChangeForm();
-        return;
-      }
-
-      const userId = currentUser.id;
-      const body = openModal('Mi perfil');
-      body.innerHTML = '<div class="loading">Cargando tus reservas...</div>';
-      try {
-        const eventRows = await fetchEventsCreatedBy(userId);
-        const events = eventRows.map(row => {
-          const event = databaseRowToEvent(row);
-          // El perfil necesita la fecha ISO para separar eventos pasados.
-          event.fecha = row.fecha;
-          return event;
-        });
-        if (currentUser?.id !== userId) return;
-        const now = window.ReservasDateUtils.currentDateTimeInBogota();
-        body.innerHTML = renderProfileEvents(events, now);
-      } catch (error) {
-        if (currentUser?.id !== userId) return;
-        console.error('Error cargando las reservas del perfil:', error);
-        body.innerHTML = `<div class="backend-status-panel is-visible error" role="alert">No fue posible cargar tus reservas: ${escapeHtml(error.message)}</div>`;
-      }
-    }
-
-    async function prepareAgendaShare() {
-      const button = document.getElementById('shareAgendaButton');
-      if (mustChangePassword) {
-        showPasswordChangeForm();
-        return;
-      }
-      if (!supabaseClient) {
-        setShareStatus('No se puede compartir: Supabase no está conectado.', 'error');
-        return;
-      }
-      if (!currentUser) {
-        setShareStatus('Inicia sesión para compartir la agenda.', 'info');
-        return;
-      }
-
-      button.disabled = true;
-      setShareStatus('Preparando la agenda futura…');
-      try {
-        const now = window.ReservasDateUtils.currentDateTimeInBogota();
-        const reservations = await fetchReservationsForSharing(now);
-        if (!currentUser) {
-          setShareStatus('La sesión terminó. Inicia sesión para volver a compartir la agenda.', 'info');
-          return;
-        }
-        if (!reservations.length) {
-          setShareStatus('No hay reservas futuras para compartir.', 'info');
-          return;
-        }
-
-        preparedAgendaText = window.ReservasEventData.formatAgendaText(reservations);
-        renderSharePreview(preparedAgendaText);
-        setShareStatus(`${reservations.length} reservas preparadas para compartir.`, 'success');
-      } catch (error) {
-        if (!currentUser) {
-          setShareStatus('La sesión terminó. Inicia sesión para volver a compartir la agenda.', 'info');
-          return;
-        }
-        console.error('Error preparando agenda para compartir:', error);
-        setShareStatus(`No fue posible preparar la agenda: ${error.message}`, 'error');
-      } finally {
-        button.disabled = !supabaseClient || !currentUser;
-      }
-    }
-
-    function renderSharePreview(message) {
-      const body = openModal('Compartir agenda futura');
-      const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-      const nativeShareButton = typeof navigator.share === 'function'
-        ? '<button type="button" class="modal-btn-primary" data-action="native-share-agenda">Compartir…</button>'
-        : '';
-      body.innerHTML = `
-        <div class="share-preview">
-          <p class="form-help">Reservas agrupadas por mes y día, ordenadas por hora, lugar y encargado.</p>
-          <label class="form-field">
-            <span>Vista previa del mensaje</span>
-            <textarea id="shareMessage" rows="14" readonly>${escapeHtml(message)}</textarea>
-          </label>
-          <div id="sharePreviewStatus" class="share-preview-status" role="status" aria-live="polite"></div>
-          <div class="form-actions share-actions">
-            <button type="button" class="modal-btn-secondary" data-action="copy-agenda-text">Copiar texto</button>
-            ${nativeShareButton}
-            <a class="modal-btn-primary share-whatsapp-link" href="${escapeHtml(whatsappUrl)}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
-          </div>
-        </div>
-      `;
-    }
-
-    async function copyPreparedAgenda() {
-      if (!currentUser) {
-        closeModal();
-        setShareStatus('Inicia sesión para compartir la agenda.', 'info');
-        return;
-      }
-      try {
-        if (!navigator.clipboard?.writeText) {
-          throw new Error('El navegador no permite copiar al portapapeles en esta página.');
-        }
-        await navigator.clipboard.writeText(preparedAgendaText);
-        const status = document.getElementById('sharePreviewStatus');
-        if (status) {
-          status.textContent = 'Texto copiado. Ya puedes pegarlo en WhatsApp u otra aplicación.';
-        }
-      } catch (error) {
-        console.error('Error copiando agenda:', error);
-        const status = document.getElementById('sharePreviewStatus');
-        if (status) status.textContent = `No se pudo copiar el texto: ${error.message}`;
-      }
-    }
-
-    async function sharePreparedAgenda() {
-      if (!currentUser) {
-        closeModal();
-        setShareStatus('Inicia sesión para compartir la agenda.', 'info');
-        return;
-      }
-      if (!preparedAgendaText || typeof navigator.share !== 'function') return;
-      try {
-        await navigator.share({
-          title: 'Agenda de reservas futuras',
-          text: preparedAgendaText
-        });
-        const status = document.getElementById('sharePreviewStatus');
-        if (status) status.textContent = 'Agenda compartida.';
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-        console.error('Error compartiendo agenda:', error);
-        const status = document.getElementById('sharePreviewStatus');
-        if (status) {
-          status.textContent =
-            `No se pudo abrir el menú para compartir: ${error.message}. Puedes abrir WhatsApp o copiar el texto.`;
-        }
-      }
     }
 
     // ========================================

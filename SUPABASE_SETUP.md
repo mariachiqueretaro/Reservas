@@ -52,7 +52,8 @@ la agenda cuando cambia la sesión.
 Se mantienen los scripts clásicos y sus interfaces compartidas. En
 `index.html`, el orden es `js/date-utils.js`, `js/event-data.js`, `js/auth.js`,
 `js/reservations.js`, `js/calendar.js`, `js/stats.js`,
-`js/agenda-views.js`, `js/agenda-data.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+`js/agenda-views.js`, `js/agenda-data.js`, `js/profile.js`,
+`js/share-agenda.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
 Para ejecutar las pruebas locales (Node.js 20 o posterior):
 
@@ -135,3 +136,20 @@ renderizados obsoletos si cambia el mes o se invalida la solicitud.
 
 Las pruebas simulan Supabase y el DOM para verificar columnas consultadas,
 rangos, paginación, cambios de sesión y solapamiento de solicitudes.
+
+## 11. Perfil y agenda compartida
+
+`js/profile.js` contiene el perfil de reservas propias, el histórico personal
+y la utilidad estimada visible solo para administradores. `js/share-agenda.js`
+prepara la agenda futura, presenta la vista previa, copia el texto y permite
+abrir WhatsApp o el menú nativo de compartir. Las consultas siguen en
+`js/agenda-data.js` y el formato del mensaje en `js/event-data.js`.
+
+Al cambiar de cuenta se invalida la versión de sesión y se limpia el texto
+preparado. Las respuestas asíncronas del perfil y de compartir verifican la
+cuenta, la versión de sesión y el cambio obligatorio de contraseña antes de
+actualizar la interfaz. El formato de WhatsApp, las fórmulas y las políticas
+de Supabase se conservan.
+
+Las pruebas usan eventos ficticios y simulan el portapapeles y el menú nativo;
+no se envían mensajes ni se accede a cuentas reales.
