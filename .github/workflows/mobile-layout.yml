@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  responsive-test:
+  chromium:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,8 +20,25 @@ jobs:
       - name: Unit tests
         run: node --test tests/*.test.js
       - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright@1.51.1
+      - name: Verify mobile and tablet layouts (Chrome)
+        env:
+          SYSTEM_CHROME: '1'
+          LAYOUT_ENGINE: chromium
+        run: node tests/mobile-layout.cjs
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright and WebKit
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
-          npx playwright install --with-deps chromium webkit
-      - name: Verify mobile and tablet layouts
+          npx playwright install --with-deps webkit
+      - name: Verify mobile and tablet layouts (WebKit)
+        env:
+          LAYOUT_ENGINE: webkit
         run: node tests/mobile-layout.cjs

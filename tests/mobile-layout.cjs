@@ -90,7 +90,7 @@ async function assertLayout(page, label) {
 }
 
 async function run(engine, name) {
-  const browser = await engine.launch();
+  const browser = await engine.launch(name === 'Chromium' && process.env.SYSTEM_CHROME ? {channel: 'chrome'} : {});
   try {
     const page = await browser.newPage({
       viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
@@ -207,6 +207,6 @@ async function run(engine, name) {
 }
 
 (async () => {
-  await run(chromium, 'Chromium');
-  await run(webkit, 'WebKit');
+  if (process.env.LAYOUT_ENGINE !== 'webkit') await run(chromium, 'Chromium');
+  if (process.env.LAYOUT_ENGINE !== 'chromium') await run(webkit, 'WebKit');
 })().catch(error => {console.error(error); process.exitCode = 1;});
