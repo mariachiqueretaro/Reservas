@@ -532,11 +532,13 @@
       background: white;
     }
 
+    /* Una sola fila por reserva: hora, lugar y encargado. */
     .upcoming-event {
-      display: flex;
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr) fit-content(38%);
       align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
       padding: 8px 0;
       border-bottom: 1px solid var(--border);
     }
@@ -549,31 +551,40 @@
       font-weight: 700;
       color: var(--text-primary);
       font-size: 1rem;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      min-width: 65px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     .upcoming-place {
       color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 4px;
+      display: block;
       font-size: 0.9rem;
-      flex: 1;
       min-width: 0;
-    }
-
-    .upcoming-place {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .upcoming-person {
-      margin-left: auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .upcoming-person .badge-person {
+      display: block;
+      min-width: 0;
+      padding: 4px 7px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .upcoming-person .badge-aviso {
       flex-shrink: 0;
+      padding: 3px 4px;
     }
 
     /* ===== BADGES UNIFORMES ===== */
@@ -2477,13 +2488,12 @@
       }
 
       .upcoming-event {
-        gap: 8px;
-        padding: 6px 0;
+        gap: 5px;
+        padding: 7px 0;
       }
 
       .upcoming-time {
-        font-size: 0.95rem;
-        min-width: 60px;
+        font-size: 0.9rem;
       }
 
       .upcoming-place {
@@ -2909,13 +2919,22 @@
         font-size: 0.8rem;
       }
 
-      .upcoming-time {
-        font-size: 0.9rem;
-        min-width: 55px;
+      .upcoming-event {
+        gap: 4px;
       }
 
+      .upcoming-time,
       .upcoming-place {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
+      }
+
+      .upcoming-person {
+        gap: 3px;
+      }
+
+      .upcoming-person .badge-person {
+        font-size: 0.72rem;
+        padding: 3px 5px;
       }
 
       .badge-person,
@@ -3684,26 +3703,6 @@
 
       .stats-analysis-grid {
         grid-template-columns: minmax(0, 1fr);
-      }
-
-      .upcoming-event {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-      }
-
-      .upcoming-place {
-        display: block;
-        white-space: normal;
-        overflow: visible;
-        overflow-wrap: anywhere;
-      }
-
-      .upcoming-person {
-        grid-column: 1 / -1;
-        margin-left: 0;
-        min-width: 0;
-        max-width: 100%;
-        flex-wrap: wrap;
       }
 
       .calendar-event-details {

@@ -51,12 +51,12 @@
         const dn = g.dateObj.toLocaleDateString('es-CO', {weekday: 'long'}), dd = g.dateObj.getDate(), mn = g.dateObj.toLocaleDateString('es-CO', {month: 'long'});
         html += `<div class="upcoming-card ${cls}"><div class="upcoming-card-header"><span>📅 ${dn.charAt(0).toUpperCase() + dn.slice(1)} ${dd} de ${mn}</span><span>${g.events.length} evento${g.events.length > 1 ? 's' : ''}</span></div><div class="upcoming-card-body">` +
           g.events.map(ev => {
-            const avisoBadge = ev._hasAviso ? `<span class="badge-aviso" title="${ev._safe.avisos}">⚠️ Aviso</span>` : '';
+            const avisoBadge = ev._hasAviso ? `<span class="badge-aviso" role="img" aria-label="Aviso: ${ev._safe.avisos}" title="${ev._safe.avisos}">⚠️</span>` : '';
             return `<div class="upcoming-event" data-event-id="${escapeHtml(ev.id)}" role="button" tabindex="0" style="cursor:pointer">` +
               `<span class="upcoming-time">🕐 ${ev._safe.hora}</span>` +
               `<span class="upcoming-place" title="${ev._safe.lugar}">${ev._safe.lugar || 'Sin lugar'}</span>` +
-              `<div class="upcoming-person" style="display:flex;gap:6px;align-items:center">` +
-              `<span class="badge-person ${ev._badgeClass}">${ev._personIcon} ${ev._safe.encargado || '-'}</span>` +
+              `<div class="upcoming-person">` +
+              `<span class="badge-person ${ev._badgeClass}" title="${ev._safe.encargado || 'Sin encargado'}">${ev._personIcon} ${ev._safe.encargado || '-'}</span>` +
               `${avisoBadge}` +
               `</div>` +
               `</div>`;

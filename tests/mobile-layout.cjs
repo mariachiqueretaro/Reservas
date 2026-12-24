@@ -191,6 +191,32 @@ async function run(engine, name) {
         if (await details.isVisible()) {
           if (!(await details.evaluate(el => el.open))) await details.locator('summary').click();
           await check(id);
+          if (id === 'upcomingSection') {
+            const events = details.locator('.upcoming-event');
+            assert.equal(await events.count(), 6);
+            const invalidRows = await events.evaluateAll(rows => rows.flatMap(row => {
+              const fields = Array.from(row.children).map(el => {
+                const rect = el.getBoundingClientRect();
+                return {class: el.className, left: rect.left, right: rect.right,
+                  center: rect.top + rect.height / 2, width: rect.width};
+              });
+              const bounds = row.getBoundingClientRect();
+              const invalid = fields.length !== 3 ||
+                fields.some(field => field.width <= 0 || field.left < bounds.left - 2 || field.right > bounds.right + 2) ||
+                fields.some((field, i) => i > 0 && (field.left < fields[i - 1].right - 2 ||
+                  Math.abs(field.center - fields[0].center) > 2)) ||
+                row.scrollWidth > row.clientWidth + 2 ||
+                getComputedStyle(row.querySelector('.upcoming-place')).whiteSpace !== 'nowrap' ||
+                getComputedStyle(row.querySelector('.badge-person')).whiteSpace !== 'nowrap';
+              return invalid ? [{fields, width: bounds.width, scrollWidth: row.scrollWidth}] : [];
+            }));
+            assert.deepEqual(invalidRows, [], name + ' ' + width + 'px: upcoming events must occupy one row');
+            assert.equal(await events.first().locator('.badge-person').getAttribute('title'), longName);
+            await events.first().click();
+            await page.locator('#eventModal.active').waitFor();
+            assert((await page.locator('#modalBody').innerText()).includes(longName));
+            await close();
+          }
           await details.locator('summary').click();
         }
       }

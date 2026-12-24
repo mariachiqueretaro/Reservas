@@ -148,6 +148,12 @@ test('upcoming cards show three nearest dates, sorted and grouped', () => {
   assert.ok(!html.includes(card('day-four')) && !html.includes(card('old-first')));
   assert.equal(node('upcomingSection').classList.contains('hidden'), false);
   assert.match(node('upcomingTitle').textContent, /Próximas fechas/);
+  // Los tres campos mantienen su orden y el aviso conserva su contenido.
+  const firstRow = html.slice(html.indexOf(card('early')), html.indexOf(card('late')));
+  assert.ok(firstRow.indexOf('upcoming-time') < firstRow.indexOf('upcoming-place'));
+  assert.ok(firstRow.indexOf('upcoming-place') < firstRow.indexOf('upcoming-person'));
+  assert.match(firstRow, /class="badge-person badge-tatan" title="Tatan"/);
+  assert.match(firstRow, /aria-label="Aviso: Aviso de prueba" title="Aviso de prueba">⚠️<\/span>/);
 });
 
 test('upcoming cards use the completed-month summary when there are no future events', () => {
