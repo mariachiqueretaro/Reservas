@@ -50,8 +50,8 @@ contraseña. `app.js` conserva los datos, la interfaz y los callbacks que recarg
 la agenda cuando cambia la sesión.
 
 Se mantienen los scripts clásicos y sus interfaces compartidas. En
-`index.html`, `js/auth.js` debe cargarse después de `js/event-data.js` y antes de
-`app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+`index.html`, el orden es `js/date-utils.js`, `js/event-data.js`, `js/auth.js`,
+`js/reservations.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
 Para ejecutar las pruebas locales (Node.js 20 o posterior):
 
@@ -61,3 +61,16 @@ node --test tests/*.test.js
 
 Las pruebas de autenticación usan un cliente Supabase simulado; no necesitan
 credenciales ni realizan operaciones contra el proyecto real.
+
+## 6. Organización del código de reservas
+
+`js/reservations.js` contiene el formulario de creación y edición, el guardado
+de datos públicos y privados, la eliminación y el modal de detalle.
+Conserva las funciones existentes y sus permisos; no requiere cambios en el
+esquema ni en las políticas de Supabase. `js/event-data.js` mantiene las
+conversiones, validaciones y cálculos; `app.js` conserva la carga mensual,
+la visualización y los eventos de interfaz compartidos.
+
+Las pruebas de reservas usan un cliente Supabase simulado para verificar
+permisos, conflictos de horario, guardado, eliminación y reversión de una
+creación si falla el guardado privado.

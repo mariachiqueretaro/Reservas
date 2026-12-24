@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const user = {id: 'member', email: 'member@example.test', app_metadata: {}};
 const admin = {id: 'admin', email: 'admin@example.test', app_metadata: {}};
 const temporaryUser = {...user, app_metadata: {must_change_password: true}};
-const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js', 'app.js'];
+const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js', 'js/reservations.js', 'app.js'];
 
 function fixture() {
   const nodes = new Map();
