@@ -19,12 +19,6 @@
     let activeEventId = null;
     let agendaSessionVersion = 0;
 
-    // Variables para el banner andante
-    let avisoSlides = [];
-    let currentAvisoIndex = 0;
-    let avisoInterval = null;
-    const AVISO_ROTATION_TIME = 5000; // 5 segundos por aviso
-
     const dateCache = new Map();
     const badgeCache = new Map();
     const iconCache = new Map();
@@ -99,10 +93,6 @@
     document.addEventListener('DOMContentLoaded', () => {
       updateDateTime();
       setInterval(updateDateTime, 60000);
-
-      if (localStorage.getItem('avisoBannerClosed') === 'true') {
-        document.getElementById('avisoBanner').style.display = 'none';
-      }
 
       setupEventListeners();
       initializeSupabase();
@@ -371,15 +361,6 @@
       monthSelected = true; // ✅ Marcar que hay mes seleccionado
       const searchInput = document.getElementById('searchInput');
       if (searchInput) searchInput.value = '';
-      localStorage.removeItem('avisoBannerClosed');
-      document.getElementById('avisoBanner').style.display = 'none';
-
-      // Detener el carrusel de avisos al cambiar de mes
-      if (avisoInterval) {
-        clearInterval(avisoInterval);
-        avisoInterval = null;
-      }
-
       // Actualizar botones de meses
       document.querySelectorAll('.months-grid .btn').forEach(btn => {
         const isActive =
@@ -489,7 +470,6 @@
       renderTable();
       renderDateRange();
       renderCalendarLegend();
-      renderAvisoBanner();
 
       if (document.getElementById('tab-calendario')?.classList.contains('active')) {
         renderCalendario();
@@ -666,108 +646,6 @@
       document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => modal.querySelector('.modal-body')?.focus());
       return modalBody;
-    }
-
-    // ========================================
-    // 🚨 BANNER DE AVISOS ANDANTES
-    // ========================================
-    function renderAvisoBanner() {
-      const banner = document.getElementById('avisoBanner');
-      const track = document.getElementById('avisoTrack');
-      const dotsContainer = document.getElementById('avisoDots');
-
-      if (localStorage.getItem('avisoBannerClosed') === 'true') {
-        banner.style.display = 'none';
-        return;
-      }
-
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const avisosActivos = allEvents.filter(e =>
-        e._hasAviso &&
-        e._dateObj &&
-        e._dateObj >= todayStart
-      ).sort((a, b) => a._dateObj - b._dateObj);
-
-      if (avisosActivos.length === 0) {
-        banner.style.display = 'none';
-        return;
-      }
-
-      avisoSlides = avisosActivos;
-      currentAvisoIndex = 0;
-
-      track.innerHTML = avisoSlides.map((aviso, index) => {
-        const dateObj = aviso._dateObj;
-        const dateStr = dateObj.toLocaleDateString('es-CO', {day: 'numeric', month: 'short'});
-        const timeStr = aviso.hora;
-        const avisoText = aviso.avisos.length > 100 ? aviso.avisos.substring(0, 100) + '...' : aviso.avisos;
-
-        return `
-          <div class="aviso-banner-slide" data-index="${index}" onclick="showAvisoDetalle(${index})" title="Ver detalle completo">
-            <span class="aviso-banner-date">📅 ${dateStr} ${timeStr}</span>
-            <span class="aviso-banner-text">${escapeHtml(avisoText)}</span>
-          </div>
-        `;
-      }).join('');
-
-      dotsContainer.innerHTML = avisoSlides.map((_, index) =>
-        `<span class="aviso-banner-dot ${index === 0 ? 'active' : ''}" onclick="goToAviso(${index})" title="Aviso ${index + 1}"></span>`
-      ).join('');
-
-      updateAvisoTrack();
-      startAvisoCarousel();
-
-      banner.style.display = 'flex';
-      banner.classList.add('pulsing');
-    }
-
-    function startAvisoCarousel() {
-      if (avisoInterval) clearInterval(avisoInterval);
-      avisoInterval = setInterval(() => {
-        currentAvisoIndex = (currentAvisoIndex + 1) % avisoSlides.length;
-        updateAvisoTrack();
-        updateAvisoDots();
-      }, AVISO_ROTATION_TIME);
-    }
-
-    function updateAvisoTrack() {
-      const track = document.getElementById('avisoTrack');
-      track.style.transform = `translateX(-${currentAvisoIndex * 100}%)`;
-    }
-
-    function updateAvisoDots() {
-      const dots = document.querySelectorAll('.aviso-banner-dot');
-      dots.forEach((dot, index) => {
-        dot.classList.toggle('active', index === currentAvisoIndex);
-      });
-    }
-
-    window.goToAviso = function (index) {
-      currentAvisoIndex = index;
-      updateAvisoTrack();
-      updateAvisoDots();
-      startAvisoCarousel();
-    };
-
-    window.showAvisoDetalle = function (index) {
-      const aviso = avisoSlides[index];
-      if (aviso) {
-        switchTab('tabla');
-        setTimeout(() => {
-          showModalEventById(aviso.id);
-        }, 300);
-      }
-    };
-
-    function closeAvisoBanner() {
-      const banner = document.getElementById('avisoBanner');
-      banner.style.display = 'none';
-      if (avisoInterval) {
-        clearInterval(avisoInterval);
-        avisoInterval = null;
-      }
-      localStorage.setItem('avisoBannerClosed', 'true');
     }
 
     // ========================================

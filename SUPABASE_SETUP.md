@@ -153,3 +153,11 @@ de Supabase se conservan.
 
 Las pruebas usan eventos ficticios y simulan el portapapeles y el menú nativo;
 no se envían mensajes ni se accede a cuentas reales.
+
+## 12. Avisos de reservas
+
+Se retiró el banner rotativo global, incluidos sus controles, estado local y
+temporizador. El campo `avisos` de cada reserva sigue disponible en los
+formularios, filtros, vistas de agenda, detalles y estadísticas existentes.
+No se modifican registros, esquema ni permisos de Supabase. El reloj de la
+agenda y la espera de búsqueda conservan sus temporizadores.
