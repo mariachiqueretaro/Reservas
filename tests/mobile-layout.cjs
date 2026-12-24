@@ -23,7 +23,9 @@ const rows = [
   {...example, id: 'completed', fecha: '2030-05-02', encargado: 'Ana'},
   {...example, id: 'incomplete', fecha: '2030-05-03', encargado: 'Incompleto', event_private_details: []},
   {...example, id: 'prior-month', fecha: '2030-04-25', encargado: 'Ana'},
-  {...example, id: 'next-month', fecha: '2030-06-01'}
+  {...example, id: 'next-month', fecha: '2030-06-01'},
+  {...example, id: 'prior-year', fecha: '2029-12-31', encargado: 'Ana'},
+  {...example, id: 'next-year', fecha: '2031-01-01'}
 ];
 const mock = `
 export function createClient() {
@@ -73,7 +75,7 @@ async function assertLayout(page, label) {
     const width = document.documentElement.clientWidth;
     const selectors = [
       '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
-      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary',
+      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.profile-utility-year-filter', '#profileUtilityYear',
       '.form-grid', '.modal-body', '.table-responsive'
     ];
     const outside = [];
@@ -244,20 +246,37 @@ async function run(engine, name) {
       await page.locator('#profileButton').click();
       const currentPeriod = page.locator('[data-utility-period="2030-05"]');
       await currentPeriod.locator('.profile-utility-manager').first().waitFor();
+      const selector = page.locator('#profileUtilityYear');
+      assert.equal(await selector.inputValue(), '2030');
+      assert.deepEqual(await selector.locator('option').evaluateAll(options => options.map(option => option.value)),
+        ['2031','2030','2029','all']);
       assert.equal(await currentPeriod.locator('.profile-utility-manager').count(), 2);
       assert.deepEqual(await page.locator('.profile-utility-period').evaluateAll(periods =>
         periods.map(period => [period.dataset.utilityPeriod, period.open])),
-        [['2030-06',false],['2030-05',true],['2030-04',false],['all',false]]);
+        [['2030-06',false],['2030-05',true],['2030-04',false],['year-2030',false]]);
       assert(!(await page.locator('.profile-utility').innerText()).includes('Incompleto'));
       await check('perfil y utilidades');
-      for (const key of ['2030-04','2030-06','all']) {
+      for (const key of ['2030-04','2030-06','year-2030']) {
         const period = page.locator('[data-utility-period="' + key + '"]');
         await period.locator('summary').click();
         await period.locator('.profile-utility-manager').first().waitFor();
-        assert.equal(await period.locator('.profile-utility-manager').count(), key === 'all' ? 2 : 1);
+        assert.equal(await period.locator('.profile-utility-manager').count(), key === 'year-2030' ? 2 : 1);
         await check('utilidades ' + key);
         await period.locator('summary').click();
       }
+      for (const [year, month] of [['2029','2029-12'],['2031','2031-01']]) {
+        await selector.selectOption(year);
+        assert.deepEqual(await page.locator('.profile-utility-period').evaluateAll(periods =>
+          periods.map(period => [period.dataset.utilityPeriod, period.open])), [[month,true],['year-' + year,false]]);
+        await check('utilidades del año ' + year);
+      }
+      await selector.selectOption('all');
+      assert.deepEqual(await page.locator('.profile-utility-period').evaluateAll(periods =>
+        periods.map(period => period.dataset.utilityPeriod)),
+        ['2031-01','2030-06','2030-05','2030-04','2029-12','all']);
+      await check('utilidades de todos los años');
+      await selector.selectOption('2030');
+      assert(await currentPeriod.evaluate(period => period.open));
       await close();
       await page.locator('#addEventButton').click();
       await page.locator('#eventForm').waitFor();

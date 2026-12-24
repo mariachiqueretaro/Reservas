@@ -2017,6 +2017,42 @@
       color: var(--text-primary);
     }
 
+    .profile-utility-year-filter {
+      display: grid;
+      grid-template-columns: auto minmax(0, 180px);
+      align-items: center;
+      gap: 12px;
+    }
+
+    .profile-utility-year-filter label {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .profile-utility-year-filter select {
+      min-width: 0;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      font: inherit;
+      color: var(--text-primary);
+      background: var(--bg-card);
+      cursor: pointer;
+    }
+
+    .profile-utility-year-filter select:focus-visible {
+      outline: 2px solid var(--border-input-focus);
+      outline-offset: 2px;
+    }
+
+    .profile-utility-periods {
+      min-width: 0;
+      display: grid;
+      gap: 14px;
+    }
+
     .profile-utility-period {
       min-width: 0;
       border: 1px solid var(--border-card);

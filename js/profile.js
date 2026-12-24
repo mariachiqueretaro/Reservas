@@ -1,7 +1,7 @@
 // Perfil personal y resumen administrativo de utilidad.
 // Consultas en agenda-data.js; sesión y permiso en auth.js.
 
-    function renderProfileUtility(report, error = null) {
+    function renderProfileUtilityPeriods(report, selectedYear = report.currentYear) {
       const money = (value, count) => count ? escapeHtml(formatMoney(value)) : '—';
       const cards = summary => `
         <div class="profile-utility-grid">
@@ -46,6 +46,22 @@
           <div class="profile-utility-period-body">${breakdown(summary)}</div>
         </details>`;
 
+      const annualReport = report.byYear.find(item => item.year === selectedYear);
+      const months = annualReport
+        ? report.byMonth.filter(item => item.month?.slice(0, 4) === annualReport.year)
+        : report.byMonth;
+      const openMonth = months.some(item => item.month === report.currentMonth)
+        ? report.currentMonth
+        : months[0]?.month;
+      return `
+        ${months.map(month => period(month, monthLabel(month.month), month.month || 'undated',
+          month.month === openMonth)).join('')}
+        ${annualReport
+          ? period(annualReport, `Acumulado ${annualReport.year}`, `year-${annualReport.year}`)
+          : period(report, 'Acumulado general', 'all')}`;
+    }
+
+    function renderProfileUtility(report, error = null) {
       return `
         <section class="profile-utility admin-utility-summary" aria-label="Utilidad estimada por encargado">
           <h4>Utilidad estimada por encargado</h4>
@@ -54,13 +70,32 @@
             ? `<p class="backend-status-panel is-visible error" role="alert">No fue posible cargar las utilidades: ${escapeHtml(error)}</p>`
             : report
               ? `
-                ${report.byMonth.map(month => period(month, monthLabel(month.month), month.month || 'undated',
-                  month.month === report.currentMonth)).join('')}
-                ${period(report, 'Acumulado general', 'all')}
+                <div class="profile-utility-year-filter">
+                  <label for="profileUtilityYear">Año</label>
+                  <select id="profileUtilityYear" aria-controls="profileUtilityPeriods">
+                    ${report.byYear.map(({year}) => `<option value="${escapeHtml(year)}"${year === report.currentYear ? ' selected' : ''}>${escapeHtml(year)}</option>`).join('')}
+                    <option value="all">Todos los años</option>
+                  </select>
+                </div>
+                <div id="profileUtilityPeriods" class="profile-utility-periods">
+                  ${renderProfileUtilityPeriods(report)}
+                </div>
               `
               : '<p class="loading">Cargando utilidades del grupo...</p>'}
         </section>
       `;
+    }
+
+    function bindProfileUtilityYear(body, report, isCurrentProfile) {
+      const selector = body.querySelector('#profileUtilityYear');
+      const periods = body.querySelector('#profileUtilityPeriods');
+      if (!selector || !periods) return;
+      selector.addEventListener('change', () => {
+        if (!isCurrentProfile() || !isEventAdmin || mustChangePassword) return;
+        const year = selector.value;
+        if (year !== 'all' && !report.byYear.some(item => item.year === year)) return;
+        periods.innerHTML = renderProfileUtilityPeriods(report, year);
+      });
     }
 
     function renderProfileEvents(events, now, utilityReport = null, utilityError = null) {
@@ -151,6 +186,7 @@
         const utilityEvents = rows.map(row => ({...databaseRowToEvent(row), fecha: row.fecha}));
         const report = window.ReservasEventData.summarizeProfileUtilities(utilityEvents, now);
         body.innerHTML = renderProfileEvents(events, now, report);
+        bindProfileUtilityYear(body, report, isCurrentProfile);
       } catch (error) {
         if (!isCurrentProfile()) return;
         if (isEventAdmin) console.error('Error cargando utilidades por encargado:', error);

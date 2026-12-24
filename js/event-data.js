@@ -182,13 +182,20 @@
 
   function summarizeProfileUtilities(events, now) {
     const currentMonth = now.date.slice(0, 7);
+    const currentYear = currentMonth.slice(0, 4);
     const months = new Map([[currentMonth, []]]);
+    const years = new Map([[currentYear, []]]);
 
     for (const event of events) {
       // La fecha ISO de la reserva, no la de su creación, determina el mes.
       const month = /^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/.exec(event.fecha)?.[1] || null;
       if (!months.has(month)) months.set(month, []);
       months.get(month).push(event);
+      if (month) {
+        const year = month.slice(0, 4);
+        if (!years.has(year)) years.set(year, []);
+        years.get(year).push(event);
+      }
     }
 
     const overall = summarizeProfileUtilityPeriod(events, now);
@@ -197,10 +204,13 @@
 
     return {
       ...overall,
+      currentYear,
       currentMonth,
       byMonth: [...months].sort(([a], [b]) =>
         a === null ? 1 : b === null ? -1 : b.localeCompare(a))
-        .map(([month, rows]) => ({month, ...summarizeProfileUtilityPeriod(rows, now, managerNames)}))
+        .map(([month, rows]) => ({month, ...summarizeProfileUtilityPeriod(rows, now, managerNames)})),
+      byYear: [...years].sort(([a], [b]) => b.localeCompare(a))
+        .map(([year, rows]) => ({year, ...summarizeProfileUtilityPeriod(rows, now, managerNames)}))
     };
   }
 

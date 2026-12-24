@@ -28,9 +28,14 @@ function fixture({profile=profileRows, utility=profileRows, reservations=[sample
   function node(id) {
     if (!nodes.has(id)) {
       const classes=new Set();
-      nodes.set(id,{innerHTML:'',textContent:'',disabled:false,dataset:{},
+      nodes.set(id,{innerHTML:'',textContent:'',disabled:false,dataset:{},listeners:{},
         classList:{add:c=>classes.add(c),remove:(...items)=>items.forEach(c=>classes.delete(c)),
           contains:c=>classes.has(c)},
+        querySelector(selector) {
+          const id=selector.slice(1);
+          return this.innerHTML.includes(`id="${id}"`) ? node(id) : null;
+        },
+        addEventListener(type,listener){this.listeners[type]=listener;},
         setAttribute(){}, replaceChildren(){this.innerHTML='';}});
     }
     return nodes.get(id);
@@ -125,26 +130,57 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.match(html,/<strong>Tatan<\/strong>/);
   const periods=Object.fromEntries([...html.matchAll(/data-utility-period="([^"]+)"( open)?>([\s\S]*?)<\/details>/g)]
     .map(([,key,open,content])=>[key,{open:Boolean(open),content}]));
-  assert.deepEqual(Object.keys(periods),['2099-01','2000-02','2000-01','all']);
+  assert.match(html,/<option value="2000" selected>2000<\/option>/);
+  assert.match(html,/<option value="2099">2099<\/option>/);
+  assert.match(html,/<option value="all">Todos los años<\/option>/);
+  assert.deepEqual(Object.keys(periods),['2000-02','2000-01','year-2000']);
   assert.equal(periods['2000-01'].open,true);
   assert.equal(periods['2000-02'].open,false);
-  assert.equal(periods['all'].open,false);
+  assert.equal(periods['year-2000'].open,false);
   assert.match(periods['2000-01'].content,/Enero de 2000/);
   assert.match(periods['2000-02'].content,/Febrero de 2000/);
   assert.equal((periods['2000-01'].content.match(/class="profile-utility-manager"/g)||[]).length,2);
   assert.equal((periods['2000-02'].content.match(/class="profile-utility-manager"/g)||[]).length,1);
   assert.doesNotMatch(periods['2000-02'].content,/<strong>Tatan<\/strong>/);
-  assert.match(periods['2099-01'].content,/<strong>Tatan<\/strong>/);
-  assert.doesNotMatch(periods['2099-01'].content,/<strong>Cacho<\/strong>/);
-  assert.equal((periods.all.content.match(/class="profile-utility-manager"/g)||[]).length,2);
-  for(const value of [400000,300000,-100000,200000,600000,100000]) {
+  assert.equal((periods['year-2000'].content.match(/class="profile-utility-manager"/g)||[]).length,2);
+  for(const value of [400000,300000,-100000,200000,100000]) {
     assert.ok(html.includes(f.run('formatMoney('+value+')')),String(value));
   }
-  assert.match(html,/3 evento\(s\) excluidos/);
+  assert.match(html,/2 evento\(s\) excluidos/);
   assert.doesNotMatch(html,/PRIVADO|EXCLUIDO-SIN|cACHO/);
+  const selector=f.node('profileUtilityYear'), content=f.node('profileUtilityPeriods');
+  selector.value='2099'; selector.listeners.change();
+  assert.match(content.innerHTML,/data-utility-period="2099-01" open/);
+  assert.match(content.innerHTML,/Acumulado 2099/);
+  assert.match(content.innerHTML,/<strong>Tatan<\/strong>/);
+  assert.doesNotMatch(content.innerHTML,/2000-01|Cacho/);
+  selector.value='all'; selector.listeners.change();
+  assert.match(content.innerHTML,/data-utility-period="all"/);
+  assert.match(content.innerHTML,/3 evento\(s\) excluidos/);
+  assert.ok(content.innerHTML.includes(f.run('formatMoney(600000)')));
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profile','member'],['utility','member',0]]);
   f.ctx.utility=[];
   await f.run('openProfilePanel()');
   assert.match(f.node('modalBody').innerHTML,/No hay reservas con datos suficientes/);
+});
+
+test('year selector rejects invalid years and does not render after access or modal state changes',async()=>{
+  const f=fixture();
+  f.run('isEventAdmin=true');
+  await f.run('openProfilePanel()');
+  const selector=f.node('profileUtilityYear'), content=f.node('profileUtilityPeriods');
+  selector.value='invalid'; selector.listeners.change();
+  assert.equal(content.innerHTML,'');
+  selector.value='all'; selector.listeners.change();
+  const previous=content.innerHTML;
+  assert.match(previous,/Acumulado general/);
+  selector.value='2000';
+  f.run('isEventAdmin=false');
+  selector.listeners.change();
+  assert.equal(content.innerHTML,previous);
+  f.run('isEventAdmin=true; closeModal(true)');
+  selector.listeners.change();
+  assert.equal(content.innerHTML,previous);
 });
 
 test('an admin utility lookup failure preserves the personal profile',async()=>{

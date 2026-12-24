@@ -676,6 +676,13 @@ const monthlyReport = context.window.ReservasEventData.summarizeProfileUtilities
   {...baseUtility,encargado:'',fecha:'2027-02-01'}
 ],{date:'2026-12-23',time:'07:00'});
 assert.equal(monthlyReport.currentMonth,'2026-12');
+assert.equal(monthlyReport.currentYear,'2026');
+assert.deepEqual(Array.from(monthlyReport.byYear, period => period.year), ['2027','2026','2025']);
+assert.equal(monthlyReport.byYear[0].total,-140000);
+assert.equal(monthlyReport.byYear[0].missingCount,1);
+assert.equal(monthlyReport.byYear[1].total,170000);
+assert.equal(monthlyReport.byYear[1].missingCount,1);
+assert.equal(monthlyReport.byYear[2].total,60000);
 assert.deepEqual(Array.from(monthlyReport.byMonth, period => period.month), ['2027-02','2027-01','2026-12','2025-12']);
 const [excludedMonth, nextYear, december, priorYear] = monthlyReport.byMonth;
 assert.equal(excludedMonth.eventCount,0);
@@ -690,9 +697,13 @@ assert.equal(december.byEncargado.find(m => m.encargado === 'Ana').total,0);
 assert.equal(priorYear.total,60000);
 for (const field of ['total','eventCount','missingCount','pastTotal','futureTotal','pastCount','futureCount']) {
   assert.equal(monthlyReport.byMonth.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
+  assert.equal(monthlyReport.byYear.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
 }
 const emptyMonthlyReport = context.window.ReservasEventData.summarizeProfileUtilities([], {date:'2026-12-23',time:'07:00'});
 assert.equal(emptyMonthlyReport.byMonth.length,1);
 assert.equal(emptyMonthlyReport.byMonth[0].month,'2026-12');
 assert.equal(emptyMonthlyReport.byMonth[0].eventCount,0);
+assert.equal(emptyMonthlyReport.byYear.length,1);
+assert.equal(emptyMonthlyReport.byYear[0].year,'2026');
+assert.equal(emptyMonthlyReport.byYear[0].eventCount,0);
 console.log('Event data mapping tests passed.');
