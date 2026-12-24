@@ -56,7 +56,7 @@ assert.equal(databaseEvent.hora, '7:30 PM');
 assert.equal(databaseEvent._timeValue, '19:30');
 assert.equal(databaseEvent.pago, '150000');
 assert.equal(databaseEvent.numMusicos, '8');
-assert.equal(databaseEvent.pagoMusico, '');
+assert.equal(databaseEvent.pagoMusico, '150000');
 assert.equal(databaseEvent.transPago, '50000');
 assert.equal(databaseEvent.clienteContacto, '');
 assert.equal(databaseEvent.valorEvento, '');
@@ -82,7 +82,7 @@ const privateDatabaseEvent = vm.runInContext(`databaseRowToEvent({
   }
 })`, context);
 assert.equal(privateDatabaseEvent.createdBy, 'owner-1');
-assert.equal(privateDatabaseEvent.pago, '560000');
+assert.equal(privateDatabaseEvent.pago, '70000');
 assert.equal(privateDatabaseEvent.pagoMusico, '70000');
 assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
 assert.equal(privateDatabaseEvent.valorEvento, '300000');
@@ -167,7 +167,6 @@ context.eventForm = {elements: {
   avisos: {value: ''},
   pagoMusico: {value: '125000'},
   numMusicos: {value: '7'},
-  pagoTotalOriginal: {value: ''},
   transPago: {value: '25000'},
   clienteContacto: {value: '  555-0100  '},
   valorEvento: {value: '300000'},
@@ -181,7 +180,7 @@ const databasePayload = vm.runInContext('eventFormToDatabase(eventForm)', contex
 assert.equal(databasePayload.fecha, '2026-12-23');
 assert.equal(databasePayload.hora, '20:15');
 assert.equal(databasePayload.dia.length > 0, true);
-assert.equal(databasePayload.pago, 875000);
+assert.equal(databasePayload.pago, 125000);
 assert.equal(databasePayload.pago_musico, 125000);
 assert.equal(databasePayload.num_musicos, 7);
 assert.equal(databasePayload.trans_pago, 25000);
@@ -198,7 +197,7 @@ context.defaultPayForm = {elements: {
 }};
 const defaultPayPayload = vm.runInContext('eventFormToDatabase(defaultPayForm)', context);
 assert.equal(defaultPayPayload.pago_musico, 70000);
-assert.equal(defaultPayPayload.pago, 560000);
+assert.equal(defaultPayPayload.pago, 70000);
 
 context.legacyEditForm = {elements: {
   fecha: {value: '2026-12-23'},
@@ -207,11 +206,8 @@ context.legacyEditForm = {elements: {
   encargado: {value: 'Cacho'},
   notas: {value: ''},
   avisos: {value: ''},
-  pagoMusico: {value: '33333.33'},
+  pagoMusico: {value: '100000'},
   numMusicos: {value: '3'},
-  pagoTotalOriginal: {value: '100000'},
-  pagoMusicoOriginal: {value: '33333.33'},
-  numMusicosOriginal: {value: '3'},
   transPago: {value: '0'}
 }};
 assert.equal(
@@ -275,7 +271,25 @@ assert.equal(
     })`,
     context
   ),
-  150000
+  1200000
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.individualMusicianPay({
+      pago: '420000', pagoMusico: '70000', numMusicos: '6'
+    })`,
+    context
+  ),
+  70000
+);
+assert.equal(
+  vm.runInContext(
+    `window.ReservasEventData.individualMusicianPay({
+      pago: '80000', pagoMusico: '', numMusicos: '6'
+    })`,
+    context
+  ),
+  80000
 );
 
 const validForm = {
@@ -586,4 +600,20 @@ assert.equal(
   ''
 );
 
+
+
+for (const row of [{pago: 70000}, {pago: 420000, pago_musico: 70000}, {pago: 70000, pago_musico: 70000}]) {
+  const data = context.window.ReservasEventData;
+  const event = data.databaseRowToEvent({...row, fecha: '2026-12-23', num_musicos: 6, trans_pago: 70000});
+  assert.equal(event.pago, '70000');
+  assert.equal(data.individualMusicianPay(event), 70000);
+  assert.equal(data.calculateEventExpenses(event), 490000);
+  assert.equal(data.calculateEventUtilityForEvent(event), null);
+  Object.assign(event, {pagoSonido: '20000', gastoExtra: '10000', valorEvento: '800000'});
+  assert.equal(data.calculateEventExpenses(event), 520000);
+  assert.equal(data.calculateEventUtilityForEvent(event), 280000);
+  event.numMusicos = '0';
+  assert.equal(data.calculateEventExpenses(event), null);
+  assert.equal(data.calculateEventUtilityForEvent(event), null);
+}
 console.log('Event data mapping tests passed.');

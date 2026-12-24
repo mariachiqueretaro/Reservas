@@ -928,6 +928,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
 
     const monthDateString = (...args) => window.ReservasDateUtils.monthDateString(...args);
     const databaseRowToEvent = row => window.ReservasEventData.databaseRowToEvent(row);
+    const individualMusicianPay = event => window.ReservasEventData.individualMusicianPay(event);
     const formatTimeForDisplay = value => window.ReservasDateUtils.formatTimeForDisplay(value);
 
     // ========================================
@@ -1098,9 +1099,8 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       }
 
       // Calcular métricas del mes
-      const totalGanancias = past.reduce((s, e) => s + (parseFloat(e.pago) || 0), 0);
+      const totalGanancias = past.reduce((s, e) => s + individualMusicianPay(e), 0);
       const totalTransporte = past.reduce((s, e) => s + (parseFloat(e.transPago) || 0), 0);
-      const gananciaNeta = totalGanancias - totalTransporte;
       const totalEventos = past.length;
       const promedioMusicos = totalEventos ? (past.reduce((s, e) => s + (parseInt(e.numMusicos) || 0), 0) / totalEventos).toFixed(1) : 0;
 
@@ -1110,7 +1110,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         const p = e.encargado || 'Sin asignar';
         if (!porPersona[p]) porPersona[p] = {count: 0, pago: 0};
         porPersona[p].count++;
-        porPersona[p].pago += parseFloat(e.pago) || 0;
+        porPersona[p].pago += individualMusicianPay(e);
       });
 
       const topEncargado = Object.entries(porPersona).sort((a, b) => b[1].pago - a[1].pago)[0];
@@ -1131,7 +1131,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px;">
           <div style="background: var(--success-light); padding: 12px; border-radius: 8px; text-align: center; border-left: 3px solid var(--success);">
             <div style="font-size: 1.3rem; font-weight: 700; color: var(--success);">${formatMoney(totalGanancias)}</div>
-            <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">💰 Ganancias</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">💰 Pago por músico</div>
           </div>
           <div style="background: var(--orange-light); padding: 12px; border-radius: 8px; text-align: center; border-left: 3px solid var(--orange);">
             <div style="font-size: 1.3rem; font-weight: 700; color: var(--orange);">${formatMoney(totalTransporte)}</div>
@@ -1166,7 +1166,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
 
     function renderStats() {
       const past = filteredEvents.filter(e => e._isPast), fut = filteredEvents.filter(e => !e._isPast);
-      const total = past.reduce((s, e) => s + (parseFloat(e.pago) || 0), 0);
+      const total = past.reduce((s, e) => s + individualMusicianPay(e), 0);
       const eventosConAvisos = filteredEvents.filter(e => e._hasAviso).length;
 
       document.getElementById('statsIcons').innerHTML =
@@ -1195,7 +1195,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           `<td title="${e._safe.notas}">${e._safe.notas || '-'}</td>` +
           avisoCell +
           `<td class="table-money">${formatMoney(e.transPago)}</td>` +
-          `<td class="table-money ${e._isPast ? 'paid' : ''}">${formatMoney(e.pago)}</td>` +
+          `<td class="table-money ${e._isPast ? 'paid' : ''}">${formatMoney(individualMusicianPay(e))}</td>` +
           `<td><span class="badge-status ${e._isPast ? 'badge-confirmed' : 'badge-pending'}">${e._isPast ? '✓ CONFIRMADO' : '⏳ PENDIENTE'}</span></td>` +
           `<td><span class="musicians-count">👥 ${e.numMusicos || '0'}</span></td></tr>`;
       }).join('');
@@ -1205,7 +1205,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const container = document.getElementById('monthResumeContainer'), c = SHEETS_CONFIG[currentMonth];
       const past = filteredEvents.filter(e => e._isPast);
       if (!past.length) {container.innerHTML = ''; return;}
-      const tTrans = past.reduce((s, e) => s + (parseFloat(e.transPago) || 0), 0), tGan = past.reduce((s, e) => s + (parseFloat(e.pago) || 0), 0);
+      const tTrans = past.reduce((s, e) => s + (parseFloat(e.transPago) || 0), 0), tGan = past.reduce((s, e) => s + individualMusicianPay(e), 0);
       const uniq = new Set(past.map(e => e.encargado).filter(Boolean)).size;
       container.innerHTML = `<div class="month-resume"><div class="month-resume-header">📊 Resumen de ${getMonthName(c.month)} ${c.year}</div><div class="resume-cards">` +
         `<div class="resume-card"><span class="resume-card-value">${past.length}</span><span class="resume-card-label">Serenatas Realizadas</span></div>` +
@@ -1248,7 +1248,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
               <th>NOTAS</th>
               <th>🚨 AVISOS</th>
               <th>TRANSP.</th>
-              <th>PAGO TOTAL MÚSICOS</th>
+              <th>PAGO POR MÚSICO</th>
               <th>ESTADO</th>
               <th>👥 MÚSICOS</th>
             </tr>
@@ -1271,7 +1271,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         <td title="${e._safe.notas}" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e._safe.notas || '-'}</td>
         ${avisoCell}
         <td class="table-money">${formatMoney(e.transPago)}</td>
-        <td class="table-money paid">${formatMoney(e.pago)}</td>
+        <td class="table-money paid">${formatMoney(individualMusicianPay(e))}</td>
         <td><span class="badge-status badge-confirmed">✓ CONFIRMADO</span></td>
         <td><span class="musicians-count">👥 ${e.numMusicos || '0'}</span></td>
       </tr>
@@ -1315,7 +1315,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           html += `<div class="event-row ${e._hasAviso ? 'has-aviso' : ''}" onclick="showModalEventById('${escapeHtml(e.id)}')">` +
             `<div class="event-row-header"><div class="event-time"><span class="clock-icon">🕐</span>${e._safe.hora}</div><span class="badge-person ${e._badgeClass}">${e._personIcon} ${e._safe.encargado || '-'}</span>${avisoBadge}</div>` +
             `<div class="event-row-body"><div class="event-detail"><span class="icon">📍</span><span title="${e._safe.lugar}">${e._safe.lugar || 'Sin lugar'}</span></div>` +
-            `<div class="event-detail money payment"><span class="icon">💰</span>Pago músicos total: ${formatMoney(e.pago)}</div>` +
+            `<div class="event-detail money payment"><span class="icon">💰</span>Pago por músico: ${formatMoney(individualMusicianPay(e))}</div>` +
             `<div class="event-detail money transport"><span class="icon">🚗</span>Transporte: ${formatMoney(e.transPago)}</div></div></div>`;
         });
         html += `</div>`;
@@ -1349,7 +1349,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         <section class="table-section admin-utility-summary" aria-label="Utilidad estimada del mes, solo administrador">
           <div>
             <h3>Utilidad estimada del encargado · ${escapeHtml(monthLabel)}</h3>
-            <p>Valor del evento menos pago total de músicos, sonido, transporte y gastos extra.</p>
+            <p>Valor del evento menos los gastos del evento (pago por músico × cantidad, transporte, sonido y extras).</p>
           </div>
           ${summaryContent}
         </section>
@@ -1375,9 +1375,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const isFutureOnly = future.length > 0 && past.length === 0;
 
       // --- MÉTRICAS PRINCIPALES ---
-      const totalGanancias = past.reduce((s, e) => s + (parseFloat(e.pago) || 0), 0);
+      const totalGanancias = past.reduce((s, e) => s + individualMusicianPay(e), 0);
       const totalTransporte = past.reduce((s, e) => s + (parseFloat(e.transPago) || 0), 0);
-      const ingresoProyectado = future.reduce((s, e) => s + (parseFloat(e.pago) || 0), 0);
+      const ingresoProyectado = future.reduce((s, e) => s + individualMusicianPay(e), 0);
       const transporteProyectado = future.reduce((s, e) => s + (parseFloat(e.transPago) || 0), 0);
       const eventosPendientes = future.length;
       const eventosRealizados = past.length;
@@ -1389,7 +1389,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         const p = e.encargado || 'Sin asignar';
         if (!porPersona[p]) porPersona[p] = {count: 0, pago: 0, transporte: 0};
         porPersona[p].count++;
-        porPersona[p].pago += parseFloat(e.pago) || 0;
+        porPersona[p].pago += individualMusicianPay(e);
         porPersona[p].transporte += parseFloat(e.transPago) || 0;
       });
 
@@ -1688,7 +1688,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       modalHeader.innerHTML = `📅 ${dayName.charAt(0).toUpperCase() + dayName.slice(1)} ${day} de ${monthName}`;
 
       // Calcular totales del día
-      const totalPago = dayEvents.reduce((sum, e) => sum + (parseFloat(e.pago) || 0), 0);
+      const totalPago = dayEvents.reduce((sum, e) => sum + individualMusicianPay(e), 0);
       const totalTransporte = dayEvents.reduce((sum, e) => sum + (parseFloat(e.transPago) || 0), 0);
       const totalMusicos = dayEvents.reduce((sum, e) => sum + (parseInt(e.numMusicos) || 0), 0);
 
@@ -1750,7 +1750,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
               </div>
               <div style="display: flex; align-items: center; gap: 6px; color: var(--success); font-weight: 600;">
                 <span>💰</span>
-                <span>${formatMoney(event.pago)}</span>
+                <span>${formatMoney(individualMusicianPay(event))}</span>
               </div>
               <div style="display: flex; align-items: center; gap: 6px; color: var(--orange); font-weight: 600;">
                 <span>🚗</span>
@@ -1811,7 +1811,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         if (e._dateObj) {
           const dayOfMonth = e._dateObj.getDate();
           const weekNum = Math.ceil(dayOfMonth / 7);
-          gananciasPorSemana[weekNum] += (parseFloat(e.pago) || 0);
+          gananciasPorSemana[weekNum] += individualMusicianPay(e);
           eventosPorSemana[weekNum] += 1;
         }
       });
@@ -1822,9 +1822,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       let html = `
         <div class="table-section" style="padding:16px; border-left: 4px solid var(--success);">
           <h3 style="margin-bottom:16px; font-size:1.05rem; color:var(--text-primary); display:flex; align-items:center; gap:8px; flex-wrap: wrap;">
-            ✅ Ganancias por Semana (Solo Eventos Realizados)
+            ✅ Pago por músico por semana (solo eventos realizados)
             <span style="font-size:0.85rem; font-weight:600; color:var(--success); background:var(--success-light); padding:4px 10px; border-radius:12px; border: 1px solid var(--success);">
-              Total Cobrado: ${formatMoney(totalGananciasSemanal)}
+              Total por músico: ${formatMoney(totalGananciasSemanal)}
             </span>
           </h3>
           <div style="display:flex; flex-direction:column; gap:14px;">
@@ -2362,11 +2362,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate())
         : monthStart;
       const defaultDate = event ? eventDate : today;
-      const musicianPayValue = event?.pagoMusico ?? (
-        event && Number(event.numMusicos) > 0
-          ? (Number(event.pago) / Number(event.numMusicos)).toFixed(2)
-          : ''
-      );
+      const musicianPayValue = event ? individualMusicianPay(event) : 70000;
       const privateFieldsSection = !event ||
         window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin)
         ? `
@@ -2391,7 +2387,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
             <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
           </label>
           <label class="form-field">
-            <span>Paso de sonido (COP)</span>
+            <span>Pago de sonido (COP)</span>
             <input name="pagoSonido" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.pagoSonido ?? '')}">
           </label>
           <label class="form-field">
@@ -2427,7 +2423,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
             </label>
             <label class="form-field">
               <span>Pago por músico (COP)</span>
-              <input name="pagoMusico" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event ? musicianPayValue : '70000')}">
+              <input name="pagoMusico" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(musicianPayValue)}">
             </label>
             <label class="form-field">
               <span>Número de músicos</span>
@@ -2437,9 +2433,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
               <span>Transporte (COP)</span>
               <input name="transPago" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(event?.transPago ?? '0')}">
             </label>
-            <input name="pagoTotalOriginal" type="hidden" value="${escapeHtml(event && !event.pagoMusico ? event.pago : '')}">
-            <input name="pagoMusicoOriginal" type="hidden" value="${escapeHtml(event && !event.pagoMusico ? musicianPayValue : '')}">
-            <input name="numMusicosOriginal" type="hidden" value="${escapeHtml(event && !event.pagoMusico ? event.numMusicos : '')}">
             <label class="form-field form-field-wide">
               <span>Notas</span>
               <textarea name="notas" maxlength="1000" rows="2">${escapeHtml(event?.notas || '')}</textarea>
@@ -2449,6 +2442,11 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
               <textarea name="avisos" maxlength="1000" rows="2">${escapeHtml(event?.avisos || '')}</textarea>
             </label>
             ${privateFieldsSection}
+            ${isEventAdmin ? `<label class="form-field form-field-wide">
+              <span>Gastos del evento (COP)</span>
+              <output id="eventExpenses">—</output>
+              <small>Pago por músico × cantidad + transporte + sonido + gasto extra</small>
+            </label>` : ''}
           </div>
           <div class="form-error" id="formError" role="alert" aria-live="polite"></div>
           <div class="form-actions">
@@ -2458,6 +2456,22 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         </form>
       `;
       const eventForm = body.querySelector('#eventForm');
+      const expensesOutput = eventForm.querySelector('#eventExpenses');
+      if (expensesOutput) {
+        const updateExpenses = () => {
+          const fields = eventForm.elements;
+          const total = window.ReservasEventData.calculateEventExpenses({
+            pagoMusico: fields.pagoMusico.value,
+            numMusicos: fields.numMusicos.value,
+            transPago: fields.transPago.value,
+            pagoSonido: fields.pagoSonido.value,
+            gastoExtra: fields.gastoExtra.value
+          });
+          expensesOutput.value = total === null ? 'Revisa la cantidad de músicos y los gastos' : formatMoney(total);
+        };
+        eventForm.addEventListener('input', updateExpenses);
+        updateExpenses();
+      }
       eventForm.addEventListener('input', () => {
         eventForm.querySelectorAll('[aria-invalid="true"]').forEach(field => {
           field.removeAttribute('aria-invalid');
@@ -2674,7 +2688,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">VALOR A COBRAR AL CLIENTE</div><div class="modal-value">${formatMoney(event.valorCobrarCliente)}</div></div></div>`
           : '',
         event.pagoSonido !== ''
-          ? `<div class="modal-row"><div class="modal-icon">🔊</div><div class="modal-content-wrapper"><div class="modal-label">PASO DE SONIDO</div><div class="modal-value">${formatMoney(event.pagoSonido)}</div></div></div>`
+          ? `<div class="modal-row"><div class="modal-icon">🔊</div><div class="modal-content-wrapper"><div class="modal-label">PAGO DE SONIDO</div><div class="modal-value">${formatMoney(event.pagoSonido)}</div></div></div>`
           : '',
         event.gastoExtra !== ''
           ? `<div class="modal-row"><div class="modal-icon">➕</div><div class="modal-content-wrapper"><div class="modal-label">GASTO EXTRA</div><div class="modal-value">${formatMoney(event.gastoExtra)}</div></div></div>`
@@ -2682,14 +2696,15 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       ].filter(Boolean).join('') : '';
       const adminEventUtilityMessage = event.valorEvento === ''
         ? 'No calculada: falta registrar el valor del evento.'
-        : event.pagoMusico !== '' && Number(event.numMusicos) <= 0
+        : Number(event.numMusicos) <= 0
           ? 'No calculada: indica el número de músicos.'
           : 'No calculada: revisa los importes de los gastos.';
       const adminEventUtilityRow = isEventAdmin
         ? `<div class="modal-row admin-event-utility"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">UTILIDAD ESTIMADA DEL ENCARGADO</div><div class="modal-value">${eventUtility === null ? adminEventUtilityMessage : formatMoney(eventUtility)}</div></div></div>`
         : '';
-      const musicianPayRows = event.pagoMusico !== ''
-        ? `<div class="modal-row"><div class="modal-icon">🎼</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value">${formatMoney(event.pagoMusico)}</div></div></div>`
+      const expenses = isEventAdmin ? window.ReservasEventData.calculateEventExpenses(event) : null;
+      const expensesRow = isEventAdmin
+        ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">GASTOS DEL EVENTO</div><div class="modal-value">${expenses === null ? 'Revisa la cantidad de músicos y los gastos' : formatMoney(expenses)}</div></div></div>`
         : '';
 
       const creationMetadataSection = isEventAdmin
@@ -2705,9 +2720,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         `<div class="modal-row"><div class="modal-icon">👥</div><div class="modal-content-wrapper"><div class="modal-label">MÚSICOS</div><div class="modal-value">${event.numMusicos || '0'} integrantes</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">📝</div><div class="modal-content-wrapper"><div class="modal-label">NOTAS</div><div class="modal-value">${event._safe.notas || 'Sin notas'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🚗</div><div class="modal-content-wrapper"><div class="modal-label">TRANSPORTE</div><div class="modal-value money-transport">${formatMoney(event.transPago)}</div></div></div>` +
-        musicianPayRows +
-        `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO TOTAL MÚSICOS (${event.numMusicos || 0})</div><div class="modal-value money-event">${formatMoney(event.pago)}</div></div></div>` +
+        `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value money-event">${formatMoney(individualMusicianPay(event))}</div></div></div>` +
         privateRows +
+        expensesRow +
         adminEventUtilityRow +
         creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +

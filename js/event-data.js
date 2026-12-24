@@ -3,13 +3,9 @@
 
   function databaseRowToEvent(row) {
     const date = new Date(`${row.fecha}T12:00:00`);
-    const pagoMusico = row.pago_musico == null ? '' : String(row.pago_musico);
+    // Durante la transición, pago podía contener el importe del grupo.
+    const pagoMusico = String(row.pago_musico ?? row.pago ?? 0);
     const numMusicos = String(row.num_musicos ?? 0);
-    const totalMusicianPay = calculateTotalMusicianPay({
-      pagoMusico,
-      numMusicos,
-      pago: row.pago
-    });
     const privateDetails = Array.isArray(row.event_private_details)
       ? row.event_private_details[0] || {}
       : row.event_private_details || {};
@@ -26,7 +22,7 @@
       notas: row.notas || '',
       lugar: row.lugar || '',
       encargado: row.encargado || '',
-      pago: String(totalMusicianPay ?? row.pago ?? 0),
+      pago: pagoMusico,
       pagoMusico,
       numMusicos,
       transPago: String(row.trans_pago ?? 0),
@@ -46,12 +42,6 @@
     const musicianPayValue = form.elements.pagoMusico.value.trim();
     const musicianPay = musicianPayValue === '' ? null : Number(musicianPayValue);
     const musicianCount = Number(form.elements.numMusicos.value || 0);
-    const legacyTotalPay = Number(form.elements.pagoTotalOriginal?.value || 0);
-    const originalMusicianPay = form.elements.pagoMusicoOriginal?.value ?? '';
-    const originalMusicianCount = form.elements.numMusicosOriginal?.value ?? '';
-    const preserveLegacyTotal = form.elements.pagoTotalOriginal?.value !== '' &&
-      musicianPayValue === originalMusicianPay &&
-      musicianCount === Number(originalMusicianCount);
     return {
       fecha: dateValue,
       dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
@@ -60,11 +50,7 @@
       encargado: form.elements.encargado.value.trim(),
       notas: form.elements.notas.value.trim(),
       avisos: form.elements.avisos.value.trim(),
-      pago: preserveLegacyTotal
-        ? legacyTotalPay
-        : musicianPay === null
-          ? 0
-          : musicianPay * musicianCount,
+      pago: musicianPay ?? 0,
       pago_musico: musicianPay,
       num_musicos: musicianCount,
       trans_pago: Number(form.elements.transPago.value || 0)
@@ -89,39 +75,44 @@
     const value = Number(eventValue);
     if (!Number.isFinite(value) || value < 0) return null;
 
+    const total = sumExpenses(expenses);
+    return total === null ? null : value - total;
+  }
+
+  function sumExpenses(expenses) {
     const costs = expenses.map(expense =>
       expense == null || String(expense).trim() === '' ? 0 : Number(expense)
     );
     if (costs.some(cost => !Number.isFinite(cost) || cost < 0)) return null;
-    return value - costs.reduce((total, cost) => total + cost, 0);
+    return costs.reduce((total, cost) => total + cost, 0);
+  }
+
+  function musicianRate(event) {
+    return Number(String(event.pagoMusico ?? '').trim() || event.pago || 0);
   }
 
   function calculateTotalMusicianPay(event) {
     if (!event) return null;
-    if (event.pagoMusico != null && String(event.pagoMusico).trim() !== '') {
-      const rate = Number(event.pagoMusico);
-      const count = Number(event.numMusicos);
-      if (!Number.isFinite(rate) || rate < 0 || !Number.isInteger(count) || count < 0) {
-        return null;
-      }
-      return rate * count;
-    }
+    const rate = musicianRate(event);
+    const count = Number(event.numMusicos);
+    if (!Number.isFinite(rate) || rate < 0 || !Number.isInteger(count) || count <= 0) return null;
+    return rate * count;
+  }
 
-    if (event.pago == null || String(event.pago).trim() === '') return 0;
-    const total = Number(event.pago);
-    return Number.isFinite(total) && total >= 0 ? total : null;
+  function individualMusicianPay(event) {
+    const rate = event ? musicianRate(event) : 0;
+    return Number.isFinite(rate) && rate >= 0 ? rate : 0;
+  }
+
+  function calculateEventExpenses(event) {
+    const groupCost = calculateTotalMusicianPay(event);
+    if (groupCost === null) return null;
+    return sumExpenses([groupCost, event.transPago, event.pagoSonido, event.gastoExtra]);
   }
 
   function calculateEventUtilityForEvent(event) {
-    if (!event) return null;
-    const hasMusicianRate = event.pagoMusico != null && event.pagoMusico !== '';
-    if (hasMusicianRate && Number(event.numMusicos) <= 0) return null;
-    const totalMusicianPay = calculateTotalMusicianPay(event);
-    if (totalMusicianPay === null) return null;
-    return calculateEventUtility(
-      event.valorEvento,
-      [totalMusicianPay, event.pagoSonido, event.transPago, event.gastoExtra]
-    );
+    const expenses = calculateEventExpenses(event);
+    return expenses === null ? null : calculateEventUtility(event.valorEvento, [expenses]);
   }
 
   function summarizeEventUtilities(events) {
@@ -318,6 +309,8 @@
     privateEventFormToDatabase,
     calculateEventUtility,
     calculateTotalMusicianPay,
+    calculateEventExpenses,
+    individualMusicianPay,
     calculateEventUtilityForEvent,
     summarizeEventUtilities,
     canManageEvent,
