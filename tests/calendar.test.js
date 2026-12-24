@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js',
-  'js/reservations.js', 'js/calendar.js', 'app.js'];
+  'js/reservations.js', 'js/calendar.js', 'js/stats.js', 'app.js'];
 const root = path.join(__dirname, '..');
 
 function fixture() {

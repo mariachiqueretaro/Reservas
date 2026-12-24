@@ -51,7 +51,7 @@ la agenda cuando cambia la sesión.
 
 Se mantienen los scripts clásicos y sus interfaces compartidas. En
 `index.html`, el orden es `js/date-utils.js`, `js/event-data.js`, `js/auth.js`,
-`js/reservations.js`, `js/calendar.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+`js/reservations.js`, `js/calendar.js`, `js/stats.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
 Para ejecutar las pruebas locales (Node.js 20 o posterior):
 
@@ -91,3 +91,19 @@ de datos.
 Las pruebas del calendario utilizan eventos ficticios y un DOM simulado para
 comprobar la distribución por día, el filtrado por mes, los totales y la
 visualización del detalle diario.
+
+## 8. Organización de las estadísticas
+
+`js/stats.js` concentra los indicadores de reservas, el resumen mensual,
+el resumen parcial de eventos realizados y la vista de estadísticas
+operativas. Mantiene las fórmulas, el HTML y los filtros existentes: pago por
+músico, transporte, proyecciones, encargados, días de semana y distribución
+de músicos. El resumen semanal permanece en `js/calendar.js`.
+
+Los indicadores públicos no consultan datos privados. La utilidad de la
+reserva se mantiene en el perfil administrativo y en las funciones de
+`js/event-data.js` con sus controles de acceso existentes.
+
+Las pruebas de estadísticas usan eventos ficticios para verificar totales,
+proyecciones, filtros, agrupaciones y ausencia de datos privados en los
+resúmenes públicos.

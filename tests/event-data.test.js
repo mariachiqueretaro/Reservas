@@ -32,6 +32,7 @@ vm.runInContext(fs.readFileSync('js/event-data.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/auth.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/reservations.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/calendar.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('js/stats.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
 
 const colombiaDateTime = vm.runInContext(

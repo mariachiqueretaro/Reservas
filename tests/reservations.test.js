@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js', 'js/reservations.js', 'js/calendar.js', 'app.js'];
+const scripts = ['js/date-utils.js', 'js/event-data.js', 'js/auth.js', 'js/reservations.js', 'js/calendar.js', 'js/stats.js', 'app.js'];
 const root = path.join(__dirname, '..');
 const member = {id: 'member'};
 const existing = {id: 'existing', createdBy: 'owner'};
