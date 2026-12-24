@@ -154,7 +154,7 @@ async function run(engine, name) {
         assert(await page.locator('#reservationsScrollHint').isVisible());
         assert(await page.locator('#tab-tabla .table-responsive').evaluate(el => el.scrollWidth > el.clientWidth));
       }
-      await row.click();
+      await row.locator('td').first().click();
       await page.locator('#eventModal.active').waitFor();
       await check('detalle');
       await close();
