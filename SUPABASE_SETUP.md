@@ -52,7 +52,7 @@ la agenda cuando cambia la sesión.
 Se mantienen los scripts clásicos y sus interfaces compartidas. En
 `index.html`, el orden es `js/date-utils.js`, `js/event-data.js`, `js/auth.js`,
 `js/reservations.js`, `js/calendar.js`, `js/stats.js`,
-`js/agenda-views.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+`js/agenda-views.js`, `js/agenda-data.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
 Para ejecutar las pruebas locales (Node.js 20 o posterior):
 
@@ -120,3 +120,18 @@ en `app.js`; los resúmenes se calculan en `js/stats.js`.
 Las pruebas usan fechas y reservas ficticias para verificar ordenación,
 agrupación, estados vacíos, tarjetas de próximas fechas y que no se
 rendericen datos privados de clientes.
+
+## 10. Organización de las consultas de agenda
+
+`js/agenda-data.js` contiene las consultas de meses disponibles, la carga
+mensual, las reservas para compartir y las reservas del usuario. Mantiene
+las columnas públicas y privadas, los filtros, la paginación existente y
+la consulta de datos de creación mediante RPC para administradores.
+Los permisos de Supabase y los flujos de escritura no cambian.
+
+El estado, la navegación entre meses y los callbacks de autenticación se
+mantienen en `app.js`. La carga mensual descarta resultados, errores y
+renderizados obsoletos si cambia el mes o se invalida la solicitud.
+
+Las pruebas simulan Supabase y el DOM para verificar columnas consultadas,
+rangos, paginación, cambios de sesión y solapamiento de solicitudes.

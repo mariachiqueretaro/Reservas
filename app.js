@@ -2,9 +2,6 @@
     // CONFIGURACIÓN
     // ========================================
     const SHEETS_CONFIG = {};
-const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_musico,num_musicos,trans_pago,avisos';
-    const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
-
     const PERSON_COLORS = {
       'tatan': '#2c912c', 'cacho': '#ce843b',
       'andrés': '#44311b', 'andres': '#44311b',
@@ -76,51 +73,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
     }
 
-    async function refreshAvailableMonths(loadSelected = true) {
-      if (!supabaseClient) return;
-
-      const {data, error} = await supabaseClient
-        .from('events')
-        .select('fecha')
-        .order('fecha')
-        .limit(10000);
-      if (error) throw error;
-
-      Object.keys(SHEETS_CONFIG).forEach(key => delete SHEETS_CONFIG[key]);
-      const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
-      (data || []).forEach(row => {
-        const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(row.fecha || '');
-        if (!match) return;
-        const year = Number(match[1]);
-        const month = Number(match[2]) - 1;
-        const key = `${monthNames[month]}-${year}`;
-        SHEETS_CONFIG[key] = {
-          label: `${monthNames[month].charAt(0).toUpperCase()}${monthNames[month].slice(1)} ${year}`,
-          month,
-          year
-        };
-      });
-
-      initMonthSelector();
-
-      const availableKeys = Object.keys(SHEETS_CONFIG);
-      if (availableKeys.length === 0) {
-        monthSelected = false;
-        hideDataSections();
-        showBackendStatus('No hay reservas registradas.', 'info');
-        return;
-      }
-
-      if (!loadSelected) return;
-
-      const currentKey = getCurrentColombiaMonth();
-      monthSelected = false;
-      currentMonth = SHEETS_CONFIG[currentKey] ? currentKey : availableKeys[0];
-      switchMonth(currentMonth);
-    }
-
     function showBackendStatus(message, type = 'info') {
       const panel = document.getElementById('backendStatusPanel');
       if (!panel) return;
@@ -140,64 +92,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       if (!status) return;
       status.className = `share-status ${type}`;
       status.textContent = message;
-    }
-
-    async function fetchReservationsForSharing(now) {
-      if (!supabaseClient || !currentUser) {
-        throw new Error('Inicia sesión para consultar la agenda que vas a compartir.');
-      }
-
-      const pageSize = 1000;
-      const reservations = [];
-      for (let offset = 0; ; offset += pageSize) {
-        if (!currentUser) {
-          throw new Error('La sesión terminó antes de completar la consulta.');
-        }
-        const {data, error} = await supabaseClient
-          .from('events')
-          .select('fecha,hora,lugar,encargado')
-          .gte('fecha', now.date)
-          .order('fecha', {ascending: true})
-          .order('hora', {ascending: true})
-          .order('lugar', {ascending: true})
-          .order('encargado', {ascending: true})
-          .range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase devolvió una respuesta de agenda inválida.');
-        reservations.push(...data);
-        if (data.length < pageSize) break;
-      }
-
-      return window.ReservasEventData.filterFutureReservations(reservations, now);
-    }
-
-    async function fetchEventsCreatedBy(userId) {
-      if (!supabaseClient || !userId) {
-        throw new Error('Inicia sesión para consultar tus reservas.');
-      }
-
-      const pageSize = 1000;
-      const events = [];
-      for (let offset = 0; ; offset += pageSize) {
-        if (currentUser?.id !== userId) {
-          throw new Error('La sesión cambió antes de completar la consulta.');
-        }
-        const {data, error} = await supabaseClient
-          .from('events')
-          .select(isEventAdmin ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}` : PUBLIC_EVENT_COLUMNS)
-          .eq('created_by', userId)
-          .order('fecha', {ascending: true})
-          .order('hora', {ascending: true})
-          .range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        if (!Array.isArray(data)) {
-          throw new Error('Supabase devolvió una respuesta de perfil inválida.');
-        }
-        events.push(...data);
-        if (data.length < pageSize) break;
-      }
-
-      return events;
     }
 
     function renderProfileEvents(events, now) {
@@ -699,109 +593,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       showDataSections();
 
       loadMonthData(monthKey);
-    }
-
-    // ========================================
-    // CARGA DE DATOS
-    // ========================================
-    async function loadMonthData(monthKey) {
-      const keepCalendarOpen = document.getElementById('tab-calendario')?.classList.contains('active') || false;
-      const requestId = ++monthLoadRequestId;
-      const config = SHEETS_CONFIG[monthKey];
-      const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = `<tr><td colspan="11" class="loading">Cargando ${config.label}...</td></tr>`;
-      document.getElementById('upcomingCards').innerHTML = '<div class="loading">Cargando...</div>';
-      document.getElementById('historicoView').innerHTML = '<div class="loading">Cargando histórico...</div>';
-      document.getElementById('calendarGrid').innerHTML = '<div class="loading" style="grid-column:1/-1;text-align:center;padding:20px;">Cargando calendario...</div>';
-
-      try {
-        if (!supabaseClient) throw new Error('Supabase no está configurado.');
-        const startDate = monthDateString(config.year, config.month, 1);
-        const endDate = monthDateString(config.year, config.month + 1, 1);
-        const eventColumns = currentUser
-          ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}`
-          : PUBLIC_EVENT_COLUMNS;
-        const {data, error} = await supabaseClient
-          .from('events')
-          .select(eventColumns)
-          .gte('fecha', startDate)
-          .lt('fecha', endDate)
-          .order('fecha')
-          .order('hora');
-        if (error) throw error;
-        if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
-
-        const creationMetadataByEventId = new Map();
-        let creationMetadataError = null;
-        if (isEventAdmin && data.length) {
-          const {data: metadataRows, error: metadataError} = await supabaseClient.rpc(
-            'get_event_creation_metadata',
-            {p_event_ids: data.map(row => row.id)}
-          );
-          if (metadataError) {
-            creationMetadataError = metadataError;
-            console.error('Error cargando los datos de creación:', metadataError);
-          } else {
-            metadataRows.forEach(row => creationMetadataByEventId.set(row.event_id, row));
-          }
-        }
-        if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
-
-        allEvents = data.map(row => {
-          const creationMetadata = creationMetadataByEventId.get(row.id);
-          const event = databaseRowToEvent(creationMetadata
-            ? {
-                ...row,
-                created_at: creationMetadata.created_at,
-                updated_at: creationMetadata.updated_at,
-                creator_email: creationMetadata.creator_email
-              }
-            : row);
-          event.creationMetadataUnavailable = Boolean(creationMetadataError);
-          return event;
-        }).map(event => {
-          const cacheKey = `${event.id}|${event.fecha}|${event.hora}`;
-          event._dateObj = parseEventDateObjectCached(event.fecha, event.hora, cacheKey);
-          event._isPast = event._dateObj ? event._dateObj < new Date() : false;
-          event._badgeClass = getPersonBadgeClassCached(event.encargado);
-          event._personIcon = getPersonIconCached(event.encargado);
-          event._personColor = getPersonColor(event.encargado);
-          event._hasAviso = event.avisos && event.avisos.trim() !== '';
-          event._safe = {
-            fecha: escapeHtml(event.fecha),
-            dia: escapeHtml(event.dia),
-            hora: escapeHtml(event.hora),
-            notas: escapeHtml(event.notas),
-            lugar: escapeHtml(event.lugar),
-            encargado: escapeHtml(event.encargado),
-            avisos: escapeHtml(event.avisos)
-          };
-          return event;
-        });
-
-        applyFilters();
-        clearBackendStatus();
-        requestAnimationFrame(() => {
-          renderAll();
-          if (keepCalendarOpen) {
-            switchTab('calendario');
-          } else {
-            switchToDefaultTab(monthKey);
-          }
-          if (creationMetadataError) {
-            showBackendStatus(
-              `No se pudieron cargar los datos de creación; ejecuta el schema.sql actualizado en Supabase: ${creationMetadataError.message}`,
-              'warning'
-            );
-          }
-        });
-
-      } catch (error) {
-        console.error('Error cargando datos:', error);
-        document.getElementById('tableBody').innerHTML =
-          `<tr><td colspan="11" class="error">⚠️ Error: ${escapeHtml(error.message)}</td></tr>`;
-        showBackendStatus(`No fue posible cargar los eventos: ${error.message}`, 'error');
-      }
     }
 
     const monthDateString = (...args) => window.ReservasDateUtils.monthDateString(...args);
