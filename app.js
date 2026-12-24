@@ -344,7 +344,7 @@
 
       // Mostrar tabs de contenido
       const tabsNav = document.getElementById('tabsNav');
-      if (tabsNav) tabsNav.style.display = 'flex';
+      if (tabsNav) tabsNav.style.display = '';
 
       // Restaurar display de tabs de contenido (se manejará en switchToDefaultTab)
       document.querySelectorAll('.tab-content').forEach(tab => {

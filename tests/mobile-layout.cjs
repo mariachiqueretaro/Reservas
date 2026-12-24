@@ -64,12 +64,13 @@ export function createClient() {
 }
 `;
 
+const layoutFailures = [];
 async function assertLayout(page, label) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const result = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const selectors = [
-      '.search-control', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
+      '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
       '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid',
       '.form-grid', '.modal-body', '.table-responsive'
     ];
@@ -78,15 +79,24 @@ async function assertLayout(page, label) {
       if (!element.getClientRects().length || !element.clientWidth) continue;
       const box = element.getBoundingClientRect();
       if (box.left < -2 || box.right > width + 2 ||
-          (!element.matches('.table-responsive') && element.scrollWidth > element.clientWidth + 2)) {
+          (!element.matches('.table-responsive') && !(element.matches('.tabs-nav') && width > 600) && element.scrollWidth > element.clientWidth + 2)) {
         outside.push({class: element.className, client: element.clientWidth, scroll: element.scrollWidth,
           left: Math.round(box.left), right: Math.round(box.right)});
       }
     }
-    return {width, scroll: document.documentElement.scrollWidth, outside};
+    const overflow = [...document.querySelectorAll('body *')].filter(el => {
+      if (!el.getClientRects().length || el.closest('.table-responsive table') ||
+          (el.closest('.tabs-nav') && width > 600)) return false;
+      const r = el.getBoundingClientRect();
+      return r.right > width + 2 || r.left < -2;
+    }).slice(0, 20).map(el => ({tag: el.tagName, id: el.id, class: String(el.className), right: Math.round(el.getBoundingClientRect().right)}));
+    return {width, scroll: document.documentElement.scrollWidth, outside, overflow};
   });
-  assert(result.scroll <= result.width + 2, label + ': page overflow ' + JSON.stringify(result));
-  assert.deepEqual(result.outside, [], label + ': element overflow');
+  if (result.scroll > result.width + 2 || result.outside.length) {
+    const message = label + ': overflow ' + JSON.stringify(result);
+    layoutFailures.push(message);
+    console.error(message);
+  }
 }
 
 async function run(engine, name) {
@@ -198,9 +208,10 @@ async function run(engine, name) {
       await page.locator('#shareMessage').waitFor();
       await check('compartir');
       await close();
-      console.log(name + ' ' + width + 'px: views and dialogs passed');
+      console.log(name + ' ' + width + 'px: views and dialogs checked');
     }
     assert.deepEqual(errors, []);
+    assert.equal(layoutFailures.length, 0, layoutFailures.join('\n'));
   } finally {
     await browser.close();
   }
