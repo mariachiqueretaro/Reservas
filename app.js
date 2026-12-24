@@ -317,7 +317,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         }
         const {data, error} = await supabaseClient
           .from('events')
-          .select(PUBLIC_EVENT_COLUMNS)
+          .select(isEventAdmin ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}` : PUBLIC_EVENT_COLUMNS)
           .eq('created_by', userId)
           .order('fecha', {ascending: true})
           .order('hora', {ascending: true})
@@ -337,6 +337,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const upcoming = window.ReservasEventData.filterFutureReservations(events, now);
       const upcomingIds = new Set(upcoming.map(event => event.id));
       const past = events.filter(event => !upcomingIds.has(event.id));
+      const utilitySummary = isEventAdmin
+        ? window.ReservasEventData.summarizeEventUtilities(events)
+        : null;
       const renderEventCard = event => {
         const eventDate = new Date(`${event.fecha}T12:00:00Z`);
         const dateLabel = eventDate.toLocaleDateString('es-CO', {
@@ -360,18 +363,20 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
 
       return `
         <section class="profile-panel">
-          <p class="form-help">Reservas que agendaste: <strong>${userEmail}</strong>. El encargado es la persona asignada y su utilidad se estima aparte. La agenda general del grupo no cambia.</p>
+          <p class="form-help">Reservas que agendaste: <strong>${userEmail}</strong>. La agenda general del grupo no cambia.</p>
           <div class="profile-summary" aria-label="Resumen de tus reservas">
             <div class="profile-summary-card"><strong>${events.length}</strong><span>Total agendado</span></div>
-            <div class="profile-summary-card"><strong>${upcoming.length}</strong><span>Próximos</span></div>
             <div class="profile-summary-card"><strong>${past.length}</strong><span>Pasados</span></div>
           </div>
-          <section class="profile-event-section">
-            <h4>Próximos eventos</h4>
-            ${upcoming.length
-              ? `<div class="profile-event-list">${upcoming.map(renderEventCard).join('')}</div>`
-              : '<p class="profile-empty">No tienes eventos próximos agendados.</p>'}
-          </section>
+          ${utilitySummary ? `
+            <section class="profile-utility" aria-label="Utilidad estimada del administrador">
+              <h4>Utilidad estimada</h4>
+              <p class="form-help">Valor del evento menos músicos, transporte, sonido y gastos extras.</p>
+              ${utilitySummary.eventCount
+                ? `<div class="profile-summary-card"><strong>${escapeHtml(formatMoney(utilitySummary.total))}</strong><span>Utilidad de ${utilitySummary.eventCount} evento${utilitySummary.eventCount === 1 ? '' : 's'}</span></div>`
+                : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
+            </section>
+          ` : ''}
           <details class="profile-history">
             <summary>Eventos pasados (${past.length})</summary>
             ${past.length
@@ -393,7 +398,13 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const body = openModal('Mi perfil');
       body.innerHTML = '<div class="loading">Cargando tus reservas...</div>';
       try {
-        const events = await fetchEventsCreatedBy(userId);
+        const eventRows = await fetchEventsCreatedBy(userId);
+        const events = eventRows.map(row => {
+          const event = databaseRowToEvent(row);
+          // El perfil necesita la fecha ISO para separar eventos pasados.
+          event.fecha = row.fecha;
+          return event;
+        });
         if (currentUser?.id !== userId) return;
         const now = window.ReservasDateUtils.currentDateTimeInBogota();
         body.innerHTML = renderProfileEvents(events, now);
@@ -1323,49 +1334,15 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       container.innerHTML = html;
     }
 
-    function renderAdminMonthlyUtilitySummary() {
-      if (!isEventAdmin) return '';
-      const summary = window.ReservasEventData.summarizeEventUtilities(allEvents);
-      const monthLabel = SHEETS_CONFIG[currentMonth]?.label || 'mes seleccionado';
-      const managerBreakdown = summary.byEncargado.length
-        ? `<div class="admin-utility-managers">${summary.byEncargado.map(manager => `
-            <div class="admin-utility-manager">
-              <span>${escapeHtml(manager.encargado)} <small>(${manager.eventCount} eventos)</small></span>
-              <strong>${escapeHtml(formatMoney(manager.total))}</strong>
-            </div>
-          `).join('')}</div>`
-        : '';
-      const summaryContent = summary.eventCount
-        ? `
-          <div class="admin-utility-total">
-            <strong>${escapeHtml(formatMoney(summary.total))}</strong>
-            <span>Calculada en ${summary.eventCount} de ${allEvents.length} reservas del mes</span>
-          </div>
-          ${managerBreakdown}
-        `
-        : '<p class="admin-utility-empty">No hay reservas con valor del evento y gastos suficientes para calcular utilidades.</p>';
-
-      return `
-        <section class="table-section admin-utility-summary" aria-label="Utilidad estimada del mes, solo administrador">
-          <div>
-            <h3>Utilidad estimada del encargado · ${escapeHtml(monthLabel)}</h3>
-            <p>Valor del evento menos los gastos del evento (pago por músico × cantidad, transporte, sonido y extras).</p>
-          </div>
-          ${summaryContent}
-        </section>
-      `;
-    }
-
     function renderEstadisticas() {
       const container = document.getElementById('estadisticasView');
       const searchTerm = document.getElementById('searchInput')?.value?.trim() || '';
       const events = filteredEvents;
-      const monthlyUtilitySummary = renderAdminMonthlyUtilitySummary();
 
       if (!events.length) {
-        container.innerHTML = monthlyUtilitySummary + (searchTerm
+        container.innerHTML = searchTerm
           ? `<div class="no-results">🔍 No hay coincidencias para "${escapeHtml(searchTerm)}"</div>`
-          : '<div class="no-results">📭 No hay datos para mostrar estadísticas</div>');
+          : '<div class="no-results">📭 No hay datos para mostrar estadísticas</div>';
         return;
       }
 
@@ -1436,7 +1413,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const totalAnalisis = isFutureOnly ? ingresoProyectado : totalGanancias;
 
       // --- RENDER ---
-      let html = monthlyUtilitySummary;
+      let html = '';
 
       // 💰 BLOQUE SUPERIOR - Adaptativo
       if (isFutureOnly) {
@@ -2667,9 +2644,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         </div>
       ` : '';
 
-      const eventUtility = isEventAdmin
-        ? window.ReservasEventData.calculateEventUtilityForEvent(event)
-        : null;
       const privateRows = window.ReservasEventData.canManageEvent(
         event,
         currentUser,
@@ -2694,14 +2668,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           ? `<div class="modal-row"><div class="modal-icon">➕</div><div class="modal-content-wrapper"><div class="modal-label">GASTO EXTRA</div><div class="modal-value">${formatMoney(event.gastoExtra)}</div></div></div>`
           : ''
       ].filter(Boolean).join('') : '';
-      const adminEventUtilityMessage = event.valorEvento === ''
-        ? 'No calculada: falta registrar el valor del evento.'
-        : Number(event.numMusicos) <= 0
-          ? 'No calculada: indica el número de músicos.'
-          : 'No calculada: revisa los importes de los gastos.';
-      const adminEventUtilityRow = isEventAdmin
-        ? `<div class="modal-row admin-event-utility"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">UTILIDAD ESTIMADA DEL ENCARGADO</div><div class="modal-value">${eventUtility === null ? adminEventUtilityMessage : formatMoney(eventUtility)}</div></div></div>`
-        : '';
       const expenses = isEventAdmin ? window.ReservasEventData.calculateEventExpenses(event) : null;
       const expensesRow = isEventAdmin
         ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">GASTOS DEL EVENTO</div><div class="modal-value">${expenses === null ? 'Revisa la cantidad de músicos y los gastos' : formatMoney(expenses)}</div></div></div>`
@@ -2723,7 +2689,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value money-event">${formatMoney(individualMusicianPay(event))}</div></div></div>` +
         privateRows +
         expensesRow +
-        adminEventUtilityRow +
         creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;

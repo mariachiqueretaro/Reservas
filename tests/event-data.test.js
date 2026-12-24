@@ -528,11 +528,9 @@ const profileHtml = vm.runInContext(
   context
 );
 assert(profileHtml.includes('<strong>2</strong><span>Total agendado</span>'));
-assert(profileHtml.includes('<strong>1</strong><span>Próximos</span>'));
 assert(profileHtml.includes('<strong>1</strong><span>Pasados</span>'));
-assert(profileHtml.includes('&lt;Casa&gt;'));
-assert(!profileHtml.includes('<Casa>'));
-assert(!profileHtml.includes('Utilidad estimada del encargado'));
+assert(!profileHtml.includes('Próximos eventos'));
+assert(!profileHtml.includes('Utilidad estimada'));
 
 context.utilityEvents = [
   {
@@ -585,20 +583,21 @@ assert.deepEqual(monthlyUtilities, {
   eventCount: 2,
   byEncargado: [{encargado: 'Mateo', total: 290000, eventCount: 2}]
 });
-vm.runInContext(`
-  allEvents = utilityEvents;
-  currentMonth = 'diciembre-2026';
-  SHEETS_CONFIG[currentMonth] = {label: 'Diciembre 2026'};
+const adminProfileHtml = vm.runInContext(`
   isEventAdmin = true;
+  currentUser = {email: 'admin@example.test'};
+  profileEvents[0].pagoMusico = '70000';
+  profileEvents[0].pago = '70000';
+  profileEvents[0].numMusicos = '8';
+  profileEvents[0].transPago = '50000';
+  profileEvents[0].valorEvento = '800000';
+  profileEvents[0].pagoSonido = '20000';
+  profileEvents[0].gastoExtra = '10000';
+  renderProfileEvents(profileEvents, {date: '2026-12-23', time: '07:00'})
 `, context);
-const adminUtilitySummary = vm.runInContext('renderAdminMonthlyUtilitySummary()', context);
-assert(adminUtilitySummary.includes('Mateo'));
-assert(adminUtilitySummary.includes('290'));
-assert(adminUtilitySummary.includes('Utilidad estimada del encargado'));
-assert.equal(
-  vm.runInContext('isEventAdmin = false; renderAdminMonthlyUtilitySummary()', context),
-  ''
-);
+assert(adminProfileHtml.includes('Utilidad estimada'));
+assert(adminProfileHtml.includes('160.000'));
+assert(!adminProfileHtml.includes('Próximos eventos'));
 
 
 
