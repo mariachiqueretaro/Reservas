@@ -51,7 +51,7 @@ la agenda cuando cambia la sesión.
 
 Se mantienen los scripts clásicos y sus interfaces compartidas. En
 `index.html`, el orden es `js/date-utils.js`, `js/event-data.js`, `js/auth.js`,
-`js/reservations.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+`js/reservations.js`, `js/calendar.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
 Para ejecutar las pruebas locales (Node.js 20 o posterior):
 
@@ -78,3 +78,16 @@ creación si falla el guardado privado.
 Al mover funciones entre scripts, actualiza el parámetro de versión de los
 scripts afectados en `index.html` para evitar combinar archivos de distintas
 versiones en la caché del navegador.
+
+## 7. Organización del calendario
+
+`js/calendar.js` concentra la vista mensual, la leyenda de encargados, los
+indicadores de eventos y avisos, el detalle por día, el panel diario y el
+resumen semanal de pago por músico. `app.js` conserva la selección de mes,
+los filtros, el estado y la navegación entre vistas. Se mantienen los
+controladores existentes y sus cálculos, sin modificar el diseño ni la base
+de datos.
+
+Las pruebas del calendario utilizan eventos ficticios y un DOM simulado para
+comprobar la distribución por día, el filtrado por mes, los totales y la
+visualización del detalle diario.
