@@ -41,3 +41,23 @@ supabase functions deploy complete-password-change --project-ref onudkvulykvjhav
 Si no tienes Supabase CLI instalado, sigue la [guía oficial de instalación](https://supabase.com/docs/guides/local-development/cli/getting-started).
 
 Si `admin-invite-user` se había desplegado antes, elimínala con `supabase functions delete admin-invite-user --project-ref onudkvulykvjhavogpnm`. No se requiere configurar SMTP ni la URL de invitación de Auth, porque este flujo no envía correos. El despliegue de GitHub Pages tampoco despliega las Edge Functions: actualiza la web y las funciones por separado. Nunca copies una clave `secret` o `service_role` al navegador.
+
+## 5. Organización del código de autenticación
+
+`js/auth.js` concentra el cliente de Supabase, la sesión, el rol de administrador,
+el inicio y cierre de sesión, la creación de cuentas y el cambio obligatorio de
+contraseña. `app.js` conserva los datos, la interfaz y los callbacks que recargan
+la agenda cuando cambia la sesión.
+
+Se mantienen los scripts clásicos y sus interfaces compartidas. En
+`index.html`, `js/auth.js` debe cargarse después de `js/event-data.js` y antes de
+`app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
+
+Para ejecutar las pruebas locales (Node.js 20 o posterior):
+
+```sh
+node --test tests/*.test.js
+```
+
+Las pruebas de autenticación usan un cliente Supabase simulado; no necesitan
+credenciales ni realizan operaciones contra el proyecto real.

@@ -19,10 +19,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
     let allEvents = [];
     let filteredEvents = [];
     let monthLoadRequestId = 0;
-    let supabaseClient = null;
-    let currentUser = null;
-    let isEventAdmin = false;
-    let mustChangePassword = false;
     let activeEventId = null;
     let preparedAgendaText = '';
 
@@ -40,108 +36,44 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
     // Estado para controlar si hay un mes seleccionado
     let monthSelected = false;
 
-    async function initializeSupabase() {
-      const {url, anonKey} = window.SUPABASE_CONFIG || {};
-      if (!url || !anonKey || url.includes('YOUR_PROJECT') || anonKey.includes('YOUR_')) {
-        updateAuthControls();
-        showBackendStatus('Configura la URL del proyecto y la clave pública en supabase-config.js para conectar la agenda.', 'warning');
-        document.getElementById('tableBody').innerHTML =
-          '<tr><td colspan="11" class="no-results">Configura Supabase para cargar la agenda.</td></tr>';
-        return;
-      }
-
-      try {
-        const {createClient} = await import('https://esm.sh/@supabase/supabase-js@2');
-        supabaseClient = createClient(url, anonKey);
-        const {data, error} = await supabaseClient.auth.getSession();
-        if (error) throw error;
-
-        currentUser = data.session?.user || null;
-        mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
-        if (currentUser) {
-          try {
-            await refreshEventAdminStatus(currentUser);
-          } catch (adminError) {
-            reportEventAdminStatusError(adminError);
-          }
-        }
-        supabaseClient.auth.onAuthStateChange((_event, session) => {
-          const previousUserId = currentUser?.id;
-          currentUser = session?.user || null;
-          mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
-          if (previousUserId === currentUser?.id) {
-            updateAuthControls();
-            if (mustChangePassword) showPasswordChangeForm();
-            else if (document.getElementById('passwordChangeForm')) closeModal(true);
-            return;
-          }
-          isEventAdmin = false;
-          updateAuthControls();
-
-          monthLoadRequestId++;
-          allEvents.forEach(event => {
-            event.createdBy = null;
-            event.clienteContacto = '';
-            event.valorEvento = '';
-            event.abonoCliente = '';
-            event.valorCobrarCliente = '';
-            event.pagoSonido = '';
-            event.gastoExtra = '';
-            event.pagoMusico = '';
-          });
-          closeModal(true);
-          document.getElementById('modalBody')?.replaceChildren();
-          if (SHEETS_CONFIG[currentMonth]) {
-            setTimeout(() => loadMonthData(currentMonth), 0);
-          }
-          if (currentUser) {
-            const user = currentUser;
-            setTimeout(() => {
-              refreshEventAdminStatus(user).catch(reportEventAdminStatusError);
-            }, 0);
-          }
-          if (mustChangePassword) {
-            setTimeout(showPasswordChangeForm, 0);
-          }
-        });
-
-        updateAuthControls();
-        if (mustChangePassword) showPasswordChangeForm();
-        await refreshAvailableMonths();
-      } catch (error) {
-        console.error('Error inicializando Supabase:', error);
-        updateAuthControls();
-        showBackendStatus(`No fue posible conectar con Supabase: ${error.message}`, 'error');
+    // ========================================
+    // INTEGRACIÓN DE AUTENTICACIÓN CON LA AGENDA
+    // ========================================
+    // js/auth.js gestiona la sesión; app.js conserva el estado de las reservas.
+    function resetAgendaAfterAuthUserChange() {
+      monthLoadRequestId++;
+      allEvents.forEach(event => {
+        event.createdBy = null;
+        event.clienteContacto = '';
+        event.valorEvento = '';
+        event.abonoCliente = '';
+        event.valorCobrarCliente = '';
+        event.pagoSonido = '';
+        event.gastoExtra = '';
+        event.pagoMusico = '';
+      });
+      closeModal(true);
+      document.getElementById('modalBody')?.replaceChildren();
+      if (SHEETS_CONFIG[currentMonth]) {
+        setTimeout(() => loadMonthData(currentMonth), 0);
       }
     }
 
-    async function refreshEventAdminStatus(user) {
-      if (!user || !supabaseClient) return;
-      const {data, error} = await supabaseClient
-        .from('event_admins')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (error) throw error;
-      if (currentUser?.id === user.id) {
-        const roleChanged = isEventAdmin !== Boolean(data);
-        isEventAdmin = Boolean(data);
-        updateAuthControls();
-        if (roleChanged && SHEETS_CONFIG[currentMonth]) {
-          loadMonthData(currentMonth);
-        }
-        const event = allEvents.find(item => item.id === activeEventId);
-        const modal = document.getElementById('eventModal');
-        if (event && modal?.classList.contains('active') &&
-            !modal.classList.contains('form-modal-active')) {
-          renderEventDetails(event);
-        }
+    function refreshAgendaAfterAdminCheck(roleChanged) {
+      if (roleChanged && SHEETS_CONFIG[currentMonth]) {
+        loadMonthData(currentMonth);
+      }
+      const event = allEvents.find(item => item.id === activeEventId);
+      const modal = document.getElementById('eventModal');
+      if (event && modal?.classList.contains('active') &&
+          !modal.classList.contains('form-modal-active')) {
+        renderEventDetails(event);
       }
     }
 
-    function reportEventAdminStatusError(error) {
-      console.error('Error verificando el rol de administrador:', error);
-      showBackendStatus(`No fue posible verificar el rol de administrador: ${error.message}`, 'error');
+    async function reloadAgendaAfterPasswordChange() {
+      await refreshAvailableMonths(false);
+      if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
     }
 
     async function refreshAvailableMonths(loadSelected = true) {
@@ -187,71 +119,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       monthSelected = false;
       currentMonth = SHEETS_CONFIG[currentKey] ? currentKey : availableKeys[0];
       switchMonth(currentMonth);
-    }
-
-    function updateAuthControls() {
-      const authStatus = document.getElementById('authStatus');
-      const loginButton = document.getElementById('loginButton');
-      const profileButton = document.getElementById('profileButton');
-      const logoutButton = document.getElementById('logoutButton');
-      const inviteUserButton = document.getElementById('inviteUserButton');
-      const addEventButton = document.getElementById('addEventButton');
-      const shareAgendaButton = document.getElementById('shareAgendaButton');
-      if (!authStatus) return;
-
-      authStatus.textContent = currentUser
-        ? `${currentUser.email}${mustChangePassword
-          ? ' · Cambio de contraseña requerido'
-          : isEventAdmin
-            ? ' · Administrador'
-            : ''}`
-        : 'Solo lectura';
-      loginButton.hidden = Boolean(currentUser);
-      profileButton.hidden = !currentUser || mustChangePassword;
-      profileButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
-      logoutButton.hidden = !currentUser;
-      inviteUserButton.hidden = !isEventAdmin || mustChangePassword;
-      inviteUserButton.disabled = !isEventAdmin || !supabaseClient || mustChangePassword;
-      inviteUserButton.title = isEventAdmin
-        ? 'Crear una cuenta de usuario'
-        : 'Solo el administrador puede crear usuarios';
-      addEventButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
-      addEventButton.title = mustChangePassword
-        ? 'Cambia tu contraseña para continuar'
-        : currentUser
-          ? 'Agregar un evento'
-          : 'Inicia sesión para agregar eventos';
-      if (shareAgendaButton) {
-        const canShareAgenda = Boolean(currentUser && supabaseClient && !mustChangePassword);
-        shareAgendaButton.disabled = !canShareAgenda;
-        shareAgendaButton.title = canShareAgenda
-          ? 'Compartir la agenda futura'
-          : mustChangePassword
-            ? 'Cambia tu contraseña para continuar'
-            : supabaseClient
-              ? 'Inicia sesión para compartir la agenda'
-              : 'Conecta Supabase para compartir la agenda';
-        shareAgendaButton.setAttribute('aria-label', shareAgendaButton.title);
-
-        const shareStatus = document.getElementById('shareStatus');
-        if (!canShareAgenda && supabaseClient) {
-          setShareStatus(
-            mustChangePassword
-              ? 'Cambia tu contraseña para continuar.'
-              : 'Inicia sesión para compartir la agenda.',
-            'info'
-          );
-          if (shareStatus) shareStatus.dataset.authPrompt = 'true';
-        } else if (shareStatus?.dataset.authPrompt) {
-          delete shareStatus.dataset.authPrompt;
-          setShareStatus('');
-        }
-
-        if (!canShareAgenda &&
-            document.getElementById('eventModal')?.classList.contains('share-preview-modal')) {
-          closeModal();
-        }
-      }
     }
 
     function showBackendStatus(message, type = 'info') {
@@ -2069,249 +1936,6 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => modal.querySelector('.modal-body')?.focus());
       return modalBody;
-    }
-
-    function showLoginForm() {
-      if (mustChangePassword) {
-        showPasswordChangeForm();
-        return;
-      }
-      if (!supabaseClient) {
-        showBackendStatus('Configura primero las credenciales públicas de Supabase.', 'warning');
-        return;
-      }
-      const body = openModal('Iniciar sesión');
-      body.innerHTML = `
-        <form id="loginForm" class="event-form">
-          <p class="form-help">Usa la cuenta autorizada en Supabase para administrar la agenda.</p>
-          <label class="form-field">
-            <span>Correo electrónico</span>
-            <input name="email" type="email" autocomplete="username" required>
-          </label>
-          <label class="form-field">
-            <span>Contraseña</span>
-            <input name="password" type="password" autocomplete="current-password" required>
-          </label>
-          <div class="form-error" id="formError" role="alert"></div>
-          <div class="form-actions">
-            <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
-            <button type="submit" class="modal-btn-primary">Iniciar sesión</button>
-          </div>
-        </form>
-      `;
-      body.querySelector('input')?.focus();
-    }
-
-    function showCreateUserForm() {
-      if (!currentUser || !isEventAdmin) {
-        showBackendStatus('Solo el administrador puede crear usuarios.', 'warning');
-        return;
-      }
-
-      const body = openModal('Crear usuario');
-      body.innerHTML = `
-        <form id="createUserForm" class="event-form">
-          <p class="form-help">Asigna una contraseña temporal. La persona deberá cambiarla al iniciar sesión por primera vez. Comparte la contraseña por un canal seguro; no se enviará por correo.</p>
-          <label class="form-field">
-            <span>Correo electrónico</span>
-            <input name="email" type="email" maxlength="254" autocomplete="email" required>
-          </label>
-          <label class="form-field">
-            <span>Contraseña temporal (mínimo 12 caracteres)</span>
-            <input name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
-          </label>
-          <label class="form-field">
-            <span>Confirmar contraseña temporal</span>
-            <input name="confirmTemporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
-          </label>
-          <div class="form-error" id="createUserError" role="alert" aria-live="polite"></div>
-          <div class="form-help" id="createUserSuccess" role="status" aria-live="polite"></div>
-          <div class="form-actions">
-            <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
-            <button type="submit" class="modal-btn-primary">Crear cuenta</button>
-          </div>
-        </form>
-      `;
-      body.querySelector('input')?.focus();
-    }
-
-    async function getFunctionInvocationError(error) {
-      if (error.context instanceof Response) {
-        const responseBody = await error.context.clone().json();
-        if (responseBody && typeof responseBody.error === 'string') {
-          return new Error(responseBody.error);
-        }
-      }
-      return error;
-    }
-
-    async function createUser(form) {
-      if (!currentUser || !isEventAdmin || !supabaseClient) {
-        showBackendStatus('Solo el administrador puede crear usuarios.', 'warning');
-        return;
-      }
-
-      const email = form.elements.email.value.trim().toLowerCase();
-      const temporaryPassword = form.elements.temporaryPassword.value;
-      const confirmTemporaryPassword = form.elements.confirmTemporaryPassword.value;
-      const errorBox = form.querySelector('#createUserError');
-      const successBox = form.querySelector('#createUserSuccess');
-      const submit = form.querySelector('[type="submit"]');
-      errorBox.textContent = '';
-      successBox.textContent = '';
-      if (!form.reportValidity()) return;
-      if (temporaryPassword !== confirmTemporaryPassword) {
-        errorBox.textContent = 'Las contraseñas temporales no coinciden.';
-        return;
-      }
-
-      submit.disabled = true;
-      try {
-        const {data, error} = await supabaseClient.functions.invoke('admin-create-user', {
-          body: {email, temporaryPassword}
-        });
-        if (error) throw await getFunctionInvocationError(error);
-
-        successBox.textContent = `Cuenta creada para ${data?.email || email}. Comparte la contraseña temporal por un canal seguro.`;
-        form.reset();
-      } catch (error) {
-        console.error('Error creando usuario:', error);
-        errorBox.textContent = `No fue posible crear la cuenta: ${error.message}`;
-      } finally {
-        submit.disabled = false;
-      }
-    }
-
-    function showPasswordChangeForm() {
-      if (!currentUser || !mustChangePassword || !supabaseClient) return;
-      const modal = document.getElementById('eventModal');
-      if (modal?.classList.contains('active') && document.getElementById('passwordChangeForm')) return;
-
-      const body = openModal('Cambia tu contraseña');
-      body.innerHTML = `
-        <form id="passwordChangeForm" class="event-form">
-          <p class="form-help">Antes de usar la agenda, confirma tu contraseña temporal y define una contraseña nueva. Debe tener al menos 12 caracteres.</p>
-          <label class="form-field">
-            <span>Contraseña temporal actual</span>
-            <input name="currentPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required>
-          </label>
-          <label class="form-field">
-            <span>Nueva contraseña</span>
-            <input name="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
-          </label>
-          <label class="form-field">
-            <span>Confirmar nueva contraseña</span>
-            <input name="confirmNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
-          </label>
-          <div class="form-error" id="passwordChangeError" role="alert" aria-live="polite"></div>
-          <div class="form-actions">
-            <button type="button" class="modal-btn-secondary" onclick="logout()">Cerrar sesión</button>
-            <button type="submit" class="modal-btn-primary">Cambiar y continuar</button>
-          </div>
-        </form>
-      `;
-      body.querySelector('input')?.focus();
-    }
-
-    async function changePassword(form) {
-      if (!currentUser || !mustChangePassword || !supabaseClient) return;
-      const errorBox = form.querySelector('#passwordChangeError');
-      const submit = form.querySelector('[type="submit"]');
-      const currentPassword = form.elements.currentPassword.value;
-      const newPassword = form.elements.newPassword.value;
-      const confirmNewPassword = form.elements.confirmNewPassword.value;
-      errorBox.textContent = '';
-      if (!form.reportValidity()) return;
-      if (newPassword !== confirmNewPassword) {
-        errorBox.textContent = 'Las contraseñas nuevas no coinciden.';
-        return;
-      }
-      if (newPassword === currentPassword) {
-        errorBox.textContent = 'La nueva contraseña debe ser diferente de la temporal.';
-        return;
-      }
-
-      submit.disabled = true;
-      try {
-        const {error} = await supabaseClient.functions.invoke('complete-password-change', {
-          body: {currentPassword, newPassword}
-        });
-        if (error) throw await getFunctionInvocationError(error);
-
-        const {data, error: loginError} = await supabaseClient.auth.signInWithPassword({
-          email: currentUser.email,
-          password: newPassword
-        });
-        if (loginError) {
-          const {error: signOutError} = await supabaseClient.auth.signOut();
-          if (signOutError) {
-            console.error('No fue posible cerrar sesión después de cambiar la contraseña:', signOutError);
-          }
-          showBackendStatus(
-            `La contraseña se actualizó, pero no fue posible renovar la sesión. ${signOutError ? 'Cierra sesión manualmente y ' : ''}Inicia sesión con la nueva contraseña: ${loginError.message}`,
-            'warning'
-          );
-          if (signOutError) {
-            errorBox.textContent = 'La contraseña se actualizó, pero no se pudo cerrar la sesión. Cierra sesión manualmente y vuelve a entrar con tu nueva contraseña.';
-          }
-          return;
-        }
-
-        currentUser = data.user;
-        mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
-        if (mustChangePassword) {
-          throw new Error('La contraseña se actualizó, pero el cambio obligatorio sigue activo. Vuelve a iniciar sesión.');
-        }
-        closeModal(true);
-        updateAuthControls();
-        showBackendStatus('Contraseña actualizada. Ya puedes usar la agenda.', 'success');
-        try {
-          await refreshAvailableMonths(false);
-          if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
-        } catch (refreshError) {
-          console.error('No fue posible recargar la agenda después de cambiar la contraseña:', refreshError);
-          showBackendStatus(
-            `La contraseña se actualizó, pero no fue posible recargar la agenda: ${refreshError.message}`,
-            'warning'
-          );
-        }
-      } catch (error) {
-        console.error('Error cambiando contraseña:', error);
-        errorBox.textContent = `No fue posible cambiar la contraseña: ${error.message}`;
-      } finally {
-        submit.disabled = false;
-      }
-    }
-
-    async function login(form) {
-      const errorBox = form.querySelector('#formError');
-      const submit = form.querySelector('[type="submit"]');
-      submit.disabled = true;
-      errorBox.textContent = '';
-      try {
-        const {error} = await supabaseClient.auth.signInWithPassword({
-          email: form.elements.email.value.trim(),
-          password: form.elements.password.value
-        });
-        if (error) throw error;
-        closeModal();
-      } catch (error) {
-        console.error('Error iniciando sesión:', error);
-        errorBox.textContent = `No fue posible iniciar sesión: ${error.message}`;
-      } finally {
-        submit.disabled = false;
-      }
-    }
-
-    async function logout() {
-      if (!supabaseClient) return;
-      try {
-        const {error} = await supabaseClient.auth.signOut();
-        if (error) throw error;
-      } catch (error) {
-        console.error('Error cerrando sesión:', error);
-        showBackendStatus(`No fue posible cerrar sesión: ${error.message}`, 'error');
-      }
     }
 
     function openEventForm(event = null) {
