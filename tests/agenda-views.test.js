@@ -101,7 +101,9 @@ test('table and list handle historical months and empty filters', () => {
 
 test('list groups upcoming events by day and respects the selected filter', () => {
   const {node, run} = fixture();
+  node('listaView').classList.add('loading');
   run('renderLista()');
+  assert.equal(node('listaView').classList.contains('loading'), false);
   const html = node('listaView').innerHTML;
   assert.equal((html.match(/class="weekly-section"/g) || []).length, 4);
   assert.match(html, /2 eventos/);
@@ -119,6 +121,8 @@ test('history displays completed events newest first and the monthly summary', (
   assert.equal((html.match(/<tr onclick=/g) || []).length, 2);
   assert.ok(html.indexOf(link('old-last')) < html.indexOf(link('old-first')));
   assert.match(html, /Eventos Realizados - Mayo 2030/);
+  assert.match(html, /id="historyScrollHint"/);
+  assert.match(html, /role="region" aria-label="Tabla de eventos realizados"/);
   assert.match(html, /CONFIRMADO/);
   assert.ok(!html.includes(link('early')));
   assert.match(node('monthResumeContainer').innerHTML, /Serenatas Realizadas/);

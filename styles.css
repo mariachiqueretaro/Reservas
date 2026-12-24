@@ -798,7 +798,7 @@
 
     .search-box {
       flex: 1;
-      min-width: 200px;
+      min-width: 0;
     }
 
     .search-control {
@@ -1424,7 +1424,7 @@
 
     .calendar-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 4px;
     }
 
@@ -1792,12 +1792,13 @@
 
     .profile-panel {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 18px;
     }
 
     .profile-summary {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
 
@@ -1923,7 +1924,7 @@
 
     .profile-utility-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
       gap: 8px;
     }
 
@@ -2028,7 +2029,11 @@
 
     .modal-body {
       padding: 20px;
+      min-height: 0;
+      min-width: 0;
       overflow-y: auto;
+      overscroll-behavior-y: contain;
+      overflow-wrap: anywhere;
       -webkit-overflow-scrolling: touch;
       flex: 1;
     }
@@ -2221,6 +2226,7 @@
 
     .modal-aviso-content {
       flex: 1;
+      min-width: 0;
     }
 
     .modal-aviso-title {
@@ -2395,7 +2401,7 @@
       }
 
       .search-box {
-        min-width: 100%;
+        min-width: 0;
       }
 
       .resume-cards {
@@ -3302,12 +3308,14 @@
     }
 
     @media (max-width: 600px) {
-      .modal.share-preview-modal {
+      .modal.share-preview-modal,
+      .modal.profile-modal {
         padding: 0;
         align-items: stretch;
       }
 
-      .modal.share-preview-modal .modal-content {
+      .modal.share-preview-modal .modal-content,
+      .modal.profile-modal .modal-content {
         width: 100%;
         height: 100%;
         height: 100dvh;
@@ -3317,12 +3325,14 @@
         border-radius: 0;
       }
 
-      .modal.share-preview-modal .modal-header {
+      .modal.share-preview-modal .modal-header,
+      .modal.profile-modal .modal-header {
         padding-top: max(12px, env(safe-area-inset-top));
       }
 
-      .modal.share-preview-modal .modal-body {
-        padding: 16px;
+      .modal.share-preview-modal .modal-body,
+      .modal.profile-modal .modal-body {
+        padding: 16px 16px max(16px, env(safe-area-inset-bottom));
       }
 
       .share-preview textarea {
@@ -3354,7 +3364,7 @@
       }
 
       .modal.reservation-form-modal .modal-body {
-        padding: 16px;
+        padding: 16px 16px max(16px, env(safe-area-inset-bottom));
       }
 
       .reservation-form-modal .event-form {
@@ -3399,5 +3409,477 @@
       .reservation-form-modal .event-form .form-actions button {
         min-height: 48px;
         padding: 10px 12px;
+      }
+    }
+
+
+    /* ===== DISEÑO RESPONSIVO DE VISTAS ===== */
+    .mobile-table-hint {
+      display: none;
+    }
+
+    .table-responsive {
+      max-width: 100%;
+      overscroll-behavior-x: contain;
+    }
+
+    .profile-panel,
+    .profile-utility,
+    .profile-utility-manager,
+    .profile-summary-card,
+    .profile-event-card,
+    .stats-metrics-grid > *,
+    .stats-analysis-grid > *,
+    .stats-indicators-grid > *,
+    .calendar-event-details > * {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-utility-grid .profile-summary-card strong {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-metrics-grid,
+    .stats-analysis-grid,
+    .stats-indicators-grid {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    }
+
+    .stats-compact-grid {
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stats-analysis-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 16px;
+    }
+
+    .stats-indicators-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 0;
+    }
+
+    .stats-manager-row,
+    .stats-distribution-row {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+      overflow-wrap: anywhere;
+    }
+
+    .stats-distribution-row {
+      align-items: center;
+      font-size: 0.8rem;
+      margin-bottom: 2px;
+    }
+
+    .calendar-event-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      cursor: pointer;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .calendar-event-card:hover {
+      box-shadow: var(--shadow-hover);
+    }
+
+    .calendar-event-heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .calendar-event-details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .calendar-event-place {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    .weekly-earnings-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .weekly-earnings-period,
+    .weekly-earnings-value {
+      min-width: 110px;
+      display: flex;
+      flex-direction: column;
+      overflow-wrap: anywhere;
+    }
+
+    .weekly-earnings-value {
+      min-width: 130px;
+      text-align: right;
+      align-items: flex-end;
+    }
+
+    .weekly-earnings-bar {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-body);
+      border-radius: 8px;
+      height: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+
+    @media (max-width: 768px) {
+      .header-actions {
+        max-width: 100%;
+        justify-content: center;
+      }
+
+      .auth-button {
+        min-height: 44px;
+      }
+
+      .month-picker-summary {
+        min-width: 0;
+        min-height: 44px;
+        gap: 6px;
+      }
+
+      .month-picker-current {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .year-tab {
+        min-height: 44px;
+      }
+
+      .search-box input,
+      .form-field input,
+      .form-field textarea,
+      .share-preview textarea {
+        font-size: 16px;
+        min-width: 0;
+      }
+
+      .mobile-table-hint {
+        display: block;
+        color: var(--text-secondary);
+        font-size: 0.78rem;
+        margin: 0 0 8px;
+      }
+
+      .table-responsive::after {
+        display: none;
+      }
+
+      .calendar-day {
+        min-width: 0;
+      }
+
+      .legend-item,
+      .event-detail,
+      .serenata-detail,
+      .resume-card-value,
+      .modal-badge,
+      .badge-person,
+      .serenata-badge,
+      .day-event-badge {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .badge-person,
+      .serenata-badge,
+      .modal-badge {
+        white-space: normal;
+      }
+
+      /* La tabla conserva su estructura y todas las columnas. */
+      .table-responsive .badge-person {
+        min-width: 85px;
+      }
+
+      .modal {
+        height: 100vh;
+        height: 100dvh;
+      }
+
+      .modal-content {
+        max-height: min(90vh, 100%);
+        max-height: min(90dvh, 100%);
+        min-width: 0;
+      }
+
+      .modal-header h3 {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .day-panel.active {
+        max-height: none;
+      }
+
+      .day-panel-close,
+      .form-actions button,
+      .event-detail-actions .modal-btn-close {
+        min-height: 44px;
+      }
+
+      .day-panel-close {
+        min-width: 44px;
+      }
+
+      .weekly-earnings-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 6px 10px;
+      }
+
+      .weekly-earnings-period,
+      .weekly-earnings-value {
+        min-width: 0;
+      }
+
+      .weekly-earnings-bar {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .tabs-nav {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        overflow: visible;
+      }
+
+      .tab-btn {
+        justify-content: center;
+        text-align: center;
+        white-space: normal;
+        min-width: 0;
+        padding: 8px 4px;
+        overflow-wrap: anywhere;
+      }
+
+      .stats-analysis-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .upcoming-event {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .upcoming-place {
+        display: block;
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+      }
+
+      .upcoming-person {
+        grid-column: 1 / -1;
+        margin-left: 0;
+        min-width: 0;
+        max-width: 100%;
+        flex-wrap: wrap;
+      }
+
+      .calendar-event-details {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .day-event-item {
+        flex-wrap: wrap;
+      }
+
+      .day-event-place {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        flex-basis: 120px;
+      }
+
+      .day-event-badge {
+        max-width: 100%;
+      }
+
+    }
+
+    @media (max-width: 480px) {
+      .header-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      .auth-status {
+        display: block;
+        grid-column: 1 / -1;
+        max-width: none;
+        overflow-wrap: anywhere;
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+      }
+
+      .auth-button {
+        font-size: 0.85rem;
+      }
+
+      .header-title h1 {
+        flex-wrap: wrap;
+      }
+
+      .header-info {
+        max-width: 128px;
+      }
+
+      .month-picker-hint {
+        white-space: nowrap;
+      }
+
+      .calendar-grid {
+        gap: 3px;
+      }
+
+      .calendar-weekday {
+        padding: 6px 0;
+        letter-spacing: 0;
+      }
+
+      .calendar-day {
+        aspect-ratio: auto;
+        min-height: 52px;
+        padding: 3px 1px;
+        gap: 2px;
+      }
+
+      .calendar-day-number {
+        margin-bottom: 0;
+      }
+
+      .day-events-indicator {
+        gap: 3px;
+        margin-top: 0;
+      }
+
+      .event-dot {
+        width: 6px;
+        height: 6px;
+      }
+
+      .event-dot.has-aviso::after {
+        content: '';
+        top: -2px;
+        right: -2px;
+        width: 5px;
+        height: 5px;
+        font-size: 0;
+      }
+
+      .event-count-badge {
+        position: static;
+        order: 3;
+        min-width: 0;
+        line-height: 1.2;
+      }
+
+      .profile-utility-grid,
+      .stats-metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .profile-utility-grid > :last-child {
+        grid-column: 1 / -1;
+        background: var(--primary-light);
+      }
+
+      .profile-summary-card {
+        padding: 10px 8px;
+      }
+
+      .profile-summary-card strong {
+        font-size: 1.1rem;
+      }
+
+      .profile-utility-grid .profile-summary-card strong {
+        font-size: 1rem;
+      }
+
+      .table-responsive th,
+      .table-responsive td {
+        font-size: 0.8rem;
+      }
+
+      .stats-manager-row > span:last-child {
+        text-align: right;
+        margin-left: auto;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .tabs-nav {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .search-control {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .search-box,
+      .share-button {
+        width: 100%;
+      }
+
+      .month-picker-hint {
+        display: none;
+      }
+    }
+
+    @media (hover: none) {
+      .upcoming-card:hover,
+      .badge-person:hover,
+      .badge-aviso:hover,
+      .resume-card:hover,
+      .serenata-card:hover,
+      .day-event-item:hover,
+      .historico-table tbody tr:hover,
+      .months-grid .btn:hover:not(.active) {
+        transform: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tab-content,
+      .modal.active,
+      .modal-content,
+      .calendar-day.today,
+      .badge-aviso,
+      .event-dot.has-aviso::after,
+      .modal-aviso-section,
+      .modal-aviso-icon {
+        animation: none;
       }
     }

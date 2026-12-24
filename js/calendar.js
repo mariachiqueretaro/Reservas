@@ -34,6 +34,8 @@
       if (events.length === 0) {
         grid.style.display = 'none';
         empty.style.display = 'block';
+        const weeklySummary = document.getElementById('weeklyEarningsSummary');
+        if (weeklySummary) weeklySummary.innerHTML = '';
         return;
       }
       grid.style.display = 'grid';
@@ -64,6 +66,8 @@
         const isToday = isCurrentMonthView && eventDate.toDateString() === today.toDateString();
         const isPast = eventDate < today && !isToday;
         const hasEvents = dayEvents.length > 0;
+        const avisoCount = dayEvents.filter(e => e._hasAviso).length;
+        const dayLabel = `${day} de ${getMonthName(config.month)}, ${dayEvents.length} evento(s)${avisoCount ? `, ${avisoCount} con aviso` : ''}`;
 
         const eventDots = hasEvents ? dayEvents.slice(0, 4).map(e => {
           const hasAvisoClass = e._hasAviso ? 'has-aviso' : '';
@@ -78,7 +82,7 @@
                data-day="${day}"
                onclick="${hasEvents ? `showModalDayEvents(${day})` : ''}"
                tabindex="${hasEvents ? 0 : -1}"
-               ${hasEvents ? 'role="button"' : ''}>
+               ${hasEvents ? `role="button" aria-label="${escapeHtml(dayLabel)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showModalDayEvents(${day})}"` : ''}>
             <span class="calendar-day-number">${day}</span>
             ${moreBadge}
             <div class="day-events-indicator">${eventDots}</div>
@@ -106,16 +110,13 @@
 
       if (dayEvents.length === 0) return;
 
-      const modal = document.getElementById('eventModal');
-      const modalBody = document.getElementById('modalBody');
-      const modalHeader = modal.querySelector('.modal-header h3');
-
-      // Cambiar el título del modal
+      // Abrir con el mismo ciclo de vida que el resto de los modales.
+      activeEventId = null;
       const dateObj = new Date(config.year, config.month, day);
       const dayName = dateObj.toLocaleDateString('es-CO', {weekday: 'long'});
       const monthName = dateObj.toLocaleDateString('es-CO', {month: 'long'});
 
-      modalHeader.innerHTML = `📅 ${dayName.charAt(0).toUpperCase() + dayName.slice(1)} ${day} de ${monthName}`;
+      const modalBody = openModal(`📅 ${dayName.charAt(0).toUpperCase() + dayName.slice(1)} ${day} de ${monthName}`, false);
 
       // Calcular totales del día
       const totalPago = dayEvents.reduce((sum, e) => sum + individualMusicianPay(e), 0);
@@ -153,13 +154,11 @@
         const avisoBadge = event._hasAviso ? `<span class="badge-aviso" title="${escapeHtml(event.avisos)}">⚠️ Aviso</span>` : '';
 
         html += `
-          <div style="background: white; border: 1px solid var(--border); border-left: 4px solid ${personColor}; border-radius: var(--radius-sm); padding: 14px; cursor: pointer; transition: var(--transition);"
-               onclick="showModalEventById('${escapeHtml(event.id)}')"
-               onmouseover="this.style.transform='translateX(4px)'; this.style.boxShadow='var(--shadow-hover)';"
-               onmouseout="this.style.transform=''; this.style.boxShadow='';">
+          <div class="calendar-event-card" style="border-left-color: ${personColor};"
+               onclick="showModalEventById('${escapeHtml(event.id)}')">
 
             <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-              <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
+              <div class="calendar-event-heading">
                 <span style="font-size: 1.3rem; font-weight: 700; color: var(--text-primary); min-width: 60px;">🕐 ${event._safe.hora}</span>
                 <span class="badge-person ${badgeClass}" style="font-size: 0.8rem;">
                   ${event._personIcon} ${event._safe.encargado || '-'}
@@ -171,10 +170,10 @@
               </span>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem;">
+            <div class="calendar-event-details">
               <div style="display: flex; align-items: center; gap: 6px; color: var(--text-secondary);">
                 <span>📍</span>
-                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(event.lugar)}">
+                <span class="calendar-event-place" title="${escapeHtml(event.lugar)}">
                   ${event._safe.lugar || 'Sin lugar'}
                 </span>
               </div>
@@ -210,8 +209,6 @@
       html += `</div>`;
 
       modalBody.innerHTML = html;
-      modal.classList.add('active');
-      document.body.style.overflow = 'hidden';
     };
 
     // 🆕 NUEVA FUNCIÓN: Resumen de ganancias semanales para el calendario
@@ -268,19 +265,19 @@
         const barColor = monto > 0 ? 'linear-gradient(90deg, var(--success) 0%, #2e7d32 100%)' : 'var(--border)';
 
         html += `
-          <div style="display:flex; align-items:center; gap:12px;">
-            <div style="min-width:110px; display:flex; flex-direction:column;">
+          <div class="weekly-earnings-row">
+            <div class="weekly-earnings-period">
               <span style="font-size:0.95rem; color:var(--text-primary); font-weight:700;">Semana ${w}</span>
               <span style="font-size:0.75rem; color:var(--text-muted);">Días ${diasRango}</span>
             </div>
 
-            <div style="flex:1; background:var(--bg-body); border-radius:8px; height:18px; overflow:hidden; position:relative; border: 1px solid var(--border-light);">
+            <div class="weekly-earnings-bar">
               <div style="background:${barColor}; height:100%; width:${pct}%; transition:width 0.5s ease-out; border-radius:8px; display:flex; align-items:center; justify-content:flex-end; padding-right:8px;">
                 ${pct > 15 ? `<span style="font-size:0.75rem; color:white; font-weight:700; text-shadow: 0 1px 2px rgba(0,0,0,0.3);">${pct.toFixed(0)}%</span>` : ''}
               </div>
             </div>
 
-            <div style="min-width:130px; text-align:right; display:flex; flex-direction:column; align-items:flex-end;">
+            <div class="weekly-earnings-value">
               <span style="font-size:1.05rem; font-weight:800; color:${monto > 0 ? 'var(--success)' : 'var(--text-muted)'};">
                 ${monto > 0 ? formatMoney(monto) : '$0'}
               </span>

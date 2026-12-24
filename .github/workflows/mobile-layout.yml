@@ -1,0 +1,27 @@
+name: Responsive layout tests
+
+on:
+  push:
+    branches: [main, mobile-layout-validation-20261224]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  responsive-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit tests
+        run: node --test tests/*.test.js
+      - name: Install Playwright
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium webkit
+      - name: Verify mobile and tablet layouts
+        run: node tests/mobile-layout.cjs

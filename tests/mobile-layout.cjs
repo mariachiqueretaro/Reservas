@@ -1,0 +1,212 @@
+// Browser-only layout checks. All data and authentication are synthetic; no Supabase requests are sent.
+// npm install --no-save --package-lock=false playwright@1.51.1
+// npx playwright install chromium webkit && node tests/mobile-layout.cjs
+const {chromium, webkit} = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const longName = 'EncargadoConUnNombreExtraordinariamenteLargoDePrueba';
+const example = {
+  fecha: '2030-05-20', dia: 'lunes', hora: '19:00:00',
+  lugar: 'Salón de eventos de prueba en una dirección muy larga',
+  encargado: longName, pago: 70000, pago_musico: 70000, num_musicos: 5,
+  trans_pago: 30000, notas: 'Nota de prueba '.repeat(12), avisos: 'Aviso de prueba',
+  created_by: 'admin', event_private_details: {
+    valor_evento: 650000, pago_sonido: 0, gasto_extra: 0,
+    cliente_contacto: 'Cliente ficticio', abono_cliente: 100000, valor_cobrar_cliente: 550000
+  }
+};
+const rows = [
+  ...Array.from({length: 6}, (_, i) => ({...example, id: 'future-' + i, hora: '1' + (i + 3) + ':00:00'})),
+  {...example, id: 'completed', fecha: '2030-05-02', encargado: 'Ana'},
+  {...example, id: 'incomplete', fecha: '2030-05-03', encargado: 'Incompleto', event_private_details: []}
+];
+const mock = `
+export function createClient() {
+  const rows = ${JSON.stringify(rows)};
+  let session = null, listener = () => {};
+  return {
+    auth: {
+      getSession: async () => ({data: {session}, error: null}),
+      onAuthStateChange(fn) { listener = fn; return {data: {subscription: {unsubscribe(){}}}}; },
+      async signInWithPassword({email}) {
+        const user = {id: 'admin', email, app_metadata: {}};
+        session = {user}; listener('SIGNED_IN', session);
+        return {data: {user, session}, error: null};
+      },
+      async signOut() {session = null; listener('SIGNED_OUT', null); return {error: null};}
+    },
+    from(table) {
+      let selection = '', selected = rows, start = 0, end = rows.length;
+      const q = {
+        select(s) {selection = s; return q;},
+        eq(key, value) {selected = selected.filter(row => row[key] === value); return q;},
+        gte(key, value) {selected = selected.filter(row => row[key] >= value); return q;},
+        lt(key, value) {selected = selected.filter(row => row[key] < value); return q;},
+        order() {return q;},
+        limit(n) {end = n; return q;},
+        range(from, to) {start = from; end = to + 1; return q;},
+        maybeSingle: async () => ({data: {user_id: 'admin'}, error: null}),
+        then(resolve, reject) {
+          const data = selected.slice(start, end).map(row => Object.fromEntries(
+            Object.entries(row).filter(([key]) => selection.split(',').includes(key) ||
+              (key === 'event_private_details' && selection.includes(key + '(')))
+          ));
+          return Promise.resolve({data, error: null}).then(resolve, reject);
+        }
+      };
+      return q;
+    },
+    rpc: async () => ({data: [], error: null})
+  };
+}
+`;
+
+async function assertLayout(page, label) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const result = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const selectors = [
+      '.search-control', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
+      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid',
+      '.form-grid', '.modal-body', '.table-responsive'
+    ];
+    const outside = [];
+    for (const element of document.querySelectorAll(selectors.join(','))) {
+      if (!element.getClientRects().length || !element.clientWidth) continue;
+      const box = element.getBoundingClientRect();
+      if (box.left < -2 || box.right > width + 2 ||
+          (!element.matches('.table-responsive') && element.scrollWidth > element.clientWidth + 2)) {
+        outside.push({class: element.className, client: element.clientWidth, scroll: element.scrollWidth,
+          left: Math.round(box.left), right: Math.round(box.right)});
+      }
+    }
+    return {width, scroll: document.documentElement.scrollWidth, outside};
+  });
+  assert(result.scroll <= result.width + 2, label + ': page overflow ' + JSON.stringify(result));
+  assert.deepEqual(result.outside, [], label + ': element overflow');
+}
+
+async function run(engine, name) {
+  const browser = await engine.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
+      deviceScaleFactor: 1, timezoneId: 'America/Bogota', reducedMotion: 'reduce'
+    });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(7000);
+    await page.addInitScript(() => {
+      const RealDate = Date;
+      const now = RealDate.parse('2030-05-15T15:00:00Z');
+      window.Date = class extends RealDate {
+        constructor(...args) {super(...(args.length ? args : [now]));}
+        static now() {return now;}
+      };
+    });
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.hostname === 'esm.sh') {
+        return route.fulfill({contentType: 'text/javascript', headers: {'access-control-allow-origin': '*'}, body: mock});
+      }
+      if (url.hostname !== 'reservas.test') return route.abort();
+      const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      if (file === 'supabase-config.js') return route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.SUPABASE_CONFIG={url:'https://mock.example.test',anonKey:'test-publishable'};"
+      });
+      const full = path.resolve(root, file);
+      if (!full.startsWith(root + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return route.fulfill({status: 404});
+      const mime = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html';
+      return route.fulfill({contentType: mime, body: fs.readFileSync(full)});
+    });
+    await page.goto('https://reservas.test/');
+    const auth = text => page.waitForFunction(text => document.querySelector('#authStatus').textContent.includes(text), text);
+    const tab = async name => {
+      await page.locator('#tabsNav').getByRole('button', {name}).click();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
+    const close = () => page.locator('#modalClose').click();
+    const row = page.locator('#tableBody tr[onclick]').first();
+    await auth('Solo lectura');
+    await row.waitFor();
+    assert(await page.locator('#addEventButton').isDisabled());
+    await assertLayout(page, name + ' public');
+    await page.locator('#loginButton').click();
+    await page.locator('#loginForm').waitFor();
+    await assertLayout(page, name + ' login');
+    await page.locator('#loginForm [name="email"]').fill('admin@example.test');
+    await page.locator('#loginForm [name="password"]').fill('test-password');
+    await page.locator('#loginForm [type="submit"]').click();
+    await auth('Administrador');
+    await row.waitFor();
+
+    for (const width of [320, 360, 390, 430, 600, 768, 1024, 1280]) {
+      await page.setViewportSize({width, height: 844});
+      const check = view => assertLayout(page, name + ' ' + width + 'px ' + view);
+      await tab(/Tabla/);
+      await row.waitFor();
+      await check('tabla');
+      if (width <= 600) {
+        assert(await page.locator('#reservationsScrollHint').isVisible());
+        assert(await page.locator('#tab-tabla .table-responsive').evaluate(el => el.scrollWidth > el.clientWidth));
+      }
+      await row.click();
+      await page.locator('#eventModal.active').waitFor();
+      await check('detalle');
+      await close();
+      await tab(/Lista/);
+      await page.locator('#listaView:not(.loading)').waitFor();
+      await check('lista');
+      await tab(/Calendario/);
+      const day = page.locator('.calendar-day[data-day="20"]');
+      await day.waitFor();
+      await check('calendario');
+      await day.click();
+      await page.locator('.calendar-event-card').first().waitFor();
+      assert.equal(await page.locator('.calendar-event-card').count(), 6);
+      await check('eventos del día');
+      await close();
+      await tab(/Estadísticas/);
+      await page.locator('.stats-metrics-grid').first().waitFor();
+      await check('estadísticas');
+      await tab(/Histórico/);
+      await page.locator('.historico-table').waitFor();
+      await check('histórico');
+      for (const id of ['statsDetails', 'upcomingSection']) {
+        const details = page.locator('#' + id);
+        if (await details.isVisible()) {
+          if (!(await details.evaluate(el => el.open))) await details.locator('summary').click();
+          await check(id);
+          await details.locator('summary').click();
+        }
+      }
+      await page.locator('#profileButton').click();
+      await page.locator('.profile-utility-manager').first().waitFor();
+      assert.equal(await page.locator('.profile-utility-manager').count(), 2);
+      assert(!(await page.locator('.profile-utility').innerText()).includes('Incompleto'));
+      await check('perfil y utilidades');
+      await close();
+      await page.locator('#addEventButton').click();
+      await page.locator('#eventForm').waitFor();
+      await check('formulario');
+      await close();
+      await page.locator('#shareAgendaButton').click();
+      await page.locator('#shareMessage').waitFor();
+      await check('compartir');
+      await close();
+      console.log(name + ' ' + width + 'px: views and dialogs passed');
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+
+(async () => {
+  await run(chromium, 'Chromium');
+  await run(webkit, 'WebKit');
+})().catch(error => {console.error(error); process.exitCode = 1;});

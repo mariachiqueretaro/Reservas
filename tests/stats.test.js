@@ -11,7 +11,12 @@ const root = path.join(__dirname, '..');
 function fixture() {
   const nodes = new Map();
   function node(id) {
-    if (!nodes.has(id)) nodes.set(id, {innerHTML: '', textContent: '', value: ''});
+    if (!nodes.has(id)) {
+      const classes = new Set(['loading']);
+      nodes.set(id, {innerHTML: '', textContent: '', value: '', classList: {
+        remove: name => classes.delete(name), contains: name => classes.has(name)
+      }});
+    }
     return nodes.get(id);
   }
   const ctx = vm.createContext({
@@ -96,7 +101,9 @@ test('partial summary only counts completed events in the selected month', () =>
 test('mixed statistics distinguish completed payments and future projections', () => {
   const {node, run, money} = fixture();
   run('renderEstadisticas()');
+  assert.equal(node('estadisticasView').classList.contains('loading'), false);
   const html = node('estadisticasView').innerHTML;
+  assert.match(html, /class="stats-analysis-grid"/);
   assert.match(html, /Total pago por músico/);
   assert.ok(html.includes(money(160000)));
   assert.ok(html.includes(money(140000)));

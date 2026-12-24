@@ -634,25 +634,26 @@
       if (mustChangePassword && !force) return;
       modalRevision++;
       document.getElementById('eventModal')?.classList.remove(
-        'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal'
+        'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal', 'profile-modal'
       );
       document.body.style.overflow = '';
       activeEventId = null;
       preparedAgendaText = '';
     }
 
-    function openModal(title) {
+    function openModal(title, isForm = title !== '📅 Detalles del Evento') {
       modalRevision++;
       const modal = document.getElementById('eventModal'), modalBody = document.getElementById('modalBody');
       modal.querySelector('.modal-header h3').textContent = title;
-      const isForm = title !== '📅 Detalles del Evento';
       modal.querySelector('.modal-content').classList.toggle('form-modal', isForm);
       modal.classList.toggle('form-modal-active', isForm);
       modal.classList.toggle('reservation-form-modal', title === 'Agregar evento' || title === 'Editar evento');
       modal.classList.toggle('share-preview-modal', title === 'Compartir agenda futura');
+      modal.classList.toggle('profile-modal', title === 'Mi perfil');
       modal.classList.add('active');
       document.body.style.overflow = 'hidden';
-      requestAnimationFrame(() => modal.querySelector('.modal-body')?.focus());
+      modalBody.scrollTop = 0;
+      requestAnimationFrame(() => modalBody.focus({preventScroll: true}));
       return modalBody;
     }
 

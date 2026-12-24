@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Mariachi - Agenda de Reservas</title>
-    <link rel="stylesheet" href="styles.css?v=20261224-9" />
+    <link rel="stylesheet" href="styles.css?v=20261224-10" />
 
 </head>
 
@@ -57,7 +57,8 @@
         </summary>
         <div class="reservations-content">
           <div id="backendStatusPanel" class="backend-status-panel" role="status" aria-live="polite"></div>
-          <div class="table-responsive">
+          <p class="mobile-table-hint" id="reservationsScrollHint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de reservas" aria-describedby="reservationsScrollHint">
             <table id="eventsTable">
               <thead>
                 <tr>
@@ -161,27 +162,27 @@
 
   <!-- MODAL DETALLE -->
   <div class="modal" id="eventModal">
-    <div class="modal-content">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
       <div class="modal-header">
-        <h3>📅 Detalles del Evento</h3>
+        <h3 id="eventModalTitle">📅 Detalles del Evento</h3>
         <button class="modal-close" id="modalClose" aria-label="Cerrar modal">&times;</button>
       </div>
-      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-body" id="modalBody" tabindex="-1"></div>
     </div>
   </div>
 
   <script src="supabase-config.js"></script>
   <script src="js/date-utils.js"></script>
-  <script src="js/event-data.js?v=20261224-9"></script>
+  <script src="js/event-data.js?v=20261224-10"></script>
   <script src="js/auth.js" defer></script>
-  <script src="js/reservations.js?v=20261224-9" defer></script>
-  <script src="js/calendar.js?v=20261224-9" defer></script>
-  <script src="js/stats.js?v=20261224-9" defer></script>
-  <script src="js/agenda-views.js?v=20261224-9" defer></script>
-  <script src="js/agenda-data.js?v=20261224-9" defer></script>
-  <script src="js/profile.js?v=20261224-9" defer></script>
-  <script src="js/share-agenda.js?v=20261224-9" defer></script>
-  <script src="app.js?v=20261224-9" defer></script>
+  <script src="js/reservations.js?v=20261224-10" defer></script>
+  <script src="js/calendar.js?v=20261224-10" defer></script>
+  <script src="js/stats.js?v=20261224-10" defer></script>
+  <script src="js/agenda-views.js?v=20261224-10" defer></script>
+  <script src="js/agenda-data.js?v=20261224-10" defer></script>
+  <script src="js/profile.js?v=20261224-10" defer></script>
+  <script src="js/share-agenda.js?v=20261224-10" defer></script>
+  <script src="app.js?v=20261224-10" defer></script>
 </body>
 
 </html>

@@ -16,12 +16,18 @@ function fixture() {
       innerHTML: '', style: {}, textContent: '', children: [],
       classList: {
         add: value => classes.add(value),
-        remove: value => classes.delete(value),
+        remove: (...values) => values.forEach(value => classes.delete(value)),
+        toggle: (value, force) => {
+          const enabled = force ?? !classes.has(value);
+          if (enabled) classes.add(value); else classes.delete(value);
+          return enabled;
+        },
         contains: value => classes.has(value)
       },
       querySelector: selector => node(selector),
       appendChild(child) {this.children.push(child); nodes.set(child.id, child);},
-      scrollIntoView() {this.scrolled = true;}
+      scrollIntoView() {this.scrolled = true;},
+      focus() {this.focused = true;}
     };
   };
   function node(id) {
@@ -29,7 +35,7 @@ function fixture() {
     return nodes.get(id);
   }
   const ctx = vm.createContext({
-    console, window: {},
+    console, window: {}, requestAnimationFrame: fn => fn(),
     document: {
       addEventListener() {}, body: {style: {}},
       getElementById(id) {
@@ -88,6 +94,7 @@ test('calendar renders the selected leap-year month, groups events and limits vi
   assert.match(html, /showModalDayEvents\(5\)/);
   assert.match(html, /event-count-badge">\+1/);
   assert.match(html, /event-dot has-aviso/);
+  assert.match(html, /aria-label="5 de Febrero, 5 evento\(s\), 1 con aviso"/);
   assert.doesNotMatch(html, /Lugar othermonth/);
   assert.equal(node('calendarGrid').style.display, 'grid');
   assert.equal(node('calendarEmpty').style.display, 'none');
@@ -96,9 +103,10 @@ test('calendar renders the selected leap-year month, groups events and limits vi
 
 test('the filtered calendar shows an empty state when no events match the month', () => {
   const {node, run} = fixture();
-  run('filteredEvents = [allEvents.at(-1)]; renderCalendario()');
+  run('renderCalendario(); filteredEvents = [allEvents.at(-1)]; renderCalendario()');
   assert.equal(node('calendarGrid').style.display, 'none');
   assert.equal(node('calendarEmpty').style.display, 'block');
+  assert.equal(node('weeklyEarningsSummary').innerHTML, '');
 });
 
 test('legend deduplicates managers and has an empty state', () => {
@@ -113,7 +121,7 @@ test('legend deduplicates managers and has an empty state', () => {
 
 test('daily modal sorts events by time, shows totals and links to reservation details', () => {
   const {node, run} = fixture();
-  run('window.showModalDayEvents(5)');
+  run('openModal("Mi perfil"); document.getElementById("modalBody").scrollTop=250; window.showModalDayEvents(5)');
   const html = node('modalBody').innerHTML;
   assert.match(html, /5 eventos programados/);
   assert.ok(html.indexOf("showModalEventById('early')") < html.indexOf("showModalEventById('late')"));
@@ -121,6 +129,9 @@ test('daily modal sorts events by time, shows totals and links to reservation de
   assert.ok(html.includes(run('formatMoney(190000)')));
   assert.ok(html.includes(run('formatMoney(50000)')));
   assert.equal(node('eventModal').classList.contains('active'), true);
+  assert.equal(node('eventModal').classList.contains('profile-modal'), false);
+  assert.equal(node('modalBody').scrollTop, 0);
+  assert.equal(run('modalRevision'), 2);
 });
 
 test('a day without reservations does not open the modal', () => {

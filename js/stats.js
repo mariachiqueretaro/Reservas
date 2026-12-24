@@ -40,7 +40,7 @@
       <div class="upcoming-card-body" style="padding: 16px;">
 
         <!-- Métricas Principales -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px;">
+        <div class="stats-metrics-grid stats-compact-grid">
           <div style="background: var(--success-light); padding: 12px; border-radius: 8px; text-align: center; border-left: 3px solid var(--success);">
             <div style="font-size: 1.3rem; font-weight: 700; color: var(--success);">${formatMoney(totalGanancias)}</div>
             <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">💰 Pago por músico</div>
@@ -51,7 +51,7 @@
           </div>
         </div>
         <!-- Información Adicional -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px;">
+        <div class="stats-metrics-grid stats-compact-grid">
           <div style="background: var(--bg-body); padding: 10px; border-radius: 6px; text-align: center;">
             <div style="font-size: 1.1rem; font-weight: 700; color: var(--primary);">${diasConEventos}</div>
             <div style="font-size: 0.7rem; color: var(--text-secondary);">📅 Días Activos</div>
@@ -102,6 +102,7 @@
 
     function renderEstadisticas() {
       const container = document.getElementById('estadisticasView');
+      container.classList.remove('loading');
       const searchTerm = document.getElementById('searchInput')?.value?.trim() || '';
       const events = filteredEvents;
 
@@ -162,7 +163,7 @@
         const pct = ((count / totalEventos) * 100).toFixed(1);
         musicosDistHTML += `
           <div style="margin-bottom:6px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.8rem; margin-bottom:2px;">
+            <div class="stats-distribution-row">
               <span style="font-weight:600; color:var(--text-primary);">👥 ${num} Músicos</span>
               <span style="color:var(--text-secondary); font-weight:600;">${pct}% (${count})</span>
             </div>
@@ -185,7 +186,7 @@
       if (isFutureOnly) {
         // 📅 SOLO MES FUTURO: Mostrar proyecciones
         html += `
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:20px;">
+    <div class="stats-metrics-grid">
       <div class="resume-card" style="background:var(--primary); color:white;">
         <span class="resume-card-value">${formatMoney(ingresoProyectado)}</span>
         <span class="resume-card-label">💵 Ingreso Proyectado Por Musico</span>
@@ -202,7 +203,7 @@
       } else {
         // ✅ MES PASADO O MIXTO: Mostrar resultados reales + proyección
         html += `
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:20px;">
+    <div class="stats-metrics-grid">
       <div class="resume-card" style="background:var(--success); color:white;">
         <span class="resume-card-value">${formatMoney(totalGanancias)}</span>
         <span class="resume-card-label">✅ Total pago por músico</span>
@@ -224,7 +225,7 @@
 
       // 📊 ANÁLISIS OPERATIVO
       html += `
-  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:20px;">
+  <div class="stats-analysis-grid">
 
     <!-- 👤 POR ENCARGADO -->
     <div class="table-section" style="padding:14px;">
@@ -233,7 +234,7 @@
           Object.entries(porPersona).sort((a, b) => b[1].pago - a[1].pago).map(([p, d]) => {
             const pct = totalAnalisis ? ((d.pago / totalAnalisis) * 100).toFixed(1) : 0;
             return `<div style="margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:4px;">
+            <div class="stats-manager-row">
               <span style="font-weight:600;">${escapeHtml(p)}</span>
               <span style="color:var(--text-secondary);">${d.count} evt. | ${formatMoney(d.pago)}</span>
             </div>
@@ -263,12 +264,12 @@
   </div>
 
   <!-- 📌 INDICADORES CLAVE Y DISTRIBUCIÓN -->
-  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:20px;">
+  <div class="stats-analysis-grid">
 
     <!-- 📌 INDICADORES DEL MES -->
     <div class="table-section" style="padding:14px;">
       <h3 style="margin-bottom:12px; font-size:1rem; color:var(--text-primary);">📌 Indicadores del Mes</h3>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <div class="stats-indicators-grid">
 
         <!-- 🔊 Pago Mensual de Sonido -->
         <div style="background:var(--bg-body); padding:10px; border-radius:8px; text-align:center;">

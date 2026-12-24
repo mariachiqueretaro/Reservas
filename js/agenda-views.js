@@ -114,7 +114,8 @@
       <div class="table-header">
         <h2>📋 Eventos Realizados - ${getMonthName(c.month)} ${c.year}</h2>
       </div>
-      <div class="table-responsive">
+      <p class="mobile-table-hint" id="historyScrollHint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de eventos realizados" aria-describedby="historyScrollHint">
         <table class="historico-table">
           <thead>
             <tr>
@@ -168,6 +169,7 @@
 
     function renderLista() {
       const container = document.getElementById('listaView');
+      container.classList.remove('loading');
       if (isPastMonth(currentMonth)) {
         container.innerHTML = `<div class="historical-month-notice">📜 ${getMonthName(SHEETS_CONFIG[currentMonth].month)} ${SHEETS_CONFIG[currentMonth].year} es histórico</div><div class="no-results">Ve a <strong>"Histórico"</strong>.</div>`;
         return;
