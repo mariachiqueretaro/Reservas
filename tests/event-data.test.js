@@ -663,4 +663,36 @@ assert.equal(report.eventCount,4);
 assert.equal(report.missingCount,2);
 assert.equal(report.total,-350000);
 assert.equal(byName['No incluido'],undefined);
+
+// Las utilidades mensuales usan el día del evento, incluso al cruzar años.
+const baseUtility = context.utilityEvents[0];
+const monthlyReport = context.window.ReservasEventData.summarizeProfileUtilities([
+  {...baseUtility,encargado:'Tatán',fecha:'2025-12-31',valorEvento:'700000',createdBy:'otro'},
+  {...baseUtility,encargado:'Tatán',fecha:'2026-12-23',_timeValue:'06:59:00',valorEvento:'800000'},
+  {...baseUtility,encargado:' tatan ',fecha:'2026-12-23',_timeValue:'07:01:00',valorEvento:'650000',createdBy:'otro'},
+  {...baseUtility,encargado:'Ana',fecha:'2026-12-24',valorEvento:'640000'},
+  {...baseUtility,encargado:'Ana',fecha:'2026-12-30',valorEvento:''},
+  {...baseUtility,encargado:'Ana',fecha:'2027-01-01',valorEvento:'500000'},
+  {...baseUtility,encargado:'',fecha:'2027-02-01'}
+],{date:'2026-12-23',time:'07:00'});
+assert.equal(monthlyReport.currentMonth,'2026-12');
+assert.deepEqual(Array.from(monthlyReport.byMonth, period => period.month), ['2027-02','2027-01','2026-12','2025-12']);
+const [excludedMonth, nextYear, december, priorYear] = monthlyReport.byMonth;
+assert.equal(excludedMonth.eventCount,0);
+assert.equal(excludedMonth.missingCount,1);
+assert.equal(nextYear.futureTotal,-140000);
+assert.equal(december.pastTotal,160000);
+assert.equal(december.futureTotal,10000);
+assert.equal(december.eventCount,3);
+assert.equal(december.missingCount,1);
+assert.equal(december.byEncargado.find(m => m.encargado === 'Tatán').eventCount,2);
+assert.equal(december.byEncargado.find(m => m.encargado === 'Ana').total,0);
+assert.equal(priorYear.total,60000);
+for (const field of ['total','eventCount','missingCount','pastTotal','futureTotal','pastCount','futureCount']) {
+  assert.equal(monthlyReport.byMonth.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
+}
+const emptyMonthlyReport = context.window.ReservasEventData.summarizeProfileUtilities([], {date:'2026-12-23',time:'07:00'});
+assert.equal(emptyMonthlyReport.byMonth.length,1);
+assert.equal(emptyMonthlyReport.byMonth[0].month,'2026-12');
+assert.equal(emptyMonthlyReport.byMonth[0].eventCount,0);
 console.log('Event data mapping tests passed.');

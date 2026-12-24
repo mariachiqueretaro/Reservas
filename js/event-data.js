@@ -139,8 +139,14 @@
     };
   }
 
-  // Resumen global del perfil: la utilidad pertenece al encargado, no al creador.
-  function summarizeProfileUtilities(events, now) {
+  // Unifica diferencias tipográficas de nombres, sin fusionar apodos ni la ñ.
+  function profileManagerKey(encargado) {
+    return encargado.toLocaleLowerCase('es-CO').normalize('NFD')
+      .replace(/[\u0300\u0301\u0308]/g, '').normalize('NFC');
+  }
+
+  // Resumen de un período: la utilidad pertenece al encargado, no al creador.
+  function summarizeProfileUtilityPeriod(events, now, managerNames = new Map()) {
     const empty = () => ({pastTotal: 0, futureTotal: 0, pastCount: 0, futureCount: 0});
     const totals = {...empty(), missingCount: 0};
     const managers = new Map();
@@ -152,10 +158,8 @@
         totals.missingCount++;
         continue;
       }
-      // Unifica diferencias tipográficas de nombres, sin fusionar apodos ni la ñ.
-      const key = encargado.toLocaleLowerCase('es-CO').normalize('NFD')
-        .replace(/[\u0300\u0301\u0308]/g, '').normalize('NFC');
-      if (!managers.has(key)) managers.set(key, {encargado, ...empty()});
+      const key = profileManagerKey(encargado);
+      if (!managers.has(key)) managers.set(key, {encargado: managerNames.get(key) || encargado, ...empty()});
       const manager = managers.get(key);
       const period = isFutureReservation(event, now) ? 'future' : 'past';
       manager[period + 'Total'] += utility;
@@ -173,6 +177,30 @@
       ...withTotal(totals),
       byEncargado: [...managers.values()].map(withTotal).sort((a, b) =>
         b.pastTotal - a.pastTotal || b.total - a.total || a.encargado.localeCompare(b.encargado, 'es'))
+    };
+  }
+
+  function summarizeProfileUtilities(events, now) {
+    const currentMonth = now.date.slice(0, 7);
+    const months = new Map([[currentMonth, []]]);
+
+    for (const event of events) {
+      // La fecha ISO de la reserva, no la de su creación, determina el mes.
+      const month = /^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/.exec(event.fecha)?.[1] || null;
+      if (!months.has(month)) months.set(month, []);
+      months.get(month).push(event);
+    }
+
+    const overall = summarizeProfileUtilityPeriod(events, now);
+    // Conserva la misma presentación del nombre en todos los meses.
+    const managerNames = new Map(overall.byEncargado.map(manager => [profileManagerKey(manager.encargado), manager.encargado]));
+
+    return {
+      ...overall,
+      currentMonth,
+      byMonth: [...months].sort(([a], [b]) =>
+        a === null ? 1 : b === null ? -1 : b.localeCompare(a))
+        .map(([month, rows]) => ({month, ...summarizeProfileUtilityPeriod(rows, now, managerNames)}))
     };
   }
 

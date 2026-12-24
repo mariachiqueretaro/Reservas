@@ -115,7 +115,7 @@ test('admin profile accumulates all calculable events by manager, not by creator
     {...profileRows[0],id:'missing-musicians',encargado:'EXCLUIDO-SIN-MUSICOS',num_musicos:0}
   ];
   const f=fixture({profile:[],utility});
-  f.run('isEventAdmin=true');
+  f.run('isEventAdmin=true; window.ReservasDateUtils.currentDateTimeInBogota=()=>({date:"2000-01-15",time:"07:00"})');
   await f.run('openProfilePanel()');
   const html=f.node('modalBody').innerHTML;
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profile','member'],['utility','member',0]]);
@@ -123,7 +123,20 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.match(html,/<strong>0<\/strong><span>Total agendado/);
   assert.match(html,/<strong>Cacho<\/strong>/);
   assert.match(html,/<strong>Tatan<\/strong>/);
-  assert.equal((html.match(/class="profile-utility-manager"/g)||[]).length,2);
+  const periods=Object.fromEntries([...html.matchAll(/data-utility-period="([^"]+)"( open)?>([\s\S]*?)<\/details>/g)]
+    .map(([,key,open,content])=>[key,{open:Boolean(open),content}]));
+  assert.deepEqual(Object.keys(periods),['2099-01','2000-02','2000-01','all']);
+  assert.equal(periods['2000-01'].open,true);
+  assert.equal(periods['2000-02'].open,false);
+  assert.equal(periods['all'].open,false);
+  assert.match(periods['2000-01'].content,/Enero de 2000/);
+  assert.match(periods['2000-02'].content,/Febrero de 2000/);
+  assert.equal((periods['2000-01'].content.match(/class="profile-utility-manager"/g)||[]).length,2);
+  assert.equal((periods['2000-02'].content.match(/class="profile-utility-manager"/g)||[]).length,1);
+  assert.doesNotMatch(periods['2000-02'].content,/<strong>Tatan<\/strong>/);
+  assert.match(periods['2099-01'].content,/<strong>Tatan<\/strong>/);
+  assert.doesNotMatch(periods['2099-01'].content,/<strong>Cacho<\/strong>/);
+  assert.equal((periods.all.content.match(/class="profile-utility-manager"/g)||[]).length,2);
   for(const value of [400000,300000,-100000,200000,600000,100000]) {
     assert.ok(html.includes(f.run('formatMoney('+value+')')),String(value));
   }

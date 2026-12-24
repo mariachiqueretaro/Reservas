@@ -21,7 +21,9 @@ const example = {
 const rows = [
   ...Array.from({length: 6}, (_, i) => ({...example, id: 'future-' + i, hora: '1' + (i + 3) + ':00:00'})),
   {...example, id: 'completed', fecha: '2030-05-02', encargado: 'Ana'},
-  {...example, id: 'incomplete', fecha: '2030-05-03', encargado: 'Incompleto', event_private_details: []}
+  {...example, id: 'incomplete', fecha: '2030-05-03', encargado: 'Incompleto', event_private_details: []},
+  {...example, id: 'prior-month', fecha: '2030-04-25', encargado: 'Ana'},
+  {...example, id: 'next-month', fecha: '2030-06-01'}
 ];
 const mock = `
 export function createClient() {
@@ -71,7 +73,7 @@ async function assertLayout(page, label) {
     const width = document.documentElement.clientWidth;
     const selectors = [
       '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
-      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid',
+      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary',
       '.form-grid', '.modal-body', '.table-responsive'
     ];
     const outside = [];
@@ -240,10 +242,22 @@ async function run(engine, name) {
         }
       }
       await page.locator('#profileButton').click();
-      await page.locator('.profile-utility-manager').first().waitFor();
-      assert.equal(await page.locator('.profile-utility-manager').count(), 2);
+      const currentPeriod = page.locator('[data-utility-period="2030-05"]');
+      await currentPeriod.locator('.profile-utility-manager').first().waitFor();
+      assert.equal(await currentPeriod.locator('.profile-utility-manager').count(), 2);
+      assert.deepEqual(await page.locator('.profile-utility-period').evaluateAll(periods =>
+        periods.map(period => [period.dataset.utilityPeriod, period.open])),
+        [['2030-06',false],['2030-05',true],['2030-04',false],['all',false]]);
       assert(!(await page.locator('.profile-utility').innerText()).includes('Incompleto'));
       await check('perfil y utilidades');
+      for (const key of ['2030-04','2030-06','all']) {
+        const period = page.locator('[data-utility-period="' + key + '"]');
+        await period.locator('summary').click();
+        await period.locator('.profile-utility-manager').first().waitFor();
+        assert.equal(await period.locator('.profile-utility-manager').count(), key === 'all' ? 2 : 1);
+        await check('utilidades ' + key);
+        await period.locator('summary').click();
+      }
       await close();
       await page.locator('#addEventButton').click();
       await page.locator('#eventForm').waitFor();
