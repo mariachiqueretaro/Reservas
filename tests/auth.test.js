@@ -100,6 +100,7 @@ test('script order loads shared auth bindings before app.js', () => {
   const files = sources.map(source => source.split('?')[0]);
   const version = sources.find(source => source.startsWith('app.js?'))?.split('?')[1];
   assert.match(version || '', /^v=.+$/);
+  assert.equal(sources.find(source => source.startsWith('js/event-data.js?'))?.split('?')[1], version);
   assert.equal(sources.find(source => source.startsWith('js/reservations.js?'))?.split('?')[1], version);
   assert.equal(sources.find(source => source.startsWith('js/calendar.js?'))?.split('?')[1], version);
   assert.equal(sources.find(source => source.startsWith('js/stats.js?'))?.split('?')[1], version);

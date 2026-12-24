@@ -139,6 +139,43 @@
     };
   }
 
+  // Resumen global del perfil: la utilidad pertenece al encargado, no al creador.
+  function summarizeProfileUtilities(events, now) {
+    const empty = () => ({pastTotal: 0, futureTotal: 0, pastCount: 0, futureCount: 0});
+    const totals = {...empty(), missingCount: 0};
+    const managers = new Map();
+
+    for (const event of events) {
+      const utility = calculateEventUtilityForEvent(event);
+      const encargado = String(event.encargado || '').replace(/\s+/g, ' ').trim();
+      if (utility === null || !encargado) {
+        totals.missingCount++;
+        continue;
+      }
+      // Unifica diferencias tipográficas de nombres, sin fusionar apodos ni la ñ.
+      const key = encargado.toLocaleLowerCase('es-CO').normalize('NFD')
+        .replace(/[\u0300\u0301\u0308]/g, '').normalize('NFC');
+      if (!managers.has(key)) managers.set(key, {encargado, ...empty()});
+      const manager = managers.get(key);
+      const period = isFutureReservation(event, now) ? 'future' : 'past';
+      manager[period + 'Total'] += utility;
+      manager[period + 'Count']++;
+      totals[period + 'Total'] += utility;
+      totals[period + 'Count']++;
+    }
+
+    const withTotal = summary => ({
+      ...summary,
+      total: summary.pastTotal + summary.futureTotal,
+      eventCount: summary.pastCount + summary.futureCount
+    });
+    return {
+      ...withTotal(totals),
+      byEncargado: [...managers.values()].map(withTotal).sort((a, b) =>
+        b.pastTotal - a.pastTotal || b.total - a.total || a.encargado.localeCompare(b.encargado, 'es'))
+    };
+  }
+
   function canManageEvent(event, user, isAdmin = false) {
     return Boolean(event && user?.id && (isAdmin === true || event.createdBy === user.id));
   }
@@ -234,11 +271,13 @@
     return {valid: errors.length === 0, errors};
   }
 
+  function isFutureReservation(event, now) {
+    return event.fecha > now.date ||
+      (event.fecha === now.date && String(event._timeValue ?? event.hora ?? '').slice(0, 5) > now.time);
+  }
+
   function filterFutureReservations(events, now) {
-    return events.filter(event =>
-      event.fecha > now.date ||
-      (event.fecha === now.date && String(event.hora || '').slice(0, 5) > now.time)
-    );
+    return events.filter(event => isFutureReservation(event, now));
   }
 
   function formatAgendaText(events) {
@@ -313,6 +352,7 @@
     individualMusicianPay,
     calculateEventUtilityForEvent,
     summarizeEventUtilities,
+    summarizeProfileUtilities,
     canManageEvent,
     findSchedulingConflict,
     requiresPasswordChange,

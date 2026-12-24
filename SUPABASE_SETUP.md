@@ -18,9 +18,9 @@ Estas dos propiedades son públicas por diseño. Nunca pongas una `service_role`
 
 Usa **Iniciar sesión** para entrar con correo y contraseña. El registro público no está habilitado. Para asignar otro administrador, agrega su UUID a `public.event_admins` desde SQL Editor; para revocarlo, elimina esa fila. Los usuarios autenticados no pueden cambiar esta tabla desde la aplicación.
 
-Al iniciar sesión, **Mi perfil** muestra las reservas creadas por esa cuenta, separadas entre próximas y pasadas; “agendado por” no se confunde con el campo de texto **Encargado**. La agenda global continúa mostrando las reservas de todo el grupo. La tarifa de músicos es editable y comienza en 70.000 COP por músico. Fecha, hora, lugar y encargado son obligatorios; los demás importes pueden quedar vacíos.
+Al iniciar sesión, **Mi perfil** muestra el total de reservas creadas por esa cuenta y el histórico personal; “agendado por” no se confunde con el campo de texto **Encargado**. La agenda global continúa mostrando las reservas de todo el grupo. La tarifa de músicos es editable y comienza en 70.000 COP por músico. Fecha, hora, lugar y encargado son obligatorios; los demás importes pueden quedar vacíos.
 
-Solo la cuenta administradora ve la utilidad estimada del encargado: el total del mes y el desglose por encargado están en **Estadísticas**, y cada evento muestra su utilidad en el detalle. Se calcula como valor del evento menos pago total de músicos, sonido, transporte y gasto extra; no confirma por sí mismo que el cliente ya haya pagado.
+Solo la cuenta administradora ve la utilidad estimada global y el desglose por encargado en **Mi perfil**, con eventos pasados, proyección futura y total acumulado. Se calcula como valor del evento menos pago total de músicos, sonido, transporte y gasto extra; no confirma por sí mismo que el cliente ya haya pagado.
 
 Vuelve a ejecutar el esquema actualizado para crear los campos privados de sonido y gasto extra, la tarifa por músico y las restricciones para los datos obligatorios. El campo `pago` guarda la tarifa individual. Al leer, se prioriza `pago_musico` si existe para admitir reservas que guardaban el costo del grupo en `pago`. El campo privado Gastos del evento se calcula al mostrarlo: tarifa individual × cantidad + transporte + sonido + gasto extra. No requiere otra columna ni migrar las reservas existentes.
 
@@ -161,3 +161,20 @@ temporizador. El campo `avisos` de cada reserva sigue disponible en los
 formularios, filtros, vistas de agenda, detalles y estadísticas existentes.
 No se modifican registros, esquema ni permisos de Supabase. El reloj de la
 agenda y la espera de búsqueda conservan sus temporizadores.
+
+## 13. Utilidad acumulada por encargado
+
+El perfil administrativo conserva el histórico de reservas creadas por la cuenta
+y consulta por separado todas las reservas del grupo, paginadas y con los campos
+financieros estrictamente necesarios. Se aplica la fórmula existente por reserva
+y se acumula según el campo `encargado`, no según `created_by`.
+
+El resumen distingue eventos pasados y proyección futura según la fecha y hora
+de Colombia, muestra su total y conserva las pérdidas. Los eventos sin encargado
+o sin datos financieros suficientes se excluyen del desglose y de las sumas; solo
+se informa el número de reservas excluidas. Como en la fórmula existente, los
+gastos opcionales vacíos no se suman. Las diferencias de mayúsculas, espacios y
+acentos tipográficos se agrupan; los apodos distintos no se fusionan.
+La fecha pasada no equivale a confirmación de pago. Solo el administrador ve el
+resumen global; se mantienen las políticas RLS existentes. No se necesitan cambios
+en el esquema ni nuevos campos de Supabase.

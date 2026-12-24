@@ -2,6 +2,7 @@
 // Conserva la sesión de auth.js y el estado de app.js.
 
 const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_musico,num_musicos,trans_pago,avisos';
+    const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,pago_sonido,gasto_extra)';
     const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
     async function refreshAvailableMonths(loadSelected = true) {
@@ -91,7 +92,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         }
         const {data, error} = await supabaseClient
           .from('events')
-          .select(isEventAdmin ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}` : PUBLIC_EVENT_COLUMNS)
+          .select(PUBLIC_EVENT_COLUMNS)
           .eq('created_by', userId)
           .order('fecha', {ascending: true})
           .order('hora', {ascending: true})
@@ -104,6 +105,33 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         if (data.length < pageSize) break;
       }
 
+      return events;
+    }
+
+    async function fetchAdminUtilityEvents(userId, sessionVersion) {
+      const checkAccess = () => {
+        if (!supabaseClient || !isEventAdmin || !isCurrentAgendaSession(userId, sessionVersion)) {
+          throw new Error('Se requiere una sesión de administrador para consultar las utilidades.');
+        }
+      };
+
+      const pageSize = 1000;
+      const events = [];
+      for (let offset = 0; ; offset += pageSize) {
+        checkAccess();
+        const {data, error} = await supabaseClient
+          .from('events')
+          .select(ADMIN_UTILITY_EVENT_COLUMNS)
+          .order('fecha', {ascending: true})
+          .order('hora', {ascending: true})
+          .order('id', {ascending: true})
+          .range(offset, offset + pageSize - 1);
+        checkAccess();
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error('Supabase devolvió una respuesta de utilidades inválida.');
+        events.push(...data);
+        if (data.length < pageSize) break;
+      }
       return events;
     }
 

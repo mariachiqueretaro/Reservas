@@ -23,7 +23,7 @@ const profileRows = [
   {id:'future',fecha:'2099-01-02',hora:'20:00',lugar:'Futuro de prueba',encargado:'Tatan'}
 ];
 
-function fixture({profile=profileRows, reservations=[sample]} = {}) {
+function fixture({profile=profileRows, utility=profileRows, reservations=[sample]} = {}) {
   const nodes = new Map(), titles=[], calls=[], timers=[], copied=[], shared=[];
   function node(id) {
     if (!nodes.has(id)) {
@@ -40,7 +40,7 @@ function fixture({profile=profileRows, reservations=[sample]} = {}) {
     async share(payload){shared.push(payload);}
   };
   const ctx=vm.createContext({
-    console:{error(){}}, window:{}, navigator, member, other, profile, reservations, titles, calls,
+    console:{error(){}}, window:{}, navigator, member, other, profile, utility, reservations, titles, calls,
     document:{
       addEventListener(){}, body:{style:{}},
       getElementById(id){return id==='passwordChangeForm' ? nodes.get(id)||null : node(id);},
@@ -55,9 +55,10 @@ function fixture({profile=profileRows, reservations=[sample]} = {}) {
   run(`
     supabaseClient={};
     currentUser=member;
-    openModal=title=>{titles.push(title);return document.getElementById('modalBody');};
+    openModal=title=>{modalRevision++;titles.push(title);return document.getElementById('modalBody');};
     showPasswordChangeForm=()=>titles.push('password');
     fetchEventsCreatedBy=async id=>{calls.push(['profile',id]);return profile;};
+    fetchAdminUtilityEvents=async (id,version)=>{calls.push(['utility',id,version]);return utility;};
     fetchReservationsForSharing=async now=>{calls.push(['share',now.date]);return reservations;};
   `);
   return {ctx,run,node,titles,calls,copied,shared,navigator};
@@ -101,17 +102,69 @@ test('profile queries own user and shows escaped historical details without priv
   assert.doesNotMatch(html,/<Lugar de prueba>|Futuro de prueba|Utilidad estimada|PRIVADO/);
 });
 
-test('admin profile preserves the utility formula and empty data behavior',async()=>{
-  const f=fixture();
+test('admin profile accumulates all calculable events by manager, not by creator',async()=>{
+  const utility = [
+    {...profileRows[0],created_by:'someone-else'},
+    {...profileRows[0],id:'second',encargado:' cACHO ',created_by:'third',fecha:'2000-02-03',
+      event_private_details:{valor_evento:600000,pago_sonido:20000,gasto_extra:10000}},
+    {...profileRows[0],id:'future',encargado:'Tatan',fecha:'2099-01-02',created_by:'someone-else'},
+    {...profileRows[0],id:'negative',encargado:'Tatan',fecha:'2000-01-01',
+      event_private_details:{valor_evento:400000,pago_sonido:20000,gasto_extra:10000}},
+    {...profileRows[1],id:'missing',encargado:'EXCLUIDO-SIN-VALOR'},
+    {...profileRows[0],id:'missing-manager',encargado:' '},
+    {...profileRows[0],id:'missing-musicians',encargado:'EXCLUIDO-SIN-MUSICOS',num_musicos:0}
+  ];
+  const f=fixture({profile:[],utility});
   f.run('isEventAdmin=true');
   await f.run('openProfilePanel()');
   const html=f.node('modalBody').innerHTML;
-  assert.match(html,/Utilidad estimada/);
-  assert.ok(html.includes(f.run('formatMoney(300000)')));
-  assert.doesNotMatch(html,/PRIVADO/);
-  f.ctx.profile=[];
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profile','member'],['utility','member',0]]);
+  assert.match(html,/Utilidad estimada por encargado/);
+  assert.match(html,/<strong>0<\/strong><span>Total agendado/);
+  assert.match(html,/<strong>Cacho<\/strong>/);
+  assert.match(html,/<strong>Tatan<\/strong>/);
+  assert.equal((html.match(/class="profile-utility-manager"/g)||[]).length,2);
+  for(const value of [400000,300000,-100000,200000,600000,100000]) {
+    assert.ok(html.includes(f.run('formatMoney('+value+')')),String(value));
+  }
+  assert.match(html,/3 evento\(s\) excluidos/);
+  assert.doesNotMatch(html,/PRIVADO|EXCLUIDO-SIN|cACHO/);
+  f.ctx.utility=[];
   await f.run('openProfilePanel()');
   assert.match(f.node('modalBody').innerHTML,/No hay reservas con datos suficientes/);
+});
+
+test('an admin utility lookup failure preserves the personal profile',async()=>{
+  const f=fixture();
+  f.run('isEventAdmin=true; fetchAdminUtilityEvents=async()=>{throw new Error("<fallo de utilidades>")};');
+  await f.run('openProfilePanel()');
+  const html=f.node('modalBody').innerHTML;
+  assert.match(html,/Total agendado/);
+  assert.match(html,/No fue posible cargar las utilidades: &lt;fallo de utilidades&gt;/);
+  assert.match(html,/&lt;Lugar de prueba&gt;/);
+});
+
+test('pending utility results cannot render after closing profile, changing account or losing admin role',async()=>{
+  for(const change of [
+    'closeModal(true); document.getElementById("modalBody").innerHTML="Otro contenido"',
+    'handleAuthStateChange("SIGNED_IN",{user:other})',
+    'isEventAdmin=false'
+  ]) {
+    const slow=deferred();
+    const f=fixture({utility:slow.promise});
+    f.run('isEventAdmin=true');
+    const pending=f.run('openProfilePanel()');
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.match(f.node('modalBody').innerHTML,/Cargando utilidades del grupo/);
+    f.run(change);
+    slow.resolve(profileRows);
+    await pending;
+    const html=f.node('modalBody').innerHTML;
+    assert.ok(!html.includes(f.run('formatMoney(300000)')));
+    if(change==='isEventAdmin=false') assert.doesNotMatch(html,/Utilidad estimada/);
+    if(change.startsWith('closeModal')) assert.equal(html,'Otro contenido');
+  }
 });
 
 test('profile failure displays an escaped error',async()=>{

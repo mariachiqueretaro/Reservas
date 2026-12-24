@@ -18,6 +18,7 @@
     let monthLoadRequestId = 0;
     let activeEventId = null;
     let agendaSessionVersion = 0;
+    let modalRevision = 0;
 
     const dateCache = new Map();
     const badgeCache = new Map();
@@ -59,6 +60,11 @@
     function refreshAgendaAfterAdminCheck(roleChanged) {
       if (roleChanged && SHEETS_CONFIG[currentMonth]) {
         loadMonthData(currentMonth);
+      }
+      const profileBody = document.getElementById('modalBody');
+      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility')) {
+        closeModal(true);
+        profileBody.replaceChildren();
       }
       const event = allEvents.find(item => item.id === activeEventId);
       const modal = document.getElementById('eventModal');
@@ -626,6 +632,7 @@
     function closeModal(forceOrEvent = false) {
       const force = forceOrEvent === true;
       if (mustChangePassword && !force) return;
+      modalRevision++;
       document.getElementById('eventModal')?.classList.remove(
         'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal'
       );
@@ -635,6 +642,7 @@
     }
 
     function openModal(title) {
+      modalRevision++;
       const modal = document.getElementById('eventModal'), modalBody = document.getElementById('modalBody');
       modal.querySelector('.modal-header h3').textContent = title;
       const isForm = title !== '📅 Detalles del Evento';

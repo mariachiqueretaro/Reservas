@@ -1,13 +1,48 @@
 // Perfil personal y resumen administrativo de utilidad.
 // Consultas en agenda-data.js; sesión y permiso en auth.js.
 
-    function renderProfileEvents(events, now) {
+    function renderProfileUtility(report, error = null) {
+      const money = (value, count) => count ? escapeHtml(formatMoney(value)) : '—';
+      const cards = summary => `
+        <div class="profile-utility-grid">
+          <div class="profile-summary-card"><strong>${money(summary.pastTotal, summary.pastCount)}</strong><span>Pasados · ${summary.pastCount} evento(s)</span></div>
+          <div class="profile-summary-card"><strong>${money(summary.futureTotal, summary.futureCount)}</strong><span>Futuros · ${summary.futureCount} evento(s)</span></div>
+          <div class="profile-summary-card"><strong>${money(summary.total, summary.eventCount)}</strong><span>Total · ${summary.eventCount} evento(s)</span></div>
+        </div>`;
+
+      return `
+        <section class="profile-utility admin-utility-summary" aria-label="Utilidad estimada por encargado">
+          <h4>Utilidad estimada por encargado</h4>
+          <p class="form-help">Solo reservas con utilidad calculable, sin importar quién las creó. La utilidad de eventos futuros es una proyección. Valor del evento menos músicos, transporte, sonido y gastos extras. No confirma el cobro efectivo al cliente.</p>
+          ${error
+            ? `<p class="backend-status-panel is-visible error" role="alert">No fue posible cargar las utilidades: ${escapeHtml(error)}</p>`
+            : report
+              ? `
+                ${cards(report)}
+                ${report.missingCount ? `<p class="form-help">${report.missingCount} evento(s) excluidos por falta de datos o encargado.</p>` : ''}
+                ${report.eventCount ? '' : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
+                ${report.byEncargado.length ? `
+                  <div class="admin-utility-managers">
+                    ${report.byEncargado.map(manager => `
+                      <article class="profile-utility-manager">
+                        <div class="profile-utility-heading">
+                          <strong>${escapeHtml(manager.encargado)}</strong>
+                          <small>${manager.eventCount} evento(s) con utilidad calculada</small>
+                        </div>
+                        ${cards(manager)}
+                      </article>
+                    `).join('')}
+                  </div>` : ''}
+              `
+              : '<p class="loading">Cargando utilidades del grupo...</p>'}
+        </section>
+      `;
+    }
+
+    function renderProfileEvents(events, now, utilityReport = null, utilityError = null) {
       const upcoming = window.ReservasEventData.filterFutureReservations(events, now);
       const upcomingIds = new Set(upcoming.map(event => event.id));
       const past = events.filter(event => !upcomingIds.has(event.id));
-      const utilitySummary = isEventAdmin
-        ? window.ReservasEventData.summarizeEventUtilities(events)
-        : null;
       const renderEventCard = event => {
         const eventDate = new Date(`${event.fecha}T12:00:00Z`);
         const dateLabel = eventDate.toLocaleDateString('es-CO', {
@@ -36,15 +71,7 @@
             <div class="profile-summary-card"><strong>${events.length}</strong><span>Total agendado</span></div>
             <div class="profile-summary-card"><strong>${past.length}</strong><span>Pasados</span></div>
           </div>
-          ${utilitySummary ? `
-            <section class="profile-utility" aria-label="Utilidad estimada del administrador">
-              <h4>Utilidad estimada</h4>
-              <p class="form-help">Valor del evento menos músicos, transporte, sonido y gastos extras.</p>
-              ${utilitySummary.eventCount
-                ? `<div class="profile-summary-card"><strong>${escapeHtml(formatMoney(utilitySummary.total))}</strong><span>Utilidad de ${utilitySummary.eventCount} evento${utilitySummary.eventCount === 1 ? '' : 's'}</span></div>`
-                : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
-            </section>
-          ` : ''}
+          ${isEventAdmin ? renderProfileUtility(utilityReport, utilityError) : ''}
           <details class="profile-history">
             <summary>Eventos pasados (${past.length})</summary>
             ${past.length
@@ -65,21 +92,44 @@
       const userId = currentUser.id;
       const sessionVersion = agendaSessionVersion;
       const body = openModal('Mi perfil');
+      const revision = modalRevision;
+      const isCurrentProfile = () => modalRevision === revision &&
+        isCurrentAgendaSession(userId, sessionVersion);
       body.innerHTML = '<div class="loading">Cargando tus reservas...</div>';
+
+      let events;
+      const now = window.ReservasDateUtils.currentDateTimeInBogota();
       try {
         const eventRows = await fetchEventsCreatedBy(userId);
-        const events = eventRows.map(row => {
+        if (!isCurrentProfile()) return;
+        events = eventRows.map(row => {
           const event = databaseRowToEvent(row);
           // El perfil necesita la fecha ISO para separar eventos pasados.
           event.fecha = row.fecha;
           return event;
         });
-        if (!isCurrentAgendaSession(userId, sessionVersion)) return;
-        const now = window.ReservasDateUtils.currentDateTimeInBogota();
         body.innerHTML = renderProfileEvents(events, now);
       } catch (error) {
-        if (!isCurrentAgendaSession(userId, sessionVersion)) return;
+        if (!isCurrentProfile()) return;
         console.error('Error cargando las reservas del perfil:', error);
         body.innerHTML = `<div class="backend-status-panel is-visible error" role="alert">No fue posible cargar tus reservas: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      if (!isEventAdmin) return;
+      try {
+        const rows = await fetchAdminUtilityEvents(userId, sessionVersion);
+        if (!isCurrentProfile()) return;
+        if (!isEventAdmin) {
+          body.innerHTML = renderProfileEvents(events, now);
+          return;
+        }
+        const utilityEvents = rows.map(row => ({...databaseRowToEvent(row), fecha: row.fecha}));
+        const report = window.ReservasEventData.summarizeProfileUtilities(utilityEvents, now);
+        body.innerHTML = renderProfileEvents(events, now, report);
+      } catch (error) {
+        if (!isCurrentProfile()) return;
+        if (isEventAdmin) console.error('Error cargando utilidades por encargado:', error);
+        body.innerHTML = renderProfileEvents(events, now, null, error.message || String(error));
       }
     }

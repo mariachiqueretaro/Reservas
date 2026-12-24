@@ -205,6 +205,39 @@ test('profile requests use the current user filter and reject a mismatched sessi
   assert.deepEqual(operation(f.calls[1],'range'),['range',1000,1999]);
   f.run('currentUser={id:"admin"}; isEventAdmin=true');
   await f.run('fetchEventsCreatedBy("admin")');
-  assert.match(operation(f.calls[2],'select')[1],/event_private_details/);
+  assert.equal(operation(f.calls[2],'select')[1],f.run('PUBLIC_EVENT_COLUMNS'));
   assert.deepEqual(operation(f.calls[2],'eq'),['eq','created_by','admin']);
+});
+
+test('admin utilities query all reservations with minimal financial fields and stable pagination',async()=>{
+  const page=Array.from({length:1000},(_,i)=>row('all-'+i));
+  const f=fixture([ok(page),ok([row('other-creator')])]);
+  await assert.rejects(f.run('fetchAdminUtilityEvents("admin",0)'),/administrador/);
+  f.run('currentUser={id:"member"}');
+  await assert.rejects(f.run('fetchAdminUtilityEvents("member",0)'),/administrador/);
+  assert.equal(f.calls.length,0);
+  f.run('currentUser={id:"admin"}; isEventAdmin=true');
+  await assert.rejects(f.run('fetchAdminUtilityEvents("admin",1)'),/administrador/);
+  const result=await f.run('fetchAdminUtilityEvents("admin",0)');
+  assert.equal(result.length,1001);
+  assert.equal(operation(f.calls[0],'select')[1],
+    'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,pago_sonido,gasto_extra)');
+  assert.ok(!operation(f.calls[0],'eq'));
+  assert.deepEqual(json(f.calls[0].operations.filter(op=>op[0]==='order')),
+    [['order','fecha',{ascending:true}],['order','hora',{ascending:true}],['order','id',{ascending:true}]]);
+  assert.deepEqual(operation(f.calls[1],'range'),['range',1000,1999]);
+});
+
+test('admin utility query stops if role or session changes before a response',async()=>{
+  for(const change of ['isEventAdmin=false','agendaSessionVersion++','mustChangePassword=true']) {
+    const slow=deferred();
+    const f=fixture([slow.promise]);
+    f.run('currentUser={id:"admin"}; isEventAdmin=true');
+    const pending=f.run('fetchAdminUtilityEvents("admin",0)');
+    await Promise.resolve();
+    f.run(change);
+    slow.resolve(ok(Array.from({length:1000},(_,i)=>row('all-'+i))));
+    await assert.rejects(pending,/administrador/);
+    assert.equal(f.calls.length,1);
+  }
 });

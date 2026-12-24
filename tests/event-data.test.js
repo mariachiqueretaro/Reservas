@@ -601,7 +601,8 @@ const adminProfileHtml = vm.runInContext(`
   profileEvents[0].valorEvento = '800000';
   profileEvents[0].pagoSonido = '20000';
   profileEvents[0].gastoExtra = '10000';
-  renderProfileEvents(profileEvents, {date: '2026-12-23', time: '07:00'})
+  renderProfileEvents(profileEvents, {date: '2026-12-23', time: '07:00'},
+    window.ReservasEventData.summarizeProfileUtilities(profileEvents, {date: '2026-12-23', time: '07:00'}))
 `, context);
 assert(adminProfileHtml.includes('Utilidad estimada'));
 assert(adminProfileHtml.includes('160.000'));
@@ -623,4 +624,24 @@ for (const row of [{pago: 70000}, {pago: 420000, pago_musico: 70000}, {pago: 700
   assert.equal(data.calculateEventExpenses(event), null);
   assert.equal(data.calculateEventUtilityForEvent(event), null);
 }
+
+const report = context.window.ReservasEventData.summarizeProfileUtilities([
+  {...context.utilityEvents[0],encargado:'Andrés',fecha:'2026-12-23',hora:'6:00 AM',_timeValue:'06:00:00'},
+  {...context.utilityEvents[1],encargado:'  andres  ',fecha:'2026-12-23',hora:'9:00 PM',_timeValue:'21:00:00'},
+  {...context.utilityEvents[2],encargado:'No incluido',fecha:'2026-12-21'},
+  {...context.utilityEvents[0],encargado:'Otra persona',fecha:'2026-12-21',valorEvento:'0'},
+  {...context.utilityEvents[0],encargado:'',fecha:'2026-12-21'},
+  {...context.utilityEvents[0],encargado:'Saldo cero',fecha:'2026-12-21',valorEvento:'640000'}
+],{date:'2026-12-23',time:'07:00'});
+const byName = Object.fromEntries(report.byEncargado.map(manager=>[manager.encargado, manager]));
+assert.equal(byName['Andrés'].pastTotal,160000);
+assert.equal(byName['Andrés'].futureTotal,130000);
+assert.equal(byName['Andrés'].eventCount,2);
+assert.equal(byName['Otra persona'].pastTotal,-640000);
+assert.equal(byName['Saldo cero'].pastTotal,0);
+assert.equal(byName['Saldo cero'].eventCount,1);
+assert.equal(report.eventCount,4);
+assert.equal(report.missingCount,2);
+assert.equal(report.total,-350000);
+assert.equal(byName['No incluido'],undefined);
 console.log('Event data mapping tests passed.');
