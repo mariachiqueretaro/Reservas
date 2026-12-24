@@ -96,7 +96,11 @@ function form(values) {
 
 test('script order loads shared auth bindings before app.js', () => {
   const html = readFileSync(path.join(root, 'index.html'), 'utf8');
-  const files = Array.from(html.matchAll(/<script src="([^"]+)"/g), match => match[1]);
+  const sources = Array.from(html.matchAll(/<script src="([^"]+)"/g), match => match[1]);
+  const files = sources.map(source => source.split('?')[0]);
+  const version = sources.find(source => source.startsWith('app.js?'))?.split('?')[1];
+  assert.match(version || '', /^v=.+$/);
+  assert.equal(sources.find(source => source.startsWith('js/reservations.js?'))?.split('?')[1], version);
   assert.deepEqual(files.filter(file => scripts.includes(file)), scripts);
   const {run} = fixture();
   assert.equal(run('typeof initializeSupabase'), 'function');

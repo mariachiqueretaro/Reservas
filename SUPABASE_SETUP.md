@@ -74,3 +74,7 @@ la visualización y los eventos de interfaz compartidos.
 Las pruebas de reservas usan un cliente Supabase simulado para verificar
 permisos, conflictos de horario, guardado, eliminación y reversión de una
 creación si falla el guardado privado.
+
+Al mover funciones entre scripts, actualiza el parámetro de versión de los
+scripts afectados en `index.html` para evitar combinar archivos de distintas
+versiones en la caché del navegador.
