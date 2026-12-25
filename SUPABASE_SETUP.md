@@ -268,3 +268,11 @@ Antes de publicar esta versión en una instalación existente:
    La búsqueda, ambas tablas, el calendario y el detalle solo muestran notas
    autorizadas. Los datos ya descargados por clientes de versiones anteriores
    (o exportaciones previas) no pueden retirarse retroactivamente.
+
+### Visibilidad de la columna NOTAS
+
+Sin una sesión activa, la tabla principal y la histórica tienen nueve columnas:
+no muestran encabezado, celdas ni espacio reservado para notas. La búsqueda
+pública no incluye notas. Con sesión activa se muestran las diez columnas;
+solo aparecen los textos que permiten las políticas RLS. No se requieren
+cambios adicionales en Supabase.

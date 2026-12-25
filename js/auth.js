@@ -8,13 +8,33 @@ let currentUser = null;
 let isEventAdmin = false;
 let mustChangePassword = false;
 
+// La columna y la búsqueda de notas solo se ofrecen con una sesión activa.
+function canShowNotesColumn() {
+  return Boolean(currentUser?.id && !mustChangePassword);
+}
+
+function reservationColumnCount() {
+  return canShowNotesColumn() ? 10 : 9;
+}
+
+function syncNotesColumn() {
+  const visible = canShowNotesColumn();
+  for (const id of ['reservationNotesCol', 'reservationNotesHeader']) {
+    const element = document.getElementById(id);
+    if (element) element.hidden = !visible;
+  }
+  document.getElementById('eventsTable')?.setAttribute?.('data-notes-visible', String(visible));
+  document.getElementById('searchInput')?.setAttribute?.('aria-label',
+    visible ? 'Buscar por fecha, lugar, encargado o notas' : 'Buscar por fecha, lugar o encargado');
+}
+
 async function initializeSupabase(loadSdk = () => import('https://esm.sh/@supabase/supabase-js@2')) {
   const {url, anonKey} = window.SUPABASE_CONFIG || {};
   if (!url || !anonKey || url.includes('YOUR_PROJECT') || anonKey.includes('YOUR_')) {
     updateAuthControls();
     showBackendStatus('Configura la URL del proyecto y la clave pública en supabase-config.js para conectar la agenda.', 'warning');
     document.getElementById('tableBody').innerHTML =
-      '<tr><td colspan="10" class="no-results">Configura Supabase para cargar la agenda.</td></tr>';
+      '<tr><td colspan="9" class="no-results">Configura Supabase para cargar la agenda.</td></tr>';
     return;
   }
 
@@ -47,9 +67,10 @@ async function initializeSupabase(loadSdk = () => import('https://esm.sh/@supaba
 
 function handleAuthStateChange(_event, session) {
   const previousUserId = currentUser?.id;
+  const previousPasswordRequired = mustChangePassword;
   currentUser = session?.user || null;
   mustChangePassword = window.ReservasEventData.requiresPasswordChange(currentUser);
-  if (previousUserId === currentUser?.id) {
+  if (previousUserId === currentUser?.id && previousPasswordRequired === mustChangePassword) {
     updateAuthControls();
     if (mustChangePassword) showPasswordChangeForm();
     else if (document.getElementById('passwordChangeForm')) closeModal(true);
@@ -92,6 +113,7 @@ function reportEventAdminStatusError(error) {
 }
 
 function updateAuthControls() {
+  syncNotesColumn();
   const authStatus = document.getElementById('authStatus');
   const loginButton = document.getElementById('loginButton');
   const profileButton = document.getElementById('profileButton');

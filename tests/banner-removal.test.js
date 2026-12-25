@@ -84,6 +84,7 @@ test('initialization, search, month switching and renderAll need no banner', () 
 
   node('searchInput').value = 'nota migrada';
   run(`
+    currentUser = {id:"owner"};
     currentMonth = 'mayo-2030';
     allEvents = [
       {id:'notice', fecha:'15 de mayo', _dateObj:new Date(2030,4,15), notas:'Nota migrada'},

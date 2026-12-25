@@ -143,7 +143,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico
       const requestId = ++monthLoadRequestId;
       const config = SHEETS_CONFIG[monthKey];
       const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = `<tr><td colspan="10" class="loading">Cargando ${config.label}...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${reservationColumnCount()}" class="loading">Cargando ${config.label}...</td></tr>`;
       document.getElementById('upcomingCards').innerHTML = '<div class="loading">Cargando...</div>';
       document.getElementById('historicoView').innerHTML = '<div class="loading">Cargando histórico...</div>';
       document.getElementById('calendarGrid').innerHTML = '<div class="loading" style="grid-column:1/-1;text-align:center;padding:20px;">Cargando calendario...</div>';
@@ -238,7 +238,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico
         if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
         console.error('Error cargando datos:', error);
         document.getElementById('tableBody').innerHTML =
-          `<tr><td colspan="10" class="error">⚠️ Error: ${escapeHtml(error.message)}</td></tr>`;
+          `<tr><td colspan="${reservationColumnCount()}" class="error">⚠️ Error: ${escapeHtml(error.message)}</td></tr>`;
         showBackendStatus(`No fue posible cargar los eventos: ${error.message}`, 'error');
       }
     }

@@ -66,12 +66,15 @@
 
     function renderTable() {
       const tbody = document.getElementById('tableBody');
+      const showNotes = canShowNotesColumn();
+      const columns = reservationColumnCount();
+      syncNotesColumn();
       if (isPastMonth(currentMonth)) {
-        tbody.innerHTML = `<tr><td colspan="10" class="no-results">📜 Mes histórico. Ve a <strong>"Histórico"</strong>.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${columns}" class="no-results">📜 Mes histórico. Ve a <strong>"Histórico"</strong>.</td></tr>`;
         return;
       }
       const future = filteredEvents.filter(e => !e._isPast);
-      if (!future.length) {tbody.innerHTML = '<tr><td colspan="10" class="no-results">✨ No hay eventos futuros</td></tr>'; return;}
+      if (!future.length) {tbody.innerHTML = `<tr><td colspan="${columns}" class="no-results">✨ No hay eventos futuros</td></tr>`; return;}
       const sorted = [...future].sort((a, b) => a._dateObj - b._dateObj);
       tbody.innerHTML = sorted.map(e => {
         const shortDate = e._dateObj && !Number.isNaN(e._dateObj.getTime())
@@ -83,7 +86,7 @@
         return `<tr onclick="showModalEventById('${escapeHtml(e.id)}')" style="cursor:pointer">` +
           `<td title="${e._safe.fecha}"><span class="table-date">${shortDate}</span></td><td title="${e._safe.dia}"><span class="table-day">${e._safe.dia}</span></td><td title="${e._safe.hora}">${e._safe.hora}</td>` +
           `<td title="${e._safe.lugar}">${e._safe.lugar || '-'}</td><td title="${e._safe.encargado}"><span class="badge-person ${e._badgeClass}">${e._personIcon} ${e._safe.encargado || '-'}</span></td>` +
-          `<td title="${e._safe.notas}">${e._safe.notas || '-'}</td>` +
+          (showNotes ? `<td title="${e._safe.notas}">${e._safe.notas || '-'}</td>` : '') +
           `<td class="table-money" title="${escapeHtml(transport)}">${transport}</td>` +
           `<td class="table-money ${e._isPast ? 'paid' : ''}" title="${escapeHtml(pay)}">${pay}</td>` +
           `<td><span class="badge-status ${e._isPast ? 'badge-confirmed' : 'badge-pending'}">${e._isPast ? '✓ CONFIRMADO' : '⏳ PENDIENTE'}</span></td>` +
@@ -93,6 +96,7 @@
 
     function renderHistoricoCompleto() {
       const container = document.getElementById('historicoView');
+      const showNotes = canShowNotesColumn();
       renderMonthResume();
       const c = SHEETS_CONFIG[currentMonth];
       const past = filteredEvents.filter(e => e._isPast);
@@ -115,7 +119,7 @@
       </div>
       <p class="mobile-table-hint" id="historyScrollHint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
       <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de eventos realizados" aria-describedby="historyScrollHint">
-        <table class="historico-table">
+        <table class="historico-table" data-notes-visible="${showNotes}">
           <thead>
             <tr>
               <th>FECHA</th>
@@ -123,7 +127,7 @@
               <th>HORA</th>
               <th>LUGAR</th>
               <th>ENCARGADO</th>
-              <th>NOTAS</th>
+              ${showNotes ? '<th>NOTAS</th>' : ''}
               <th>TRANSP.</th>
               <th>PAGO POR MÚSICO</th>
               <th>ESTADO</th>
@@ -142,7 +146,7 @@
         <td>${e._safe.hora}</td>
         <td title="${e._safe.lugar}">${e._safe.lugar || '-'}</td>
         <td><span class="badge-person ${e._badgeClass}">${e._personIcon} ${e._safe.encargado || '-'}</span></td>
-        <td title="${e._safe.notas}" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e._safe.notas || '-'}</td>
+        ${showNotes ? `<td title="${e._safe.notas}" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e._safe.notas || '-'}</td>` : ''}
         <td class="table-money">${formatMoney(e.transPago)}</td>
         <td class="table-money paid">${formatMoney(individualMusicianPay(e))}</td>
         <td><span class="badge-status badge-confirmed">✓ CONFIRMADO</span></td>

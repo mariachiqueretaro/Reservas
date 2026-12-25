@@ -157,7 +157,20 @@ async function run(engine, name) {
     await auth('Solo lectura');
     await row.waitFor();
     assert(await page.locator('#addEventButton').isDisabled());
-    assert.equal(await row.locator('td').nth(5).getAttribute('title'), '');
+    const assertPublicColumns = async () => {
+      assert.equal(await page.locator('#eventsTable thead th:visible').count(), 9);
+      assert.equal(await row.locator('td').count(), 9);
+      assert.equal(await page.locator('#reservationNotesHeader').isVisible(), false);
+      assert.equal(await page.locator('#reservationNotesCol').evaluate(el => getComputedStyle(el).display), 'none');
+      assert.equal(await page.locator('#searchInput').getAttribute('aria-label'), 'Buscar por fecha, lugar o encargado');
+      await tab(/Histórico/);
+      assert.equal(await page.locator('.historico-table thead th').count(), 9);
+      assert.equal(await page.locator('.historico-table tbody tr').first().locator('td').count(), 9);
+      assert.equal(await page.locator('.historico-table thead').getByText('NOTAS', {exact:true}).count(),0);
+      await tab(/Tabla/);
+      await row.waitFor();
+    };
+    await assertPublicColumns();
     await row.locator('td').first().click();
     assert.equal(await page.locator('.modal-notes').count(), 0);
     await close();
@@ -343,6 +356,12 @@ async function run(engine, name) {
       await close();
       console.log(name + ' ' + width + 'px: views and dialogs checked');
     }
+    // Closing the session must also remove both note columns and private text.
+    await page.locator('#logoutButton').click();
+    await auth('Solo lectura');
+    await tab(/Tabla/);
+    await row.waitFor();
+    await assertPublicColumns();
     assert.deepEqual(errors, []);
     assert.equal(layoutFailures.length, 0, layoutFailures.join('\n'));
   } finally {
