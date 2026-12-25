@@ -111,13 +111,22 @@ test('individual event details retain migrated notes with escaped text', () => {
   const {run, node} = fixture();
   run(`
     openModal = () => node('modalBody');
-    renderEventDetails({
+    currentUser = {id:'owner'};
+    const example = {
+      createdBy:'owner',
       id:'notice', _dateObj:new Date(2030,4,15), notas:'Nota <prueba>',
       _safe:{hora:'7 PM', lugar:'Lugar ficticio', encargado:'Tatan', notas:'Nota &lt;prueba&gt;'},
       numMusicos:'6', transPago:'0', pagoMusico:'70000'
-    });
+    };
+    renderEventDetails(example);
   `);
   assert.doesNotMatch(node('modalBody').innerHTML, /modal-aviso-section/);
   assert.match(node('modalBody').innerHTML, /class="modal-value modal-notes"/);
+  assert.match(node('modalBody').innerHTML, /Nota &lt;prueba&gt;/);
+  for (const user of ['null', '{id:"other"}']) {
+    run(`currentUser=${user}; renderEventDetails(example)`);
+    assert.doesNotMatch(node('modalBody').innerHTML, /modal-notes|Nota &lt;prueba&gt;/);
+  }
+  run('currentUser={id:"admin"}; isEventAdmin=true; renderEventDetails(example)');
   assert.match(node('modalBody').innerHTML, /Nota &lt;prueba&gt;/);
 });

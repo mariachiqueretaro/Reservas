@@ -12,8 +12,9 @@ const example = {
   fecha: '2030-05-20', dia: 'lunes', hora: '19:00:00',
   lugar: 'Salón de eventos de prueba en una dirección muy larga',
   encargado: longName, pago: 70000, pago_musico: 70000, num_musicos: 5,
-  trans_pago: 30000, notas: 'Nota de prueba '.repeat(12),
+  trans_pago: 30000,
   created_by: 'admin', event_private_details: {
+    notas: 'Nota de prueba '.repeat(12),
     valor_evento: 650000, pago_sonido: 0, gasto_extra: 0,
     cliente_contacto: 'Cliente ficticio', abono_cliente: 100000, valor_cobrar_cliente: 550000
   }
@@ -61,6 +62,7 @@ export function createClient() {
               (key === 'event_private_details' && privateColumns.length > 0))
               .map(([key,value]) => {
                 if (key !== 'event_private_details') return [key,value];
+                if (!session || (session.user.id !== 'admin' && row.created_by !== session.user.id)) return [key, null];
                 const project = detail => Object.fromEntries(Object.entries(detail || {}).filter(([field]) => privateColumns.includes(field)));
                 return [key, Array.isArray(value) ? value.map(project) : value == null ? null : project(value)];
               })
@@ -155,6 +157,10 @@ async function run(engine, name) {
     await auth('Solo lectura');
     await row.waitFor();
     assert(await page.locator('#addEventButton').isDisabled());
+    assert.equal(await row.locator('td').nth(5).getAttribute('title'), '');
+    await row.locator('td').first().click();
+    assert.equal(await page.locator('.modal-notes').count(), 0);
+    await close();
     await assertLayout(page, name + ' public');
     await page.locator('#loginButton').click();
     await page.locator('#loginForm').waitFor();
@@ -186,7 +192,7 @@ async function run(engine, name) {
       assert.deepEqual(invalidTableRows, [], name + ' ' + width + 'px: main table must stay on one line');
       assert.equal(await row.locator('td').nth(3).getAttribute('title'), example.lugar);
       assert.equal(await row.locator('td').nth(4).getAttribute('title'), longName);
-      assert.equal(await row.locator('td').nth(5).getAttribute('title'), example.notas);
+      assert.equal(await row.locator('td').nth(5).getAttribute('title'), example.event_private_details.notas);
       assert.equal(await row.locator('.table-date').innerText(), '20/05');
       assert.equal(await row.locator('td').nth(2).innerText(), '1:00 PM');
       if (width <= 600) {

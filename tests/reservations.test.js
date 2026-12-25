@@ -138,13 +138,15 @@ test('all basic fields are required and zero musicians is rejected', async () =>
 
 test('a new reservation sends both payloads in exactly one RPC without client-supplied owner', async () => {
   const f = fixture();
-  const submitted = await save(f);
+  const submitted = await save(f, {notas:'Nota privada de prueba'});
   assert.equal(submitted.errorBox.textContent, '');
   assert.deepEqual(f.calls.map(c => c[0]), ['schedule', 'rpc']);
   const args = f.calls[1][1];
   assert.equal(args.p_event_id, null);
   assert.equal(args.p_event.pago_musico, 70000);
   assert.equal(args.p_event.cliente_contacto, undefined);
+  assert.equal(args.p_event.notas, undefined);
+  assert.equal(args.p_private.notas, 'Nota privada de prueba');
   assert.equal(args.p_private.owner_id, undefined);
   assert.equal(args.p_private.event_id, undefined);
   assert.equal(args.p_private.cliente_contacto, 'Contacto de prueba');

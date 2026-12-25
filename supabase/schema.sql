@@ -3,7 +3,6 @@ create table if not exists public.events (
   fecha date not null,
   dia text not null,
   hora text not null,
-  notas text not null default '',
   lugar text not null,
   encargado text not null,
   pago numeric(12, 2) not null default 0 check (pago >= 0),
@@ -193,6 +192,7 @@ begin
     select 1 from information_schema.columns
     where table_schema = 'public' and table_name = 'events' and column_name = 'avisos'
   ) then
+    alter table public.events add column if not exists notas text not null default '';
     execute $migration$
       update public.events
       set notas = case
@@ -213,6 +213,51 @@ end;
 $$;
 
 
+-- Las notas privadas utilizan las políticas RLS de event_private_details.
+-- Acceso exclusivo al creador de la reserva y a los administradores activos.
+do $$
+begin
+  -- Mantener el mismo orden de bloqueos que el guardado atómico.
+  lock table public.events in access exclusive mode;
+  lock table public.event_private_details in access exclusive mode;
+  alter table public.event_private_details
+    add column if not exists notas text not null default '';
+
+  -- Nunca retirar notas antes de consolidar los avisos históricos.
+  if exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='events' and column_name='avisos') then
+    raise exception 'Ejecuta primero 02-retirar-avisos.sql.';
+  end if;
+
+  if exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='events' and column_name='notas') then
+    -- Si una instalación parcial tiene textos distintos, abortar sin perder datos.
+    if exists (select 1 from public.events e
+        join public.event_private_details d on d.event_id=e.id
+        where coalesce(e.notas,'') <> '' and d.notas <> '' and d.notas is distinct from e.notas) then
+      raise exception 'Hay notas públicas y privadas distintas; revisar antes de migrar.';
+    end if;
+
+    insert into public.event_private_details as d (event_id, owner_id, notas)
+    select e.id, e.created_by, e.notas
+    from public.events e where coalesce(e.notas,'') <> ''
+    on conflict (event_id) do update
+      set notas = excluded.notas,
+          owner_id = coalesce(excluded.owner_id, d.owner_id);
+
+    -- Verificar texto exacto, incluida cualquier nota histórica sin creador.
+    if exists (select 1 from public.events e
+        left join public.event_private_details d on d.event_id=e.id
+        where coalesce(e.notas,'') <> '' and d.notas is distinct from e.notas) then
+      raise exception 'No se pudo conservar el texto exacto de todas las notas.';
+    end if;
+
+    -- RESTRICT: una dependencia no prevista cancela toda la migración.
+    alter table public.events drop column notas;
+  end if;
+end;
+$$;
+
 alter table public.events enable row level security;
 
 revoke all on public.events from anon, public, authenticated;
@@ -222,12 +267,12 @@ alter table public.events
   drop column if exists abono_cliente,
   drop column if exists valor_cobrar_cliente;
 
-grant select (id, fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
+grant select (id, fecha, dia, hora, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
   on public.events to anon;
 grant select on public.events to authenticated;
-grant insert (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
+grant insert (fecha, dia, hora, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
   on public.events to authenticated;
-grant update (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
+grant update (fecha, dia, hora, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
   on public.events to authenticated;
 grant delete on public.events to authenticated;
 
@@ -446,6 +491,25 @@ create trigger prevent_event_schedule_conflict
 create index if not exists events_fecha_hora_idx
   on public.events (fecha, hora);
 
+-- Defensa adicional contra políticas permisivas de instalaciones antiguas.
+alter table public.event_private_details enable row level security;
+revoke all on public.event_private_details from anon, public;
+drop policy if exists "Private details only for creators and admins" on public.event_private_details;
+create policy "Private details only for creators and admins"
+  on public.event_private_details as restrictive for all to authenticated
+  using (
+    not public.must_change_password()
+    and (public.is_event_admin() or exists (
+      select 1 from public.events e where e.id=event_id and e.created_by=(select auth.uid())
+    ))
+  )
+  with check (
+    not public.must_change_password()
+    and (public.is_event_admin() or exists (
+      select 1 from public.events e where e.id=event_id and e.created_by=(select auth.uid())
+    ))
+  );
+
 -- Guardado transaccional de reservas (también disponible como migración independiente).
 create or replace function public.save_reservation_atomic(
   p_event_id uuid,
@@ -480,6 +544,14 @@ begin
   if jsonb_typeof(p_event) is distinct from 'object'
     or jsonb_typeof(p_private) is distinct from 'object' then
     raise exception 'Se requieren los datos básicos y los gastos de la reserva.' using errcode = '22023';
+  end if;
+
+  -- Una versión antigua del formulario no puede sobrescribir notas privadas.
+  if p_event ? 'notas' then
+    raise exception 'Actualiza la agenda antes de guardar notas privadas.' using errcode = '22023';
+  end if;
+  if p_private ? 'notas' and jsonb_typeof(p_private->'notas') not in ('string','null') then
+    raise exception 'La nota debe ser texto.' using errcode = '22023';
   end if;
 
   v_time := p_event->>'hora';
@@ -535,15 +607,15 @@ begin
 
   if p_event_id is null then
     insert into public.events as e
-      (fecha, dia, hora, lugar, encargado, notas, pago, pago_musico, num_musicos, trans_pago)
+      (fecha, dia, hora, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
     values
-      (v_date, v_day, v_time, v_place, v_manager, coalesce(p_event->>'notas', ''),
+      (v_date, v_day, v_time, v_place, v_manager,
        v_rate, v_rate, v_count::integer, v_transport)
     returning e.id, e.created_by into v_id, v_owner;
   else
     update public.events as e
     set fecha = v_date, dia = v_day, hora = v_time, lugar = v_place,
-        encargado = v_manager, notas = case when p_event ? 'notas' then coalesce(p_event->>'notas','') else e.notas end,
+        encargado = v_manager,
         pago = v_rate, pago_musico = v_rate, num_musicos = v_count::integer,
         trans_pago = v_transport
     where e.id = p_event_id and (e.created_by = v_user or public.is_event_admin())
@@ -558,11 +630,11 @@ begin
   -- null explícito permite vaciarlos. Sonido se registra incluso cuando es 0.
   insert into public.event_private_details as d
     (event_id, owner_id, cliente_contacto, valor_evento, abono_cliente,
-     valor_cobrar_cliente, pago_sonido, gasto_extra)
+     valor_cobrar_cliente, pago_sonido, gasto_extra, notas)
   values
     (v_id, coalesce(v_owner, v_user), nullif(btrim(p_private->>'cliente_contacto'), ''),
      (p_private->>'valor_evento')::numeric, (p_private->>'abono_cliente')::numeric,
-     (p_private->>'valor_cobrar_cliente')::numeric, v_sound, (p_private->>'gasto_extra')::numeric)
+     (p_private->>'valor_cobrar_cliente')::numeric, v_sound, (p_private->>'gasto_extra')::numeric, coalesce(p_private->>'notas', ''))
   on conflict (event_id) do update set
     owner_id = excluded.owner_id,
     cliente_contacto = case when p_private ? 'cliente_contacto' then excluded.cliente_contacto else d.cliente_contacto end,
@@ -570,6 +642,7 @@ begin
     abono_cliente = case when p_private ? 'abono_cliente' then excluded.abono_cliente else d.abono_cliente end,
     valor_cobrar_cliente = case when p_private ? 'valor_cobrar_cliente' then excluded.valor_cobrar_cliente else d.valor_cobrar_cliente end,
     pago_sonido = excluded.pago_sonido,
+    notas = case when p_private ? 'notas' then excluded.notas else d.notas end,
     gasto_extra = case when p_private ? 'gasto_extra' then excluded.gasto_extra else d.gasto_extra end;
 
   return v_id;

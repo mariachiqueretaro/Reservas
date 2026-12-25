@@ -17,21 +17,51 @@ insert into auth.users (id,email) values
 set reservas.initial_admin_email = 'admin-fixture';
 \ir ../supabase/schema.sql
 reset reservas.initial_admin_email;
-insert into public.events (fecha,dia,hora,lugar,encargado,num_musicos,notas)
-  values ('2098-01-01','miércoles','12:00','Histórica','Prueba',0,'Original');
--- La instalación en una base existente debe ser idempotente y no tocar filas.
+-- Simular el estado anterior con notas públicas, incluidos registros importados.
+alter table public.events add column notas text not null default '';
+alter table public.event_private_details drop column notas;
+grant select(notas) on public.events to anon;
+grant insert(notas), update(notas) on public.events to authenticated;
+insert into public.events (id,fecha,dia,hora,lugar,encargado,num_musicos,notas,created_by)
+  values
+    ('10000000-0000-0000-0000-000000000001','2098-01-01','miércoles','12:00','Histórica','Prueba',0,E'Original\nAviso migrado',null),
+    ('10000000-0000-0000-0000-000000000002','2098-01-02','jueves','13:00','Con detalles','Prueba',0,'Nota anterior','00000000-0000-0000-0000-000000000001'),
+    ('10000000-0000-0000-0000-000000000003','2098-01-03','viernes','14:00','Sin nota','Prueba',0,'',null);
+insert into public.event_private_details (event_id,owner_id,valor_evento,pago_sonido)
+  values ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001',400000,20000);
 \ir ../supabase/maintenance/03-guardado-atomico.sql
-\ir ../supabase/maintenance/03-guardado-atomico.sql
+\ir ../supabase/maintenance/04-notas-privadas.sql
+\ir ../supabase/maintenance/04-notas-privadas.sql
 
 do $$
 begin
-  if (select count(*) from public.events where lugar='Histórica' and num_musicos=0 and notas='Original') <> 1
-     or has_function_privilege('anon','public.save_reservation_atomic(uuid,jsonb,jsonb)','execute')
-     or not has_function_privilege('authenticated','public.save_reservation_atomic(uuid,jsonb,jsonb)','execute') then
-    raise exception 'La migración alteró históricos o permisos';
+  if (select count(*) from public.events) <> 3
+    or exists (select 1 from information_schema.columns where table_schema='public' and table_name='events' and column_name='notas')
+    or (select count(*) from public.event_private_details where notas <> '') <> 2
+    or not exists (select 1 from public.event_private_details where event_id='10000000-0000-0000-0000-000000000001' and notas=E'Original\nAviso migrado' and owner_id is null)
+    or not exists (select 1 from public.event_private_details where event_id='10000000-0000-0000-0000-000000000002' and notas='Nota anterior' and valor_evento=400000 and pago_sonido=20000)
+    or has_table_privilege('anon','public.event_private_details','select')
+    or has_function_privilege('anon','public.save_reservation_atomic(uuid,jsonb,jsonb)','execute')
+    or not has_function_privilege('authenticated','public.save_reservation_atomic(uuid,jsonb,jsonb)','execute') then
+    raise exception 'No se conservaron históricos, notas, detalles o permisos';
   end if;
 end;
 $$;
+
+set role anon;
+do $$
+begin
+  if (select count(id) from public.events) <> 3 then
+    raise exception 'Se bloqueó la agenda pública';
+  end if;
+  begin
+    perform notas from public.event_private_details;
+    raise exception 'Un visitante leyó notas';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -39,16 +69,25 @@ set request.jwt.claims = '{}';
 
 do $$
 declare
-  e jsonb := '{"fecha":"2099-01-10","hora":"19:00","lugar":"Prueba básica","encargado":"Prueba","pago_musico":70000,"num_musicos":6,"trans_pago":0,"notas":"Original"}';
-  d jsonb := '{"pago_sonido":0}';
+  e jsonb := '{"fecha":"2099-01-10","hora":"19:00","lugar":"Prueba básica","encargado":"Prueba","pago_musico":70000,"num_musicos":6,"trans_pago":0}';
+  d jsonb := '{"pago_sonido":0,"notas":"Original"}';
   saved uuid;
   field text;
 begin
+  if not exists (select 1 from public.event_private_details where notas='Nota anterior')
+    or exists (select 1 from public.event_private_details where notas=E'Original\nAviso migrado') then
+    raise exception 'El propietario no puede ver su nota histórica o ve una nota ajena';
+  end if;
+  begin
+    perform public.save_reservation_atomic(null,e || '{"notas":"cliente antiguo"}',d);
+    raise exception 'Se aceptó un cliente antiguo';
+  exception when invalid_parameter_value then null;
+  end;
   saved := public.save_reservation_atomic(null, e, d);
   if not exists (select 1 from public.events where id=saved and created_by=auth.uid()
       and num_musicos=6 and pago_musico=70000 and pago=70000 and trans_pago=0)
     or not exists (select 1 from public.event_private_details where event_id=saved and owner_id=auth.uid()
-      and pago_sonido=0 and cliente_contacto is null and valor_evento is null and gasto_extra is null) then
+      and pago_sonido=0 and notas='Original' and cliente_contacto is null and valor_evento is null and gasto_extra is null) then
     raise exception 'No se guardaron correctamente los datos básicos';
   end if;
 
@@ -79,7 +118,7 @@ begin
   perform public.save_reservation_atomic(saved, e, d || '{"valor_evento":650000,"cliente_contacto":"Ficticio"}');
   perform public.save_reservation_atomic(saved, e, '{"pago_sonido":12000,"cliente_contacto":null}');
   if not exists (select 1 from public.event_private_details where event_id=saved
-      and valor_evento=650000 and cliente_contacto is null and pago_sonido=12000) then
+      and valor_evento=650000 and cliente_contacto is null and pago_sonido=12000 and notas='Original') then
     raise exception 'No se conservaron los datos opcionales omitidos';
   end if;
 
@@ -129,8 +168,16 @@ begin
     raise exception 'Se vulneró la lectura pública o privada';
   end if;
   begin
-    perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0}');
+    perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0,"notas":"No autorizado"}');
     raise exception 'Un miembro modificó una reserva ajena';
+  exception when insufficient_privilege then null;
+  end;
+  update public.event_private_details set notas='No autorizado' where event_id=saved;
+  if found then raise exception 'Un miembro modificó notas directamente'; end if;
+  begin
+    insert into public.event_private_details(event_id,owner_id,notas)
+    values ('10000000-0000-0000-0000-000000000003',auth.uid(),'No autorizado');
+    raise exception 'Un miembro agregó notas a una reserva ajena';
   exception when insufficient_privilege then null;
   end;
 end;
@@ -145,10 +192,17 @@ declare
 begin
   perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0}');
   if not exists (select 1 from public.events where id=saved and lugar='Editada por admin'
-      and created_by='00000000-0000-0000-0000-000000000001' and notas='Original')
+      and created_by='00000000-0000-0000-0000-000000000001')
     or not exists (select 1 from public.event_private_details where event_id=saved
-      and owner_id='00000000-0000-0000-0000-000000000001' and valor_evento=650000) then
+      and owner_id='00000000-0000-0000-0000-000000000001' and valor_evento=650000 and notas='Original') then
     raise exception 'La administración cambió propiedad o perdió datos';
+  end if;
+  if not exists (select 1 from public.event_private_details where notas=E'Original\nAviso migrado') then
+    raise exception 'El administrador no puede leer notas sin creador';
+  end if;
+  perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0,"notas":"Editada por admin"}');
+  if not exists (select 1 from public.event_private_details where event_id=saved and notas='Editada por admin') then
+    raise exception 'El administrador no puede editar notas';
   end if;
 end;
 $$;
@@ -156,6 +210,7 @@ $$;
 set request.jwt.claims = '{"app_metadata":{"must_change_password":true}}';
 do $$
 begin
+  if exists (select 1 from public.event_private_details) then raise exception 'Una contraseña temporal permite leer notas'; end if;
   begin
     perform public.save_reservation_atomic(null,'{}','{}');
     raise exception 'Una cuenta con contraseña temporal pudo escribir';
@@ -167,8 +222,8 @@ reset role;
 
 do $$
 begin
-  if (select count(*) from public.events) <> 2
-    or (select count(*) from public.event_private_details) <> 1 then
+  if (select count(*) from public.events) <> 4
+    or (select count(*) from public.event_private_details) <> 3 then
     raise exception 'Hay escrituras parciales u otras reservas inesperadas';
   end if;
 end;
