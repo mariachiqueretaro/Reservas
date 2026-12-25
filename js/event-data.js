@@ -20,7 +20,7 @@
       hora: dateUtils.formatTimeForDisplay(row.hora),
       _dateValue: row.fecha,
       _timeValue: row.hora,
-      notas: row.notas || '',
+      notas: privateDetails.notas || '',
       lugar: row.lugar || '',
       encargado: row.encargado || '',
       pago: pagoMusico,
@@ -48,7 +48,6 @@
       hora: form.elements.hora.value,
       lugar: form.elements.lugar.value.trim(),
       encargado: form.elements.encargado.value.trim(),
-      notas: form.elements.notas.value.trim(),
       pago: musicianPay ?? 0,
       pago_musico: musicianPay,
       num_musicos: musicianCount,
@@ -60,6 +59,7 @@
     const fields = form.elements;
     const optionalAmount = value => value.trim() === '' ? null : Number(value);
     return {
+      notas: fields.notas.value.trim(),
       cliente_contacto: fields.clienteContacto.value.trim() || null,
       valor_evento: optionalAmount(fields.valorEvento.value),
       abono_cliente: optionalAmount(fields.abonoCliente.value),

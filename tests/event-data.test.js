@@ -50,7 +50,7 @@ const databaseEvent = vm.runInContext(`databaseRowToEvent({
   id: 'event-1',
   fecha: '2026-12-22',
   hora: '19:30',
-  notas: '',
+  notas: 'public legacy value must never be displayed',
   lugar: 'Querétaro',
   encargado: 'Tatan',
   pago: 150000,
@@ -59,6 +59,7 @@ const databaseEvent = vm.runInContext(`databaseRowToEvent({
 })`, context);
 
 assert.equal(databaseEvent.id, 'event-1');
+assert.equal(databaseEvent.notas, '');
 assert.equal(databaseEvent.hora, '7:30 PM');
 assert.equal(databaseEvent._timeValue, '19:30');
 assert.equal(databaseEvent.pago, '150000');
@@ -80,6 +81,7 @@ const privateDatabaseEvent = vm.runInContext(`databaseRowToEvent({
   pago_musico: 70000,
   num_musicos: 8,
   event_private_details: {
+    notas: 'Nota privada',
     cliente_contacto: '555-0100',
     valor_evento: 300000,
     abono_cliente: 50000,
@@ -91,6 +93,7 @@ const privateDatabaseEvent = vm.runInContext(`databaseRowToEvent({
 assert.equal(privateDatabaseEvent.createdBy, 'owner-1');
 assert.equal(privateDatabaseEvent.pago, '70000');
 assert.equal(privateDatabaseEvent.pagoMusico, '70000');
+assert.equal(privateDatabaseEvent.notas, 'Nota privada');
 assert.equal(privateDatabaseEvent.clienteContacto, '555-0100');
 assert.equal(privateDatabaseEvent.valorEvento, '300000');
 assert.equal(privateDatabaseEvent.abonoCliente, '50000');
@@ -187,7 +190,7 @@ assert.equal(databasePayload.fecha, '2026-12-23');
 assert.equal(databasePayload.hora, '20:15');
 assert.equal(databasePayload.dia.length > 0, true);
 assert.equal(databasePayload.pago, 125000);
-assert.equal(databasePayload.notas, 'Prueba');
+assert.equal(Object.hasOwn(databasePayload, 'notas'), false);
 assert.equal(Object.hasOwn(databasePayload, 'avisos'), false);
 assert.equal(databasePayload.pago_musico, 125000);
 assert.equal(databasePayload.num_musicos, 7);
@@ -224,6 +227,7 @@ const privateDatabasePayload = vm.runInContext(
   'window.ReservasEventData.privateEventFormToDatabase(eventForm)',
   context
 );
+assert.equal(privateDatabasePayload.notas, 'Prueba');
 assert.equal(privateDatabasePayload.cliente_contacto, '555-0100');
 assert.equal(privateDatabasePayload.valor_evento, 300000);
 assert.equal(privateDatabasePayload.abono_cliente, 50000);
@@ -232,6 +236,7 @@ assert.equal(privateDatabasePayload.pago_sonido, 20000);
 assert.equal(privateDatabasePayload.gasto_extra, 10000);
 
 context.emptyPrivateForm = {elements: {
+  notas: {value: ''},
   clienteContacto: {value: ' '},
   valorEvento: {value: ''},
   abonoCliente: {value: ''},

@@ -99,8 +99,9 @@
               <small>Privado. Escribe 0 si no hay gasto de sonido.</small>
             </label>
             <label class="form-field form-field-wide">
-              <span>Notas</span>
+              <span>Notas privadas (opcional)</span>
               <textarea name="notas" maxlength="${Math.max(2010, (event?.notas || '').length)}" rows="3">${escapeHtml(event?.notas || '')}</textarea>
+              <small>Solo el creador de la reserva y el administrador pueden ver o modificar esta nota.</small>
             </label>
             ${privateFieldsSection}
             ${isEventAdmin ? `<label class="form-field form-field-wide">
@@ -300,6 +301,7 @@
         currentUser,
         isEventAdmin
       ) ? [
+        `<div class="modal-row"><div class="modal-icon">📝</div><div class="modal-content-wrapper"><div class="modal-label">NOTAS PRIVADAS</div><div class="modal-value modal-notes">${event._safe.notas || 'Sin notas'}</div></div></div>`,
         event.clienteContacto
           ? `<div class="modal-row"><div class="modal-icon">📞</div><div class="modal-content-wrapper"><div class="modal-label">CONTACTO DEL CLIENTE</div><div class="modal-value">${escapeHtml(event.clienteContacto)}</div></div></div>`
           : '',
@@ -334,7 +336,6 @@
         `<div class="modal-row"><div class="modal-icon">📍</div><div class="modal-content-wrapper"><div class="modal-label">LUGAR</div><div class="modal-value">${event._safe.lugar || 'Sin lugar'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🎹</div><div class="modal-content-wrapper"><div class="modal-label">ENCARGADO</div><div class="modal-value">${event._safe.encargado || '-'} <span class="modal-badge modal-badge-purple">🎹 ${event._safe.encargado || '-'}</span></div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">👥</div><div class="modal-content-wrapper"><div class="modal-label">MÚSICOS</div><div class="modal-value">${event.numMusicos || '0'} integrantes</div></div></div>` +
-        `<div class="modal-row"><div class="modal-icon">📝</div><div class="modal-content-wrapper"><div class="modal-label">NOTAS</div><div class="modal-value modal-notes">${event._safe.notas || 'Sin notas'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🚗</div><div class="modal-content-wrapper"><div class="modal-label">TRANSPORTE</div><div class="modal-value money-transport">${formatMoney(event.transPago)}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value money-event">${formatMoney(individualMusicianPay(event))}</div></div></div>` +
         privateRows +

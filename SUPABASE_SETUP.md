@@ -231,3 +231,40 @@ al formulario y a la RPC, no al acceso directo histórico.
 Después de la migración, publicar la rama y probar el formulario con datos básicos,
 sin guardar reservas de prueba en producción. Las pruebas SQL de CI se ejecutan
 sobre una base desechable con usuarios ficticios y verifican RLS y rollback.
+
+## 15. Notas privadas
+
+Las notas son opcionales y pertenecen a `event_private_details.notas`. Solo
+el creador de la reserva y los administradores con sesión activa pueden leer,
+agregar, modificar o vaciar su contenido. No forman parte de las consultas
+públicas ni del mensaje compartido. Si la reserva histórica no tiene una
+cuenta creadora, únicamente los administradores pueden gestionar su nota.
+
+Antes de publicar esta versión en una instalación existente:
+
+1. Exportar un respaldo CSV de `select id, notas from public.events where
+   coalesce(notas, '') <> '';` y conservarlo de forma privada.
+2. Ejecutar [04-notas-privadas.sql](./supabase/maintenance/04-notas-privadas.sql)
+   en SQL Editor. Traslada el texto exacto, conserva otros detalles privados,
+   verifica la copia, retira la columna pública e instala la nueva RPC en una
+   sola transacción. No modifica la cantidad de reservas. Si hay textos
+   contradictorios o dependencias inesperadas, se revierte todo.
+3. Verificar con la consulta siguiente:
+
+   ```sql
+   select
+     (select count(*) from public.events) as total_reservas,
+     (select count(*) from public.event_private_details where notas <> '') as notas_privadas,
+     not exists (
+       select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'events' and column_name = 'notas'
+     ) as columna_publica_retirada,
+     not has_table_privilege('anon', 'public.event_private_details', 'SELECT') as acceso_anonimo_bloqueado;
+   ```
+
+4. Publicar la rama y recargar la agenda en todas las pestañas. Entre los pasos
+   2 y 4, la versión anterior no puede consultar las reservas ni guardar notas.
+   No intentar restaurar la columna pública ni volver a ejecutar la migración 03.
+   La búsqueda, ambas tablas, el calendario y el detalle solo muestran notas
+   autorizadas. Los datos ya descargados por clientes de versiones anteriores
+   (o exportaciones previas) no pueden retirarse retroactivamente.

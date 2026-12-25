@@ -109,6 +109,8 @@ test('public month load requests only public columns, maps and escapes rows, and
   assert.equal(f.run('allEvents[0].id'),'public');
   assert.equal(f.run('allEvents[0]._safe.lugar'),'Lugar &lt;prueba&gt;');
   assert.equal(f.run('allEvents[0].clienteContacto'),'');
+  assert.equal(f.run('allEvents[0].notas'),'');
+  assert.doesNotMatch(operation(q,'select')[1],/notas/);
   assert.equal(f.run('filteredEvents.length'),1);
   f.frames.shift()();
   assert.deepEqual(json(f.ui),['clear','render',['default','mayo-2030']]);
@@ -116,18 +118,28 @@ test('public month load requests only public columns, maps and escapes rows, and
 
 test('authenticated loads request private relation; creation metadata is admin-only', async () => {
   const event={...row('member-event'),created_by:'member',
-    event_private_details:{cliente_contacto:'Test client',valor_evento:300000}};
+    event_private_details:{notas:'Privada <prueba>',cliente_contacto:'Test client',valor_evento:300000}};
   const f=fixture([ok([event]),ok([event])],[ok([{event_id:'member-event',creator_email:'test@example.test'}])]);
   f.run('currentUser={id:"member"}');
   await f.run('loadMonthData(currentMonth)');
   assert.match(operation(f.calls[0],'select')[1],/event_private_details/);
   assert.equal(f.run('allEvents[0].clienteContacto'),'Test client');
+  assert.equal(f.run('allEvents[0]._safe.notas'),'Privada &lt;prueba&gt;');
+  assert.match(operation(f.calls[0],'select')[1],/event_private_details\(notas,/);
   assert.equal(f.calls.length,1);
   f.run('isEventAdmin=true');
   await f.run('loadMonthData(currentMonth)');
   assert.equal(f.calls[2].rpc,'get_event_creation_metadata');
   assert.deepEqual(json(f.calls[2].args),{p_event_ids:['member-event']});
   assert.equal(f.run('allEvents[0].creatorEmail'),'test@example.test');
+});
+
+test('a different member cannot receive or search another owner’s notes', async () => {
+  const f = fixture([ok([{...row('foreign'),created_by:'owner',event_private_details:{notas:'Secreto'}}])]);
+  f.run('currentUser={id:"member"}');
+  await f.run('loadMonthData(currentMonth)');
+  assert.equal(f.run('allEvents[0].notas'),'');
+  assert.equal(f.run('allEvents[0]._safe.notas'),'');
 });
 
 test('a failed metadata lookup preserves reservations and warns the administrator',async()=>{

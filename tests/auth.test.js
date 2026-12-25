@@ -186,12 +186,14 @@ test('mandatory password change invokes Edge Function and signs in with the new 
 test('logout and user changes clear private data and pending agenda requests', async () => {
   const {run, calls, node, timers} = fixture();
   run(`currentUser = admin; isEventAdmin = true;
-    allEvents = [{createdBy: 'admin', clienteContacto: 'private', valorEvento: '100'}];
+    allEvents = [{createdBy: 'admin', clienteContacto: 'private', valorEvento: '100', notas:'secret', _safe:{notas:'secret'}}];
     handleAuthStateChange('SIGNED_OUT', null)`);
   assert.equal(run('currentUser'), null);
   assert.equal(run('isEventAdmin'), false);
   assert.equal(run('allEvents[0].clienteContacto'), '');
   assert.equal(run('allEvents[0].valorEvento'), '');
+  assert.equal(run('allEvents[0].notas'), '');
+  assert.equal(run('allEvents[0]._safe.notas'), '');
   assert.equal(run('monthLoadRequestId'), 1);
   assert.equal(node('addEventButton').disabled, true);
 

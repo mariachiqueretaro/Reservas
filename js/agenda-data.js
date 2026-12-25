@@ -1,9 +1,9 @@
 // Consultas de lectura a Supabase y carga de la agenda.
 // Conserva la sesión de auth.js y el estado de app.js.
 
-const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_musico,num_musicos,trans_pago';
+const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico,num_musicos,trans_pago';
     const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
-    const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
+    const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(notas,cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
     async function refreshAvailableMonths(loadSelected = true) {
       if (!supabaseClient) return;
@@ -192,6 +192,10 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
                 creator_email: creationMetadata.creator_email
               }
             : row);
+          // No usar datos privados para otra cuenta, aun ante una respuesta inesperada.
+          if (!window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin)) {
+            event.notas = '';
+          }
           event.creationMetadataUnavailable = Boolean(creationMetadataError);
           return event;
         }).map(event => {

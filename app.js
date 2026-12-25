@@ -41,6 +41,8 @@
       agendaSessionVersion++;
       monthLoadRequestId++;
       allEvents.forEach(event => {
+        event.notas = '';
+        if (event._safe) event._safe.notas = '';
         event.createdBy = null;
         event.clienteContacto = '';
         event.valorEvento = '';
@@ -50,6 +52,13 @@
         event.gastoExtra = '';
         event.pagoMusico = '';
       });
+      // Evitar que la siguiente cuenta vea notas ya renderizadas mientras carga la agenda.
+      for (const id of ['tableBody', 'historicoView', 'calendarGrid', 'upcomingCards']) {
+        const element = document.getElementById(id);
+        if (element) element.innerHTML = '';
+      }
+      const search = document.getElementById('searchInput');
+      if (search) search.value = '';
       closeModal(true);
       document.getElementById('modalBody')?.replaceChildren();
       if (SHEETS_CONFIG[currentMonth]) {
@@ -58,6 +67,19 @@
     }
 
     function refreshAgendaAfterAdminCheck(roleChanged) {
+      if (roleChanged && !isEventAdmin) {
+        for (const event of allEvents) {
+          if (!window.ReservasEventData.canManageEvent(event, currentUser, false)) {
+            event.notas = '';
+            if (event._safe) event._safe.notas = '';
+          }
+        }
+        if (activeEventId && !window.ReservasEventData.canManageEvent(
+          allEvents.find(event => event.id === activeEventId), currentUser, false)) {
+          closeModal(true);
+          document.getElementById('modalBody')?.replaceChildren();
+        }
+      }
       if (roleChanged && SHEETS_CONFIG[currentMonth]) {
         loadMonthData(currentMonth);
       }
