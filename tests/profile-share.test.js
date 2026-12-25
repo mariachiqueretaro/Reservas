@@ -104,6 +104,8 @@ test('profile queries own user and shows escaped historical details without priv
   assert.match(html,/<strong>2<\/strong><span>Total agendado/);
   assert.match(html,/<strong>1<\/strong><span>Pasados/);
   assert.match(html,/&lt;Lugar de prueba&gt;/);
+  assert.match(html,/7:00 PM/);
+  assert.doesNotMatch(html,/7:00 AM/);
   assert.doesNotMatch(html,/<Lugar de prueba>|Futuro de prueba|Utilidad estimada|PRIVADO/);
 });
 
@@ -191,6 +193,8 @@ test('an admin utility lookup failure preserves the personal profile',async()=>{
   assert.match(html,/Total agendado/);
   assert.match(html,/No fue posible cargar las utilidades: &lt;fallo de utilidades&gt;/);
   assert.match(html,/&lt;Lugar de prueba&gt;/);
+  assert.match(html,/7:00 PM/);
+  assert.doesNotMatch(html,/7:00 AM/);
 });
 
 test('pending utility results cannot render after closing profile, changing account or losing admin role',async()=>{

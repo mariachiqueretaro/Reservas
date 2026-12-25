@@ -109,22 +109,21 @@
       document.getElementById('currentDateTime').textContent =
         now.toLocaleString('es-CO', {
           day: 'numeric', month: 'numeric', year: 'numeric',
-          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+          timeZone: 'America/Bogota'
         });
     }
 
     // ========================================
     // SELECTOR DE MESES - REDISEÑO ESCALABLE
     // ========================================
-    let currentYearFilter = new Date().getFullYear(); // Año visible por defecto
+    let currentYearFilter = currentBogotaMonthParts().year; // Año visible por defecto
 
     function initMonthSelector() {
       const container = document.getElementById('monthSelector');
       container.innerHTML = '';
       const years = [...new Set(Object.values(SHEETS_CONFIG).map(config => config.year))].sort();
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonthNum = now.getMonth();
+      const {year: currentYear, month: currentMonthNum} = currentBogotaMonthParts();
 
       // 📅 Agrupar meses por año
       const monthsByYear = {};
@@ -258,11 +257,11 @@
         monthsByYear[config.year].push({key, config});
       });
 
-      const now = new Date();
+      const now = currentBogotaMonthParts();
       renderMonthsGrid(
         monthsByYear[year]?.sort((a, b) => a.config.month - b.config.month) || [],
-        now.getMonth(),
-        now.getFullYear()
+        now.month,
+        now.year
       );
 
       // ✅ OCULTAR todas las secciones de datos
@@ -436,9 +435,9 @@
     function getShortDayName(d) {return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()];}
     function getShortMonthName(d) {return ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()];}
 
-    function isPastMonth(key) {const c = SHEETS_CONFIG[key], n = new Date(); return c.year < n.getFullYear() || (c.year === n.getFullYear() && c.month < n.getMonth());}
-    function isCurrentMonth(key) {const c = SHEETS_CONFIG[key], n = new Date(); return c.year === n.getFullYear() && c.month === n.getMonth();}
-    function isFutureMonth(key) {const c = SHEETS_CONFIG[key], n = new Date(); return c.year > n.getFullYear() || (c.year === n.getFullYear() && c.month > n.getMonth());}
+    function isPastMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year < n.year || (c.year === n.year && c.month < n.month);}
+    function isCurrentMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year === n.year && c.month === n.month;}
+    function isFutureMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year > n.year || (c.year === n.year && c.month > n.month);}
 
     function getPersonBadgeClassCached(person) {
       if (!person) return 'badge-default';
@@ -691,17 +690,14 @@
     // ========================================
     // DETECCIÓN AUTOMÁTICA DE MES
     // ========================================
+    function currentBogotaMonthParts() {
+      const [year, month] = window.ReservasDateUtils.currentDateTimeInBogota().date.split('-').map(Number);
+      return {year, month: month - 1};
+    }
+
     function getCurrentColombiaMonth() {
-      const now = new Date();
-      const colombiaTimeStr = now.toLocaleString('en-US', {
-        timeZone: 'America/Bogota',
-        year: 'numeric', month: 'numeric', day: 'numeric',
-        hour: 'numeric', minute: 'numeric', second: 'numeric'
-      });
-      const colombiaTime = new Date(colombiaTimeStr);
       const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-      const currentMonthNum = colombiaTime.getMonth();
-      const currentYear = colombiaTime.getFullYear();
+      const {year: currentYear, month: currentMonthNum} = currentBogotaMonthParts();
       const monthKey = `${monthNames[currentMonthNum]}-${currentYear}`.toLowerCase();
 
       if (SHEETS_CONFIG[monthKey]) {

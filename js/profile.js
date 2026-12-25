@@ -114,7 +114,7 @@
         return `
           <article class="profile-event-card">
             <div class="profile-event-date">${escapeHtml(dateLabel)} · ${escapeHtml(
-              window.ReservasDateUtils.formatTimeForDisplay(event.hora)
+              window.ReservasDateUtils.formatTimeForDisplay(event._timeValue ?? event.hora)
             )}</div>
             <div class="profile-event-place">${escapeHtml(event.lugar || 'Sin lugar')}</div>
             <div class="profile-event-contact">Encargado: ${escapeHtml(event.encargado || 'Sin asignar')}</div>

@@ -75,7 +75,7 @@
             </label>
             <label class="form-field">
               <span>Hora *</span>
-              <input name="hora" type="time" value="${escapeHtml(event?._timeValue || timeToInput(event?.hora) || '19:00')}" required aria-required="true">
+              <input name="hora" type="time" value="${escapeHtml(event ? timeToInput(event._timeValue ?? event.hora) : '19:00')}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Lugar *</span>

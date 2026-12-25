@@ -10,7 +10,7 @@
 
     function renderUpcomingCards() {
       const container = document.getElementById('upcomingCards'), section = document.getElementById('upcomingSection');
-      const config = SHEETS_CONFIG[currentMonth], now = new Date();
+      const config = SHEETS_CONFIG[currentMonth], today = window.ReservasDateUtils.currentDateInBogota();
 
       if (!isCurrentMonth(currentMonth)) {
         section.classList.add('hidden');
@@ -45,7 +45,7 @@
 
       let html = '';
       dates.forEach(dk => {
-        const g = byDate[dk], isToday = g.dateObj.toDateString() === now.toDateString();
+        const g = byDate[dk], isToday = dk === today;
         const dow = g.dateObj.getDay();
         const cls = isToday ? 'today' : dow === 6 ? 'saturday' : dow === 5 ? 'friday' : '';
         const dn = g.dateObj.toLocaleDateString('es-CO', {weekday: 'long'}), dd = g.dateObj.getDate(), mn = g.dateObj.toLocaleDateString('es-CO', {month: 'long'});

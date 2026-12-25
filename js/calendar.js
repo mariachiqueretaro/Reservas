@@ -50,8 +50,7 @@
 
       const daysInMonth = new Date(config.year, config.month + 1, 0).getDate();
       const firstDay = new Date(config.year, config.month, 1).getDay();
-      const today = new Date();
-      const isCurrentMonthView = isCurrentMonth(currentMonth);
+      const today = window.ReservasDateUtils.currentDateInBogota();
 
       const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -62,9 +61,9 @@
 
       for (let day = 1; day <= daysInMonth; day++) {
         const dayEvents = eventsByDay[day] || [];
-        const eventDate = new Date(config.year, config.month, day);
-        const isToday = isCurrentMonthView && eventDate.toDateString() === today.toDateString();
-        const isPast = eventDate < today && !isToday;
+        const eventDate = monthDateString(config.year, config.month, day);
+        const isToday = eventDate === today;
+        const isPast = eventDate < today;
         const hasEvents = dayEvents.length > 0;
         const avisoCount = dayEvents.filter(e => e._hasAviso).length;
         const dayLabel = `${day} de ${getMonthName(config.month)}, ${dayEvents.length} evento(s)${avisoCount ? `, ${avisoCount} con aviso` : ''}`;

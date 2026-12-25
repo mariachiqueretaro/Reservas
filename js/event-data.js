@@ -18,6 +18,7 @@
       fecha: date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
       dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
       hora: dateUtils.formatTimeForDisplay(row.hora),
+      _dateValue: row.fecha,
       _timeValue: row.hora,
       notas: row.notas || '',
       lugar: row.lugar || '',
@@ -188,7 +189,7 @@
 
     for (const event of events) {
       // La fecha ISO de la reserva, no la de su creación, determina el mes.
-      const month = /^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/.exec(event.fecha)?.[1] || null;
+      const month = /^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/.exec(event._dateValue ?? event.fecha)?.[1] || null;
       if (!months.has(month)) months.set(month, []);
       months.get(month).push(event);
       if (month) {
@@ -219,13 +220,13 @@
   }
 
   function findSchedulingConflict(events, fecha, hora, excludedEventId = null) {
-    const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hora);
+    const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(dateUtils.timeToInput(hora));
     if (!timeMatch) return null;
     const requestedMinutes = (Number(timeMatch[1]) * 60) + Number(timeMatch[2]);
 
     return events.find(event => {
-      if (event.id === excludedEventId || event.fecha !== fecha) return false;
-      const eventTime = /^([01]\d|2[0-3]):([0-5]\d)/.exec(String(event.hora || '').slice(0, 5));
+      if (event.id === excludedEventId || (event._dateValue ?? event.fecha) !== fecha) return false;
+      const eventTime = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(dateUtils.timeToInput(event._timeValue ?? event.hora));
       if (!eventTime) return false;
       const eventMinutes = (Number(eventTime[1]) * 60) + Number(eventTime[2]);
       return Math.abs(requestedMinutes - eventMinutes) < 30;
@@ -310,8 +311,9 @@
   }
 
   function isFutureReservation(event, now) {
-    return event.fecha > now.date ||
-      (event.fecha === now.date && String(event._timeValue ?? event.hora ?? '').slice(0, 5) > now.time);
+    const date = event._dateValue ?? event.fecha;
+    const time = dateUtils.timeToInput(event._timeValue ?? event.hora);
+    return date > now.date || (date === now.date && time > now.time);
   }
 
   function filterFutureReservations(events, now) {
@@ -325,7 +327,7 @@
 
     [...events].sort((a, b) =>
       String(a.fecha || '').localeCompare(String(b.fecha || '')) ||
-      String(a.hora || '').localeCompare(String(b.hora || '')) ||
+      dateUtils.timeToInput(a._timeValue ?? a.hora).localeCompare(dateUtils.timeToInput(b._timeValue ?? b.hora)) ||
       String(a.lugar || '').trim().localeCompare(String(b.lugar || '').trim(), 'es', {sensitivity: 'base'}) ||
       String(a.encargado || '').trim().localeCompare(String(b.encargado || '').trim(), 'es', {sensitivity: 'base'})
     ).forEach(event => {
@@ -356,14 +358,11 @@
         lines.push(`${dateLabel} ${dayLabel}`);
       }
 
-      const rawTime = String(event.hora || '').replace(/\s+/g, ' ').trim();
-      const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)/.exec(rawTime);
-      let timeLabel = rawTime || 'Hora sin definir';
-      if (timeMatch) {
-        const hour = Number(timeMatch[1]);
-        const suffix = hour < 12 ? 'am' : 'pm';
-        timeLabel = `${hour % 12 || 12}:${timeMatch[2]}${suffix}`;
-      }
+      const rawTime = String(event._timeValue ?? event.hora ?? '').replace(/\s+/g, ' ').trim();
+      const time = dateUtils.timeToInput(rawTime);
+      const timeLabel = time
+        ? dateUtils.formatTimeForDisplay(time).replace(' ', '').toLowerCase()
+        : rawTime || 'Hora sin definir';
 
       const place = String(event.lugar || '').replace(/\s+/g, ' ').trim();
       const person = String(event.encargado || '').replace(/\s+/g, ' ').trim();
@@ -393,6 +392,7 @@
     findSchedulingConflict,
     requiresPasswordChange,
     validateEventForm,
+    isFutureReservation,
     filterFutureReservations,
     formatAgendaText
   };

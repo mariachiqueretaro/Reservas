@@ -37,7 +37,7 @@ function fixture(responses = [], metadata = []) {
     }
   };
   const ctx = vm.createContext({
-    console: {error() {}}, window: {}, client, ui,
+    console: {error() {}, log() {}}, window: {}, client, ui,
     document: {
       addEventListener() {}, getElementById: node,
       createElement() {
@@ -240,4 +240,30 @@ test('admin utility query stops if role or session changes before a response',as
     await assert.rejects(pending,/administrador/);
     assert.equal(f.calls.length,1);
   }
+});
+
+test('month loading and period selection use Bogota time even at UTC New Year', async () => {
+  const f = fixture([ok([
+    row('past', '2026-12-31', '18:59:00'),
+    row('same-minute', '2026-12-31', '19:00:00'),
+    row('future', '2026-12-31', '21:00:00')
+  ])]);
+  f.run(`
+    const originalNow = window.ReservasDateUtils.currentDateTimeInBogota;
+    window.ReservasDateUtils.currentDateTimeInBogota = () => originalNow(new Date('2027-01-01T00:00:00Z'));
+    currentMonth = 'diciembre-2026';
+    SHEETS_CONFIG[currentMonth] = {year:2026, month:11, label:'Diciembre 2026'};
+    SHEETS_CONFIG['enero-2027'] = {year:2027, month:0, label:'Enero 2027'};
+    SHEETS_CONFIG['noviembre-2026'] = {year:2026, month:10, label:'Noviembre 2026'};
+  `);
+  await f.run('loadMonthData(currentMonth)');
+  assert.deepEqual(json(f.run('allEvents.map(e => [e.id, e._isPast, e._dateObj.getHours(), e.hora])')), [
+    ['past', true, 18, '6:59 PM'],
+    ['same-minute', true, 19, '7:00 PM'],
+    ['future', false, 21, '9:00 PM']
+  ]);
+  assert.equal(f.run('isCurrentMonth(currentMonth)'), true);
+  assert.equal(f.run('isPastMonth("noviembre-2026")'), true);
+  assert.equal(f.run('isFutureMonth("enero-2027")'), true);
+  assert.equal(f.run('getCurrentColombiaMonth()'), 'diciembre-2026');
 });

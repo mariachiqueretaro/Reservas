@@ -181,6 +181,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         }
         if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
 
+        const now = window.ReservasDateUtils.currentDateTimeInBogota();
         allEvents = data.map(row => {
           const creationMetadata = creationMetadataByEventId.get(row.id);
           const event = databaseRowToEvent(creationMetadata
@@ -194,9 +195,9 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           event.creationMetadataUnavailable = Boolean(creationMetadataError);
           return event;
         }).map(event => {
-          const cacheKey = `${event.id}|${event.fecha}|${event.hora}`;
-          event._dateObj = parseEventDateObjectCached(event.fecha, event.hora, cacheKey);
-          event._isPast = event._dateObj ? event._dateObj < new Date() : false;
+          const cacheKey = `${event.id}|${event._dateValue}|${event._timeValue}`;
+          event._dateObj = parseEventDateObjectCached(event._dateValue, event._timeValue, cacheKey);
+          event._isPast = event._dateObj ? !window.ReservasEventData.isFutureReservation(event, now) : false;
           event._badgeClass = getPersonBadgeClassCached(event.encargado);
           event._personIcon = getPersonIconCached(event.encargado);
           event._personColor = getPersonColor(event.encargado);

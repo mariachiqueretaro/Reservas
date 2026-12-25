@@ -108,14 +108,14 @@ async function run(engine, name) {
   try {
     const page = await browser.newPage({
       viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
-      deviceScaleFactor: 1, timezoneId: 'America/Bogota', reducedMotion: 'reduce'
+      deviceScaleFactor: 1, timezoneId: name === 'Chromium' ? 'UTC' : 'America/Bogota', reducedMotion: 'reduce'
     });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.setDefaultTimeout(7000);
     await page.addInitScript(() => {
       const RealDate = Date;
-      const now = RealDate.parse('2030-05-15T15:00:00Z');
+      const now = RealDate.parse('2030-05-16T00:00:00Z');
       window.Date = class extends RealDate {
         constructor(...args) {super(...(args.length ? args : [now]));}
         static now() {return now;}
@@ -181,6 +181,7 @@ async function run(engine, name) {
       assert.equal(await row.locator('td').nth(4).getAttribute('title'), longName);
       assert.equal(await row.locator('td').nth(5).getAttribute('title'), example.notas);
       assert.equal(await row.locator('.table-date').innerText(), '20/05');
+      assert.equal(await row.locator('td').nth(2).innerText(), '1:00 PM');
       if (width <= 600) {
         assert(await page.locator('#reservationsScrollHint').isVisible());
         assert(await page.locator('#tab-tabla .table-responsive').evaluate(el => el.scrollWidth > el.clientWidth));
@@ -190,6 +191,12 @@ async function run(engine, name) {
       await check('detalle');
       assert((await page.locator('#modalBody').innerText()).includes(longName));
       assert((await page.locator('#modalBody').innerText()).includes(example.lugar));
+      assert.match(await page.locator('.modal-date-time').innerText(), /1:00 PM/);
+      if (width === 390) {
+        await page.locator('[data-action="edit-event"]').click();
+        await page.locator('#eventForm').waitFor();
+        assert.equal(await page.locator('#eventForm [name="hora"]').inputValue(), '13:00');
+      }
       await close();
       await tab(/Lista/);
       await page.locator('#listaView:not(.loading)').waitFor();
@@ -197,6 +204,7 @@ async function run(engine, name) {
       await tab(/Calendario/);
       const day = page.locator('.calendar-day[data-day="20"]');
       await day.waitFor();
+      assert.equal(await page.locator('.calendar-day.today').getAttribute('data-day'), '15');
       await check('calendario');
       await day.click();
       await page.locator('.calendar-event-card').first().waitFor();
@@ -256,6 +264,12 @@ async function run(engine, name) {
         [['2030-06',false],['2030-05',true],['2030-04',false],['year-2030',false]]);
       assert(!(await page.locator('.profile-utility').innerText()).includes('Incompleto'));
       await check('perfil y utilidades');
+      const history = page.locator('.profile-history');
+      await history.locator('summary').click();
+      const historyText = await history.innerText();
+      assert.match(historyText, /7:00 PM/);
+      assert.doesNotMatch(historyText, /7:00 AM/);
+      await history.locator('summary').click();
       for (const key of ['2030-04','2030-06','year-2030']) {
         const period = page.locator('[data-utility-period="' + key + '"]');
         await period.locator('summary').click();
