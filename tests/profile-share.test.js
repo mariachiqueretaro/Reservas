@@ -181,7 +181,8 @@ test('admin profile accumulates all calculable events by manager, not by creator
 
 test('future-only 2027 shows projected amounts in collapsed month and annual headers, and explains missing data', async () => {
   const upcoming = [
-    {...profileRows[0], id:'jan-calculable', fecha:'2027-01-02', encargado:'Tatan'},
+    {...profileRows[0], id:'jan-calculable', fecha:'2027-01-02', encargado:'Tatan',
+      event_private_details:{valor_evento:null,abono_cliente:100000,valor_cobrar_cliente:700000,pago_sonido:20000,gasto_extra:10000}},
     {...profileRows[0], id:'jan-missing', fecha:'2027-01-06', encargado:'Men', event_private_details:[]},
     {...profileRows[0], id:'feb-calculable', fecha:'2027-02-06', encargado:'Men'}
   ];

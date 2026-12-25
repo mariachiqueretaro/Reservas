@@ -644,6 +644,32 @@ for (const row of [{pago: 70000}, {pago: 420000, pago_musico: 70000}, {pago: 700
   assert.equal(data.calculateEventUtilityForEvent(event), null);
 }
 
+// Si no hay valor contratado explícito, se deduce del abono y del saldo.
+{
+  const data = context.window.ReservasEventData;
+  const event = data.databaseRowToEvent({
+    id:'synthetic-deposit-balance', fecha:'2027-01-10', hora:'19:00', encargado:'Prueba',
+    pago_musico:70000, num_musicos:5, trans_pago:40000,
+    event_private_details:{valor_evento:null, abono_cliente:100000, valor_cobrar_cliente:500000, pago_sonido:10000}
+  });
+  assert.equal(data.calculateEventExpenses(event),400000);
+  assert.equal(data.calculateEventUtilityForEvent(event),200000);
+  assert.equal(data.calculateEventUtilityForEvent({...event, valorEvento:'700000'}),300000);
+  assert.equal(data.calculateEventUtilityForEvent({...event, valorEvento:'0'}),-400000);
+  assert.equal(data.calculateEventUtilityForEvent({...event, abonoCliente:'0'}),100000);
+  assert.equal(data.calculateEventUtilityForEvent({...event, valorCobrarCliente:'0'}),-300000);
+  for (const missing of [null, '', undefined, '-1', 'no válido']) {
+    assert.equal(data.calculateEventUtilityForEvent({...event, abonoCliente:missing}),null);
+    assert.equal(data.calculateEventUtilityForEvent({...event, valorCobrarCliente:missing}),null);
+  }
+  assert.equal(data.calculateEventUtilityForEvent({...event, valorEvento:'-1'}),null);
+  const projection = data.summarizeProfileUtilities([event], {date:'2026-12-24',time:'19:00'});
+  assert.equal(projection.byYear[0].total,0);
+  assert.equal(projection.byYear[0].futureTotal,200000);
+  assert.equal(projection.byYear[0].byEncargado[0].futureTotal,200000);
+  assert.equal(projection.byYear[0].missingCount,0);
+}
+
 const report = context.window.ReservasEventData.summarizeProfileUtilities([
   {...context.utilityEvents[0],encargado:'Andrés',fecha:'2026-12-23',hora:'6:00 AM',_timeValue:'06:00:00'},
   {...context.utilityEvents[1],encargado:'  andres  ',fecha:'2026-12-23',hora:'9:00 PM',_timeValue:'21:00:00'},

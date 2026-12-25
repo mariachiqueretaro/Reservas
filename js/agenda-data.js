@@ -2,7 +2,7 @@
 // Conserva la sesión de auth.js y el estado de app.js.
 
 const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_musico,num_musicos,trans_pago,avisos';
-    const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,pago_sonido,gasto_extra)';
+    const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
     const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
     async function refreshAvailableMonths(loadSelected = true) {

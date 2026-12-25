@@ -25,7 +25,8 @@ const rows = [
   {...example, id: 'prior-month', fecha: '2030-04-25', encargado: 'Ana'},
   {...example, id: 'next-month', fecha: '2030-06-01'},
   {...example, id: 'prior-year', fecha: '2029-12-31', encargado: 'Ana'},
-  {...example, id: 'next-year', fecha: '2031-01-01'}
+  {...example, id: 'next-year', fecha: '2031-01-01',
+    event_private_details: {...example.event_private_details, valor_evento: null}}
 ];
 const mock = `
 export function createClient() {
@@ -54,9 +55,15 @@ export function createClient() {
         range(from, to) {start = from; end = to + 1; return q;},
         maybeSingle: async () => ({data: {user_id: 'admin'}, error: null}),
         then(resolve, reject) {
+          const privateColumns = selection.split('event_private_details(')[1]?.split(')')[0].split(',') || [];
           const data = selected.slice(start, end).map(row => Object.fromEntries(
             Object.entries(row).filter(([key]) => selection.split(',').includes(key) ||
-              (key === 'event_private_details' && selection.includes(key + '(')))
+              (key === 'event_private_details' && privateColumns.length > 0))
+              .map(([key,value]) => {
+                if (key !== 'event_private_details') return [key,value];
+                const project = detail => Object.fromEntries(Object.entries(detail || {}).filter(([field]) => privateColumns.includes(field)));
+                return [key, Array.isArray(value) ? value.map(project) : value == null ? null : project(value)];
+              })
           ));
           return Promise.resolve({data, error: null}).then(resolve, reject);
         }

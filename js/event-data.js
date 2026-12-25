@@ -71,10 +71,27 @@
     };
   }
 
+  function parseNonnegativeAmount(raw) {
+    if (raw == null || String(raw).trim() === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  function resolveEventRevenue(event) {
+    // Un valor contratado registrado tiene prioridad, incluso si es cero.
+    if (String(event?.valorEvento ?? '').trim() !== '') {
+      return parseNonnegativeAmount(event.valorEvento);
+    }
+    // Sin valor contratado explícito, el abono y el saldo pendiente
+    // deben estar ambos registrados. No se presume que un campo vacío sea cero.
+    const deposit = parseNonnegativeAmount(event?.abonoCliente);
+    const balance = parseNonnegativeAmount(event?.valorCobrarCliente);
+    return deposit === null || balance === null ? null : parseNonnegativeAmount(deposit + balance);
+  }
+
   function calculateEventUtility(eventValue, expenses) {
-    if (eventValue == null || String(eventValue).trim() === '') return null;
-    const value = Number(eventValue);
-    if (!Number.isFinite(value) || value < 0) return null;
+    const value = parseNonnegativeAmount(eventValue);
+    if (value === null) return null;
 
     const total = sumExpenses(expenses);
     return total === null ? null : value - total;
@@ -113,7 +130,7 @@
 
   function calculateEventUtilityForEvent(event) {
     const expenses = calculateEventExpenses(event);
-    return expenses === null ? null : calculateEventUtility(event.valorEvento, [expenses]);
+    return expenses === null ? null : calculateEventUtility(resolveEventRevenue(event), [expenses]);
   }
 
   function summarizeEventUtilities(events) {
@@ -162,7 +179,7 @@
       if (utility === null || !encargado) {
         totals.missingCount++;
         // Un evento excluido puede tener más de un dato incompleto.
-        if (calculateEventUtility(event.valorEvento, []) === null) totals.missingReasons.valorEvento++;
+        if (resolveEventRevenue(event) === null) totals.missingReasons.valorEvento++;
         if (calculateTotalMusicianPay(event) === null) totals.missingReasons.musicos++;
         if (sumExpenses([event.transPago, event.pagoSonido, event.gastoExtra]) === null) totals.missingReasons.gastos++;
         if (!encargado) totals.missingReasons.encargado++;

@@ -6,7 +6,7 @@
       const missingReasons = summary => {
         const reasons = summary.missingReasons || {};
         const labels = [
-          [reasons.valorEvento, 'sin valor del evento válido'],
+          [reasons.valorEvento, 'sin valor del evento válido ni abono y saldo completos'],
           [reasons.musicos, 'sin cantidad o tarifa de músicos válida'],
           [reasons.gastos, 'con gastos inválidos'],
           [reasons.encargado, 'sin encargado']
@@ -83,7 +83,7 @@
       return `
         <section class="profile-utility admin-utility-summary" aria-label="Utilidad estimada por encargado">
           <h4>Utilidad estimada por encargado</h4>
-          <p class="form-help">Por mes de realización. Solo reservas con utilidad calculable, sin importar quién las creó. El total solo suma los eventos realizados; los futuros se muestran como proyección separada. Valor del evento menos músicos, transporte, sonido y gastos extras; no confirma el cobro efectivo al cliente.</p>
+          <p class="form-help">Por mes de realización. Solo reservas con utilidad calculable, sin importar quién las creó. El total solo suma los eventos realizados; los futuros se muestran como proyección separada. Se usa el valor del evento o, si está vacío, el abono más el saldo pendiente cuando ambos están registrados. Se restan los gastos de músicos, transporte, sonido y extras; no confirma el cobro efectivo al cliente.</p>
           ${error
             ? `<p class="backend-status-panel is-visible error" role="alert">No fue posible cargar las utilidades: ${escapeHtml(error)}</p>`
             : report

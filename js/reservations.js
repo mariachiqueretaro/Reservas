@@ -47,7 +47,7 @@
             <input name="abonoCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.abonoCliente ?? '')}">
           </label>
           <label class="form-field">
-            <span>Valor a cobrar al cliente (COP)</span>
+            <span>Valor a cobrar al cliente (saldo pendiente, COP)</span>
             <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
           </label>
           <label class="form-field">

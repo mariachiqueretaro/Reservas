@@ -221,7 +221,7 @@ test('admin utilities query all reservations with minimal financial fields and s
   const result=await f.run('fetchAdminUtilityEvents("admin",0)');
   assert.equal(result.length,1001);
   assert.equal(operation(f.calls[0],'select')[1],
-    'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,pago_sonido,gasto_extra)');
+    'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)');
   assert.ok(!operation(f.calls[0],'eq'));
   assert.deepEqual(json(f.calls[0].operations.filter(op=>op[0]==='order')),
     [['order','fecha',{ascending:true}],['order','hora',{ascending:true}],['order','id',{ascending:true}]]);
