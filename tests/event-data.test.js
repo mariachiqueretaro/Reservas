@@ -307,7 +307,7 @@ const validForm = {
     pagoMusico: {value: '125000'},
     numMusicos: {value: '7'},
     transPago: {value: '25000'},
-    pagoSonido: {value: ''},
+    pagoSonido: {value: '0'},
     gastoExtra: {value: ''},
     clienteContacto: {value: ''},
     valorEvento: {value: ''},
@@ -355,9 +355,9 @@ const outOfMonthForm = {
     lugar: {value: 'Centro'},
     encargado: {value: 'Cacho'},
     pagoMusico: {value: '0'},
-    numMusicos: {value: '0'},
+    numMusicos: {value: '1'},
     transPago: {value: '0'},
-    pagoSonido: {value: ''},
+    pagoSonido: {value: '0'},
     gastoExtra: {value: ''}
   }
 };
@@ -372,9 +372,9 @@ const futureDateForm = {
     lugar: {value: 'Centro'},
     encargado: {value: 'Cacho'},
     pagoMusico: {value: '0'},
-    numMusicos: {value: '0'},
+    numMusicos: {value: '1'},
     transPago: {value: '0'},
-    pagoSonido: {value: ''},
+    pagoSonido: {value: '0'},
     gastoExtra: {value: ''}
   }
 };
@@ -388,9 +388,9 @@ const pastDateForm = {
     lugar: {value: 'Centro'},
     encargado: {value: 'Cacho'},
     pagoMusico: {value: '0'},
-    numMusicos: {value: '0'},
+    numMusicos: {value: '1'},
     transPago: {value: '0'},
-    pagoSonido: {value: ''},
+    pagoSonido: {value: '0'},
     gastoExtra: {value: ''}
   }
 };

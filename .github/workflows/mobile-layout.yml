@@ -2,7 +2,7 @@ name: Responsive layout tests
 
 on:
   push:
-    branches: [main, mobile-layout-validation-20261224, retirar-avisos-20261224]
+    branches: [main, mobile-layout-validation-20261224, retirar-avisos-20261224, guardado-atomico-20261225]
   workflow_dispatch:
 
 permissions:
@@ -62,3 +62,9 @@ jobs:
         env:
           PGPASSWORD: test-only-password
         run: psql -h localhost -U postgres -d reservas_test -v ON_ERROR_STOP=1 -f tests/notice-migration.sql
+      - name: Verify atomic reservation writes and RLS in an isolated PostgreSQL database
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          createdb -h localhost -U postgres reservas_atomic_test
+          psql -h localhost -U postgres -d reservas_atomic_test -v ON_ERROR_STOP=1 -f tests/atomic-reservation.sql
