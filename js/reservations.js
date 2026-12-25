@@ -51,10 +51,6 @@
             <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
           </label>
           <label class="form-field">
-            <span>Pago de sonido (COP)</span>
-            <input name="pagoSonido" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.pagoSonido ?? '')}">
-          </label>
-          <label class="form-field">
             <span>Gasto extra (COP)</span>
             <input name="gastoExtra" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.gastoExtra ?? '')}">
           </label>
@@ -86,16 +82,21 @@
               <input name="encargado" type="text" maxlength="100" value="${escapeHtml(event?.encargado || '')}" required aria-required="true">
             </label>
             <label class="form-field">
-              <span>Pago por músico (COP)</span>
-              <input name="pagoMusico" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(musicianPayValue)}">
+              <span>Pago por músico (COP) *</span>
+              <input name="pagoMusico" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(musicianPayValue)}" required aria-required="true">
             </label>
             <label class="form-field">
-              <span>Número de músicos</span>
-              <input name="numMusicos" type="number" inputmode="numeric" min="0" step="1" value="${escapeHtml(event?.numMusicos ?? '0')}">
+              <span>Número de músicos *</span>
+              <input name="numMusicos" type="number" inputmode="numeric" min="1" max="2147483647" step="1" value="${escapeHtml(event?.numMusicos ?? '')}" required aria-required="true">
             </label>
             <label class="form-field">
-              <span>Transporte (COP)</span>
-              <input name="transPago" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(event?.transPago ?? '0')}">
+              <span>Transporte (COP) *</span>
+              <input name="transPago" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.transPago ?? '')}" required aria-required="true">
+            </label>
+            <label class="form-field">
+              <span>Pago de sonido (COP) *</span>
+              <input name="pagoSonido" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.pagoSonido ?? '')}" required aria-required="true">
+              <small>Privado. Escribe 0 si no hay gasto de sonido.</small>
             </label>
             <label class="form-field form-field-wide">
               <span>Notas</span>
@@ -145,26 +146,6 @@
     const eventFormToDatabase = form => window.ReservasEventData.eventFormToDatabase(form);
     const privateEventFormToDatabase = form => window.ReservasEventData.privateEventFormToDatabase(form);
 
-    async function savePrivateEventDetails(eventId, ownerId, details) {
-      if (Object.values(details).every(value => value === null)) {
-        const {error} = await supabaseClient
-          .from('event_private_details')
-          .delete()
-          .eq('event_id', eventId);
-        if (error) throw error;
-        return;
-      }
-
-      const {error} = await supabaseClient
-        .from('event_private_details')
-        .upsert({
-          event_id: eventId,
-          owner_id: ownerId,
-          ...details
-        }, {onConflict: 'event_id'});
-      if (error) throw error;
-    }
-
     async function saveEvent(form) {
       if (mustChangePassword) {
         showPasswordChangeForm();
@@ -197,10 +178,13 @@
       }
 
       const payload = eventFormToDatabase(form);
-      const privatePayload = form.elements.clienteContacto
-        ? privateEventFormToDatabase(form)
-        : null;
-      const isNewEvent = !activeEventId;
+      const privatePayload = privateEventFormToDatabase(form);
+      const eventId = activeEventId;
+      const userId = currentUser.id;
+      const sessionVersion = agendaSessionVersion;
+      const revision = modalRevision;
+      const sameSession = () => isCurrentAgendaSession(userId, sessionVersion);
+      const sameForm = () => sameSession() && modalRevision === revision;
       submit.disabled = true;
       errorBox.textContent = '';
       try {
@@ -208,12 +192,13 @@
           .from('events')
           .select('id,fecha,hora,lugar,encargado')
           .eq('fecha', payload.fecha);
+        if (!sameForm()) return;
         if (scheduleError) throw scheduleError;
         const conflict = window.ReservasEventData.findSchedulingConflict(
           reservationsOnDate || [],
           payload.fecha,
           payload.hora,
-          isNewEvent ? null : activeEventId
+          eventId
         );
         if (conflict) {
           const conflictTime = window.ReservasDateUtils.formatTimeForDisplay(conflict.hora);
@@ -224,32 +209,25 @@
           );
         }
 
-        const result = !isNewEvent
-          ? await supabaseClient.from('events').update(payload).eq('id', activeEventId).select('id').single()
-          : await supabaseClient.from('events').insert(payload).select('id').single();
-        if (result.error) throw result.error;
-        if (privatePayload) {
-          try {
-            const ownerId = eventToEdit?.createdBy || currentUser.id;
-            await savePrivateEventDetails(result.data.id, ownerId, privatePayload);
-          } catch (privateError) {
-            if (isNewEvent) {
-              const {error: rollbackError} = await supabaseClient
-                .from('events')
-                .delete()
-                .eq('id', result.data.id);
-              if (rollbackError) {
-                throw new Error(
-                  `No se guardaron los datos privados (${privateError.message}) y no se pudo revertir el evento (${rollbackError.message}).`
-                );
-              }
-              throw new Error(`No se guardó el evento porque falló el guardado privado: ${privateError.message}`);
-            }
-            throw new Error(`El evento se guardó, pero fallaron sus datos privados: ${privateError.message}`);
-          }
+        // La función PostgreSQL ejecuta las dos escrituras en una sola transacción.
+        // No se recurre al guardado independiente si la RPC falla o no está instalada.
+        const {data: savedId, error} = await supabaseClient.rpc('save_reservation_atomic', {
+          p_event_id: eventId,
+          p_event: payload,
+          p_private: privatePayload
+        });
+        if (error) throw error;
+        if (!savedId) throw new Error('Supabase no confirmó el identificador de la reserva.');
+        if (!sameSession()) return;
+        if (sameForm()) closeModal();
+        try {
+          await refreshAvailableMonths(false);
+        } catch (refreshError) {
+          console.error('Error actualizando la agenda:', refreshError);
+          if (sameSession()) showBackendStatus('La reserva se guardó, pero no se pudo actualizar la agenda. Recarga la página.', 'warning');
+          return;
         }
-        closeModal();
-        await refreshAvailableMonths(false);
+        if (!sameSession()) return;
         const [year, month] = payload.fecha.split('-').map(Number);
         const savedMonth = `${getMonthName(month - 1).toLowerCase()}-${year}`;
         if (SHEETS_CONFIG[savedMonth]) {
@@ -259,7 +237,7 @@
         }
       } catch (error) {
         console.error('Error guardando evento:', error);
-        errorBox.textContent = `No fue posible guardar el evento: ${error.message}`;
+        if (sameForm()) errorBox.textContent = `No fue posible guardar el evento: ${error.message}`;
       } finally {
         submit.disabled = false;
       }

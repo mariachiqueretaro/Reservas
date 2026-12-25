@@ -301,33 +301,35 @@
       errors.push({field: 'encargado', message: 'El encargado es obligatorio.'});
     }
 
+    const validAmount = raw => {
+      const value = Number(raw);
+      return /^\d+(?:\.\d{1,2})?$/.test(raw) && Number.isFinite(value) &&
+        value >= 0 && value <= 9999999999.99;
+    };
     [
-      ['pagoMusico', 'El pago por músico debe ser un número mayor o igual a cero.'],
-      ['transPago', 'El transporte debe ser un número mayor o igual a cero.'],
-      ['pagoSonido', 'El pago de sonido debe ser un número mayor o igual a cero.'],
-      ['gastoExtra', 'El gasto extra debe ser un número mayor o igual a cero.']
-    ].forEach(([name, message]) => {
-      const rawValue = fields[name].value.trim();
-      const value = rawValue === '' ? 0 : Number(rawValue);
-      if (!Number.isFinite(value) || value < 0) errors.push({field: name, message});
+      ['pagoMusico', 'El pago por músico', true],
+      ['transPago', 'El transporte', true],
+      ['pagoSonido', 'El pago de sonido', true],
+      ['gastoExtra', 'El gasto extra', false],
+      ['valorEvento', 'El valor del evento', false],
+      ['abonoCliente', 'El abono del cliente', false],
+      ['valorCobrarCliente', 'El valor a cobrar', false]
+    ].forEach(([name, label, required]) => {
+      const rawValue = fields[name]?.value?.trim() || '';
+      if (!rawValue && !required) return;
+      if (!rawValue) {
+        errors.push({field: name, message: `${label} es obligatorio. Escribe 0 si no hay costo.`});
+      } else if (!validAmount(rawValue)) {
+        errors.push({field: name, message: `${label} debe ser un importe válido mayor o igual a cero (máximo dos decimales).`});
+      }
     });
 
     const musiciansValue = fields.numMusicos.value.trim();
-    const musicians = musiciansValue === '' ? 0 : Number(musiciansValue);
-    if (!Number.isSafeInteger(musicians) || musicians < 0) {
-      errors.push({field: 'numMusicos', message: 'El número de músicos debe ser un entero mayor o igual a cero.'});
+    const musicians = Number(musiciansValue);
+    if (!/^\d+$/.test(musiciansValue) || !Number.isInteger(musicians) ||
+        musicians < 1 || musicians > 2147483647) {
+      errors.push({field: 'numMusicos', message: 'El número de músicos es obligatorio y debe ser un entero mayor o igual a uno.'});
     }
-
-    [
-      ['valorEvento', 'El valor del evento debe ser un número mayor o igual a cero.'],
-      ['abonoCliente', 'El abono del cliente debe ser un número mayor o igual a cero.'],
-      ['valorCobrarCliente', 'El valor a cobrar debe ser un número mayor o igual a cero.']
-    ].forEach(([name, message]) => {
-      const rawValue = fields[name]?.value?.trim() || '';
-      if (!rawValue) return;
-      const value = Number(rawValue);
-      if (!Number.isFinite(value) || value < 0) errors.push({field: name, message});
-    });
 
     if ((fields.clienteContacto?.value?.length || 0) > 180) {
       errors.push({field: 'clienteContacto', message: 'El contacto del cliente no puede superar 180 caracteres.'});

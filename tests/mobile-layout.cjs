@@ -322,6 +322,13 @@ async function run(engine, name) {
       await close();
       await page.locator('#addEventButton').click();
       await page.locator('#eventForm').waitFor();
+      for (const name of ['fecha','hora','lugar','encargado','pagoMusico','numMusicos','transPago','pagoSonido']) {
+        assert.equal(await page.locator(`#eventForm [name="${name}"]`).evaluate(el => el.required), true);
+      }
+      for (const name of ['notas','clienteContacto','valorEvento','abonoCliente','valorCobrarCliente','gastoExtra']) {
+        assert.equal(await page.locator(`#eventForm [name="${name}"]`).evaluate(el => el.required), false);
+      }
+      assert.equal(await page.locator('#eventForm [name="numMusicos"]').getAttribute('min'), '1');
       await check('formulario');
       await close();
       await page.locator('#shareAgendaButton').click();

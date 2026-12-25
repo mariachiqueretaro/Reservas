@@ -4,7 +4,13 @@ La agenda ahora lee los eventos de `public.events` en Supabase. Google Sheets de
 
 ## 1. Crear la tabla y políticas
 
-Antes de ejecutar el esquema, crea en **Authentication → Users** la cuenta `mariachiqueretarooriente@gmail.com` si todavía no existe. En Supabase, abre **SQL Editor**, pega el contenido actualizado de [`supabase/schema.sql`](./supabase/schema.sql) y ejecútalo. El script asigna esa cuenta como administradora de reservas; si no encuentra la cuenta, se detiene con un error. Al actualizar una instalación existente, el script mueve los campos privados de `events` a `event_private_details`, elimina las columnas privadas de la tabla pública y conserva las reservas.
+Para una instalación nueva, crea en **Authentication → Users** la cuenta que administrará las reservas. En **SQL Editor**, añade la siguiente instrucción al comienzo de la consulta (reemplaza el marcador por el correo real únicamente en Supabase; no lo subas al repositorio):
+
+```sql
+SET reservas.initial_admin_email = 'CORREO_DEL_ADMINISTRADOR';
+```
+
+Pega a continuación el contenido de [supabase/schema.sql](./supabase/schema.sql) en esa misma consulta y ejecútala. El esquema asigna la cuenta indicada como administradora; si la cuenta no existe, se detiene. En instalaciones existentes con administradores, omitir la configuración conserva las cuentas autorizadas. Para cambios incrementales usa las migraciones individuales indicadas en este documento.
 
 La agenda pública conserva acceso de lectura a los datos públicos. Cada creador puede gestionar sus reservas; la cuenta administradora puede gestionar todas las reservas y consultar sus datos privados. En el detalle de cada reserva, solo el administrador ve la cuenta creadora y las fechas de creación y actualización. Esa información se obtiene mediante una función SQL que solo permite consultas al administrador. Las demás cuentas solo pueden consultar los datos públicos. Los eventos antiguos sin creador registrado solo los puede gestionar la cuenta administradora. El rol está limitado a la agenda y no concede permisos de administración del proyecto Supabase.
 
@@ -68,14 +74,14 @@ credenciales ni realizan operaciones contra el proyecto real.
 
 `js/reservations.js` contiene el formulario de creación y edición, el guardado
 de datos públicos y privados, la eliminación y el modal de detalle.
-Conserva las funciones existentes y sus permisos; no requiere cambios en el
-esquema ni en las políticas de Supabase. `js/event-data.js` mantiene las
+El guardado usa la RPC `save_reservation_atomic`, que debe instalarse antes
+de publicar el frontend (ver sección 14). Conserva los permisos RLS existentes. `js/event-data.js` mantiene las
 conversiones, validaciones y cálculos; `app.js` conserva la carga mensual,
 la visualización y los eventos de interfaz compartidos.
 
 Las pruebas de reservas usan un cliente Supabase simulado para verificar
-permisos, conflictos de horario, guardado, eliminación y reversión de una
-creación si falla el guardado privado.
+permisos, conflictos de horario, guardado atómico, campos obligatorios y eliminación.
+La prueba PostgreSQL verifica la reversión real de altas y ediciones.
 
 Al mover funciones entre scripts, actualiza el parámetro de versión de los
 scripts afectados en `index.html` para evitar combinar archivos de distintas
@@ -200,3 +206,28 @@ acentos tipográficos se agrupan; los apodos distintos no se fusionan.
 La fecha pasada no equivale a confirmación de pago. Solo el administrador ve el
 resumen global; se mantienen las políticas RLS existentes. No se necesitan cambios
 en el esquema ni nuevos campos de Supabase.
+
+## 14. Guardado atómico y datos obligatorios
+
+Antes de publicar esta versión en una instalación existente, ejecutar únicamente
+[03-guardado-atomico.sql](./supabase/maintenance/03-guardado-atomico.sql)
+en SQL Editor. La migración instala la RPC y limita su ejecución a authenticated;
+no actualiza ni elimina ninguna reserva. El esquema completo también incluye la función.
+
+La RPC usa SECURITY INVOKER y las políticas RLS existentes; obtiene el propietario
+de la reserva en PostgreSQL, no del cliente. Una sola llamada guarda la reserva
+y sus detalles privados. Una excepción revierte ambas escrituras. No hay fallback
+a escrituras separadas cuando falta la función o falla la transacción.
+
+Son obligatorios fecha, hora, lugar, encargado, número de músicos (entero positivo),
+pago por músico, transporte y pago de sonido (importes no negativos, 0 si no hay costo).
+El sonido conserva su visibilidad privada. Notas, contacto, valor contratado,
+abono, saldo y gastos extras son opcionales; se pueden completar más adelante.
+Los registros históricos incompletos no se modifican; al editarlos deben completarse
+los campos obligatorios. La migración conserva los permisos de escritura directa
+para compatibilidad con la versión previa; las validaciones nuevas se aplican
+al formulario y a la RPC, no al acceso directo histórico.
+
+Después de la migración, publicar la rama y probar el formulario con datos básicos,
+sin guardar reservas de prueba en producción. Las pruebas SQL de CI se ejecutan
+sobre una base desechable con usuarios ficticios y verifican RLS y rollback.
