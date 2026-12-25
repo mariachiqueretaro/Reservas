@@ -99,11 +99,7 @@
             </label>
             <label class="form-field form-field-wide">
               <span>Notas</span>
-              <textarea name="notas" maxlength="1000" rows="2">${escapeHtml(event?.notas || '')}</textarea>
-            </label>
-            <label class="form-field form-field-wide">
-              <span>Avisos</span>
-              <textarea name="avisos" maxlength="1000" rows="2">${escapeHtml(event?.avisos || '')}</textarea>
+              <textarea name="notas" maxlength="${Math.max(2010, (event?.notas || '').length)}" rows="3">${escapeHtml(event?.notas || '')}</textarea>
             </label>
             ${privateFieldsSection}
             ${isEventAdmin ? `<label class="form-field form-field-wide">
@@ -321,16 +317,6 @@
       const dn = d.toLocaleDateString('es-CO', {weekday: 'long'});
       const fd = d.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'});
 
-      const avisoSection = event._hasAviso ? `
-        <div class="modal-aviso-section">
-          <div class="modal-aviso-icon">⚠️</div>
-          <div class="modal-aviso-content">
-            <div class="modal-aviso-title">🚨 AVISO IMPORTANTE</div>
-            <div class="modal-aviso-text">${escapeHtml(event.avisos)}</div>
-          </div>
-        </div>
-      ` : '';
-
       const privateRows = window.ReservasEventData.canManageEvent(
         event,
         currentUser,
@@ -367,11 +353,10 @@
       const modalBody = openModal('📅 Detalles del Evento');
       modalBody.innerHTML =
         `<div class="modal-date-section"><div class="modal-date-main"><span style="background:#d32f2f;color:white;padding:2px 10px;border-radius:6px;font-size:0.85rem;font-weight:700;">${d.getDate()}</span> ${dn.charAt(0).toUpperCase() + dn.slice(1)}, ${fd}</div><div class="modal-date-time"><span>🕐</span><span>${event._safe.hora}</span></div></div>` +
-        avisoSection +
         `<div class="modal-row"><div class="modal-icon">📍</div><div class="modal-content-wrapper"><div class="modal-label">LUGAR</div><div class="modal-value">${event._safe.lugar || 'Sin lugar'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🎹</div><div class="modal-content-wrapper"><div class="modal-label">ENCARGADO</div><div class="modal-value">${event._safe.encargado || '-'} <span class="modal-badge modal-badge-purple">🎹 ${event._safe.encargado || '-'}</span></div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">👥</div><div class="modal-content-wrapper"><div class="modal-label">MÚSICOS</div><div class="modal-value">${event.numMusicos || '0'} integrantes</div></div></div>` +
-        `<div class="modal-row"><div class="modal-icon">📝</div><div class="modal-content-wrapper"><div class="modal-label">NOTAS</div><div class="modal-value">${event._safe.notas || 'Sin notas'}</div></div></div>` +
+        `<div class="modal-row"><div class="modal-icon">📝</div><div class="modal-content-wrapper"><div class="modal-label">NOTAS</div><div class="modal-value modal-notes">${event._safe.notas || 'Sin notas'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🚗</div><div class="modal-content-wrapper"><div class="modal-label">TRANSPORTE</div><div class="modal-value money-transport">${formatMoney(event.transPago)}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value money-event">${formatMoney(individualMusicianPay(event))}</div></div></div>` +
         privateRows +

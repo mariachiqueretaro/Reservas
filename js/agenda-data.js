@@ -1,7 +1,7 @@
 // Consultas de lectura a Supabase y carga de la agenda.
 // Conserva la sesión de auth.js y el estado de app.js.
 
-const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_musico,num_musicos,trans_pago,avisos';
+const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_musico,num_musicos,trans_pago';
     const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
     const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
@@ -143,7 +143,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
       const requestId = ++monthLoadRequestId;
       const config = SHEETS_CONFIG[monthKey];
       const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = `<tr><td colspan="11" class="loading">Cargando ${config.label}...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="loading">Cargando ${config.label}...</td></tr>`;
       document.getElementById('upcomingCards').innerHTML = '<div class="loading">Cargando...</div>';
       document.getElementById('historicoView').innerHTML = '<div class="loading">Cargando histórico...</div>';
       document.getElementById('calendarGrid').innerHTML = '<div class="loading" style="grid-column:1/-1;text-align:center;padding:20px;">Cargando calendario...</div>';
@@ -201,15 +201,13 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
           event._badgeClass = getPersonBadgeClassCached(event.encargado);
           event._personIcon = getPersonIconCached(event.encargado);
           event._personColor = getPersonColor(event.encargado);
-          event._hasAviso = event.avisos && event.avisos.trim() !== '';
           event._safe = {
             fecha: escapeHtml(event.fecha),
             dia: escapeHtml(event.dia),
             hora: escapeHtml(event.hora),
             notas: escapeHtml(event.notas),
             lugar: escapeHtml(event.lugar),
-            encargado: escapeHtml(event.encargado),
-            avisos: escapeHtml(event.avisos)
+            encargado: escapeHtml(event.encargado)
           };
           return event;
         });
@@ -236,7 +234,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,notas,lugar,encargado,pago,pago_
         if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
         console.error('Error cargando datos:', error);
         document.getElementById('tableBody').innerHTML =
-          `<tr><td colspan="11" class="error">⚠️ Error: ${escapeHtml(error.message)}</td></tr>`;
+          `<tr><td colspan="10" class="error">⚠️ Error: ${escapeHtml(error.message)}</td></tr>`;
         showBackendStatus(`No fue posible cargar los eventos: ${error.message}`, 'error');
       }
     }

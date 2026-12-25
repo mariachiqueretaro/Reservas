@@ -61,18 +61,18 @@ function fixture() {
   run(`
     currentMonth = 'febrero-2032';
     SHEETS_CONFIG[currentMonth] = {year: 2032, month: 1, label: 'Febrero 2032'};
-    function sample(id, date, encargado, pay, past, aviso = false) {
+    function sample(id, date, encargado, pay, past) {
       return {
         id, _dateObj: new Date(date), encargado, pagoMusico: String(pay), transPago: '10000',
-        numMusicos: '6', lugar: 'Lugar ' + id, avisos: aviso ? 'Aviso de prueba' : '',
+        numMusicos: '6', lugar: 'Lugar ' + id,
         _personColor: getPersonColor(encargado), _personIcon: getPersonIconCached(encargado),
-        _hasAviso: aviso, _isPast: past,
-        _safe: {encargado, hora: '7:00 PM', lugar: 'Lugar ' + id, notas: '', avisos: aviso ? 'Aviso de prueba' : ''}
+        _isPast: past,
+        _safe: {encargado, hora: '7:00 PM', lugar: 'Lugar ' + id, notas: ''}
       };
     }
     allEvents = [
       sample('late', '2032-02-05T20:00:00', 'Cacho', 90000, true),
-      sample('early', '2032-02-05T18:00:00', 'Tatan', 70000, true, true),
+      sample('early', '2032-02-05T18:00:00', 'Tatan', 70000, true),
       sample('third', '2032-02-05T21:00:00', 'Tatan', 10000, false),
       sample('fourth', '2032-02-05T22:00:00', 'Tatan', 10000, false),
       sample('fifth', '2032-02-05T23:00:00', 'Tatan', 10000, false),
@@ -93,8 +93,8 @@ test('calendar renders the selected leap-year month, groups events and limits vi
   assert.equal((html.match(/data-day="/g) || []).length, 29);
   assert.match(html, /showModalDayEvents\(5\)/);
   assert.match(html, /event-count-badge">\+1/);
-  assert.match(html, /event-dot has-aviso/);
-  assert.match(html, /aria-label="5 de Febrero, 5 evento\(s\), 1 con aviso"/);
+  assert.doesNotMatch(html, /has-aviso|badge-aviso/);
+  assert.match(html, /aria-label="5 de Febrero, 5 evento\(s\)"/);
   assert.doesNotMatch(html, /Lugar othermonth/);
   assert.equal(node('calendarGrid').style.display, 'grid');
   assert.equal(node('calendarEmpty').style.display, 'none');

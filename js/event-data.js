@@ -32,8 +32,7 @@
       abonoCliente: privateDetails.abono_cliente == null ? '' : String(privateDetails.abono_cliente),
       valorCobrarCliente: privateDetails.valor_cobrar_cliente == null ? '' : String(privateDetails.valor_cobrar_cliente),
       pagoSonido: privateDetails.pago_sonido == null ? '' : String(privateDetails.pago_sonido),
-      gastoExtra: privateDetails.gasto_extra == null ? '' : String(privateDetails.gasto_extra),
-      avisos: row.avisos || ''
+      gastoExtra: privateDetails.gasto_extra == null ? '' : String(privateDetails.gasto_extra)
     };
   }
 
@@ -50,7 +49,6 @@
       lugar: form.elements.lugar.value.trim(),
       encargado: form.elements.encargado.value.trim(),
       notas: form.elements.notas.value.trim(),
-      avisos: form.elements.avisos.value.trim(),
       pago: musicianPay ?? 0,
       pago_musico: musicianPay,
       num_musicos: musicianCount,

@@ -40,17 +40,17 @@ function fixture() {
   run(`
     currentMonth = 'mayo-2030';
     SHEETS_CONFIG[currentMonth] = {year: 2030, month: 4, label: 'Mayo 2030'};
-    function sample(date, name, pay, transport, musicians, past, notice) {
+    function sample(date, name, pay, transport, musicians, past) {
       return {_dateObj: new Date(date), encargado: name, pagoMusico: String(pay),
-        transPago: String(transport), numMusicos: String(musicians), _isPast: past, _hasAviso: notice,
+        transPago: String(transport), numMusicos: String(musicians), _isPast: past,
         clienteContacto: 'PRIVADO-TEST-123', valorEvento: '987654321', abonoCliente: '123456789',
         valorCobrarCliente: '555555555', pagoSonido: '777777777', gastoExtra: '888888888'};
     }
     allEvents = [
-      sample('2030-05-04T18:00:00','Tatan',70000,10000,6,true,false),
-      sample('2030-05-04T20:00:00','Cacho',90000,20000,8,true,true),
-      sample('2030-05-10T19:00:00','Tatan',80000,30000,6,false,true),
-      sample('2030-05-12T19:00:00','Cacho',60000,40000,6,false,false)
+      sample('2030-05-04T18:00:00','Tatan',70000,10000,6,true),
+      sample('2030-05-04T20:00:00','Cacho',90000,20000,8,true),
+      sample('2030-05-10T19:00:00','Tatan',80000,30000,6,false),
+      sample('2030-05-12T19:00:00','Cacho',60000,40000,6,false)
     ];
     filteredEvents = [...allEvents];
   `);

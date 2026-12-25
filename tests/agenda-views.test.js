@@ -50,22 +50,22 @@ function fixture() {
     SHEETS_CONFIG[currentMonth] = {year:2030, month:4, label:'Mayo 2030'};
     SHEETS_CONFIG['abril-2030'] = {year:2030, month:3, label:'Abril 2030'};
     SHEETS_CONFIG['junio-2030'] = {year:2030, month:5, label:'Junio 2030'};
-    function sample(id, date, past, aviso = '') {
+    function sample(id, date, past, notas = '') {
       const d = new Date(date);
       const fecha = d.toLocaleDateString('es-CO');
       const dia = d.toLocaleDateString('es-CO', {weekday:'long'});
       const hora = d.toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
       return {id, fecha, dia, hora, _dateObj:d, encargado:'Tatan', lugar:'Lugar ' + id,
-        avisos:aviso, _hasAviso:!!aviso, _isPast:past, _badgeClass:'badge-tatan',
+        notas, _isPast:past, _badgeClass:'badge-tatan',
         _personIcon:'🎹', pagoMusico:'70000', transPago:'10000', numMusicos:'6',
         clienteContacto:'TEST-CLIENTE-PRIVADO', valorEvento:'987654321',
-        _safe:{fecha, dia, hora, lugar:'Lugar ' + id, encargado:'Tatan', notas:'', avisos:aviso}};
+        _safe:{fecha, dia, hora, lugar:'Lugar ' + id, encargado:'Tatan', notas}};
     }
     allEvents = [
       sample('late','2030-05-16T20:00:00',false),
       sample('old-first','2030-05-02T19:00:00',true),
       sample('day-four','2030-05-22T19:00:00',false),
-      sample('early','2030-05-16T18:00:00',false,'Aviso de prueba'),
+      sample('early','2030-05-16T18:00:00',false,'Nota de prueba'),
       sample('day-two','2030-05-18T19:00:00',false),
       sample('old-last','2030-05-10T19:00:00',true),
       sample('day-three','2030-05-20T19:00:00',false)
@@ -77,22 +77,22 @@ function fixture() {
 const link = id => "showModalEventById('" + id + "')";
 const card = id => 'data-event-id="' + id + '"';
 
-test('table shows pending events chronologically, with avisos and detail links', () => {
+test('table shows pending events chronologically, with notes and detail links', () => {
   const {node, run} = fixture();
   run('renderTable()');
   const html = node('tableBody').innerHTML;
   assert.equal((html.match(/<tr onclick=/g) || []).length, 5);
   assert.ok(html.indexOf(link('early')) < html.indexOf(link('late')));
   assert.ok(html.indexOf(link('late')) < html.indexOf(link('day-two')));
-  assert.ok(html.includes('Aviso de prueba'));
+  assert.ok(html.includes('Nota de prueba'));
   assert.ok(html.includes('PENDIENTE'));
   assert.ok(!html.includes('old-first') && !html.includes('old-last'));
   const rows = [...html.matchAll(/<tr onclick=.*?<\/tr>/gs)].map(match => match[0]);
   assert.equal(rows.length, 5);
-  assert.ok(rows.every(row => (row.match(/<td[ >]/g) || []).length === 11));
+  assert.ok(rows.every(row => (row.match(/<td[ >]/g) || []).length === 10));
   assert.match(rows[0], /class="table-date">16\/05<\/span>/);
   assert.match(rows[0], /<td title="Lugar early">Lugar early<\/td><td title="Tatan">/);
-  assert.match(rows[0], /title="Aviso de prueba">⚠️ Aviso de prueba<\/span>/);
+  assert.match(rows[0], /<td title="Nota de prueba">Nota de prueba<\/td>/);
 });
 
 test('table and list handle historical months and empty filters', () => {
@@ -130,6 +130,8 @@ test('history displays completed events newest first and the monthly summary', (
   assert.match(html, /id="historyScrollHint"/);
   assert.match(html, /role="region" aria-label="Tabla de eventos realizados"/);
   assert.match(html, /CONFIRMADO/);
+  assert.equal((html.match(/<th>/g) || []).length, 10);
+  assert.ok([...html.matchAll(/<tr onclick=.*?<\/tr>/gs)].every(row => (row[0].match(/<td[ >]/g) || []).length === 10));
   assert.ok(!html.includes(link('early')));
   assert.match(node('monthResumeContainer').innerHTML, /Serenatas Realizadas/);
 });
@@ -154,12 +156,12 @@ test('upcoming cards show three nearest dates, sorted and grouped', () => {
   assert.ok(!html.includes(card('day-four')) && !html.includes(card('old-first')));
   assert.equal(node('upcomingSection').classList.contains('hidden'), false);
   assert.match(node('upcomingTitle').textContent, /Próximas fechas/);
-  // Los tres campos mantienen su orden y el aviso conserva su contenido.
+  // Los tres campos mantienen su orden sin indicadores de avisos.
   const firstRow = html.slice(html.indexOf(card('early')), html.indexOf(card('late')));
   assert.ok(firstRow.indexOf('upcoming-time') < firstRow.indexOf('upcoming-place'));
   assert.ok(firstRow.indexOf('upcoming-place') < firstRow.indexOf('upcoming-person'));
   assert.match(firstRow, /class="badge-person badge-tatan" title="Tatan"/);
-  assert.match(firstRow, /aria-label="Aviso: Aviso de prueba" title="Aviso de prueba">⚠️<\/span>/);
+  assert.doesNotMatch(firstRow, /badge-aviso|⚠️/);
 });
 
 test('upcoming cards use the completed-month summary when there are no future events', () => {

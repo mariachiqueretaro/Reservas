@@ -14,7 +14,7 @@ async function initializeSupabase(loadSdk = () => import('https://esm.sh/@supaba
     updateAuthControls();
     showBackendStatus('Configura la URL del proyecto y la clave pública en supabase-config.js para conectar la agenda.', 'warning');
     document.getElementById('tableBody').innerHTML =
-      '<tr><td colspan="11" class="no-results">Configura Supabase para cargar la agenda.</td></tr>';
+      '<tr><td colspan="10" class="no-results">Configura Supabase para cargar la agenda.</td></tr>';
     return;
   }
 

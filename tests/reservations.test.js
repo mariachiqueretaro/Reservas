@@ -77,7 +77,7 @@ function fixture({conflicts = [], privateError = null, confirm = true} = {}) {
 function form(overrides = {}) {
   const values = {
     fecha: date, hora: '19:00', lugar: 'Lugar de prueba', encargado: 'Encargado de prueba',
-    notas: '', avisos: '', pagoMusico: '70000', numMusicos: '6', transPago: '0',
+    notas: '', pagoMusico: '70000', numMusicos: '6', transPago: '0',
     clienteContacto: 'Contacto de prueba', valorEvento: '600000', abonoCliente: '',
     valorCobrarCliente: '', pagoSonido: '', gastoExtra: '', ...overrides
   };

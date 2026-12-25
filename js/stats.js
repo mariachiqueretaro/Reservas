@@ -79,7 +79,6 @@
     function renderStats() {
       const past = filteredEvents.filter(e => e._isPast), fut = filteredEvents.filter(e => !e._isPast);
       const total = past.reduce((s, e) => s + individualMusicianPay(e), 0);
-      const eventosConAvisos = filteredEvents.filter(e => e._hasAviso).length;
 
       document.getElementById('statsIcons').innerHTML =
         `<span><span class="icon">✅</span><div><div class="value">${past.length}</div><div class="label">Realizados</div></div></span>` +
@@ -145,8 +144,6 @@
 
       // --- KPIs ---
       const totalEventos = events.length;
-      const conAvisos = events.filter(e => e._hasAviso).length;
-      const pctAvisos = totalEventos ? ((conAvisos / totalEventos) * 100).toFixed(1) : 0;
       const pctCompletados = totalEventos ? ((past.length / totalEventos) * 100).toFixed(1) : 0;
 
       // --- DISTRIBUCIÓN DE MÚSICOS ---
@@ -285,12 +282,6 @@
             ${new Set(events.map(e => e._dateObj?.toDateString()).filter(Boolean)).size}
           </div>
           <div style="font-size:0.75rem; color:var(--text-secondary);">📅 Días Activos</div>
-        </div>
-
-        <!-- 🚨 Eventos con Avisos -->
-        <div style="background:var(--bg-body); padding:10px; border-radius:8px; text-align:center;">
-          <div style="font-size:1.2rem; font-weight:700; color:var(--warning);">${conAvisos}</div>
-          <div style="font-size:0.75rem; color:var(--text-secondary);">🚨 Con Avisos</div>
         </div>
 
         <!-- ✅ % Completados -->
