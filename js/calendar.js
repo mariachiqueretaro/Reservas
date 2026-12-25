@@ -65,12 +65,11 @@
         const isToday = eventDate === today;
         const isPast = eventDate < today;
         const hasEvents = dayEvents.length > 0;
-        const avisoCount = dayEvents.filter(e => e._hasAviso).length;
-        const dayLabel = `${day} de ${getMonthName(config.month)}, ${dayEvents.length} evento(s)${avisoCount ? `, ${avisoCount} con aviso` : ''}`;
+
+        const dayLabel = `${day} de ${getMonthName(config.month)}, ${dayEvents.length} evento(s)`;
 
         const eventDots = hasEvents ? dayEvents.slice(0, 4).map(e => {
-          const hasAvisoClass = e._hasAviso ? 'has-aviso' : '';
-          return `<span class="event-dot ${hasAvisoClass}" style="background:${e._personColor}" title="${e._safe.encargado}: ${e._safe.hora} - ${e._safe.lugar}${e._hasAviso ? ' ⚠️ ' + e._safe.avisos : ''}"></span>`;
+          return `<span class="event-dot" style="background:${e._personColor}" title="${e._safe.encargado}: ${e._safe.hora} - ${e._safe.lugar}"></span>`;
         }).join('') : '';
 
         const moreBadge = dayEvents.length > 4 ? `<span class="event-count-badge">+${dayEvents.length - 4}</span>` : '';
@@ -150,7 +149,6 @@
       dayEvents.forEach(event => {
         const badgeClass = getPersonBadgeClassCached(event.encargado);
         const personColor = event._personColor;
-        const avisoBadge = event._hasAviso ? `<span class="badge-aviso" title="${escapeHtml(event.avisos)}">⚠️ Aviso</span>` : '';
 
         html += `
           <div class="calendar-event-card" style="border-left-color: ${personColor};"
@@ -162,7 +160,6 @@
                 <span class="badge-person ${badgeClass}" style="font-size: 0.8rem;">
                   ${event._personIcon} ${event._safe.encargado || '-'}
                 </span>
-                ${avisoBadge}
               </div>
               <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">
                 ${event._isPast ? '✅ Realizado' : '⏳ Pendiente'}
@@ -322,15 +319,14 @@
               e.encargado?.toLowerCase().includes('andres') ? 'andres' :
                 e.encargado?.toLowerCase().includes('alqui') ? 'alqui' :
                   e.encargado?.toLowerCase().includes('ricardo') ? 'ricardo' : 'default';
-          const avisoClass = e._hasAviso ? 'has-aviso' : '';
-          const avisoBadge = e._hasAviso ? `<span class="badge-aviso" style="margin-left:auto;font-size:0.65rem" title="${escapeHtml(e.avisos)}">⚠️</span>` : '';
+
+
 
           return `
-            <div class="day-event-item ${borderClass} ${avisoClass}" onclick="showModalEventById('${escapeHtml(e.id)}');closeDayPanel();" role="button" tabindex="0">
+            <div class="day-event-item ${borderClass}" onclick="showModalEventById('${escapeHtml(e.id)}');closeDayPanel();" role="button" tabindex="0">
               <span class="day-event-time">🕐 ${e._safe.hora}</span>
               <span class="day-event-place" title="${e._safe.lugar}">${e._safe.lugar || 'Sin lugar'}</span>
               <span class="day-event-badge" style="background:${personColor}">${e._safe.encargado || '-'}</span>
-              ${avisoBadge}
             </div>
           `;
         }).join('');

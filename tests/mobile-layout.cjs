@@ -12,7 +12,7 @@ const example = {
   fecha: '2030-05-20', dia: 'lunes', hora: '19:00:00',
   lugar: 'Salón de eventos de prueba en una dirección muy larga',
   encargado: longName, pago: 70000, pago_musico: 70000, num_musicos: 5,
-  trans_pago: 30000, notas: 'Nota de prueba '.repeat(12), avisos: 'Aviso de prueba',
+  trans_pago: 30000, notas: 'Nota de prueba '.repeat(12),
   created_by: 'admin', event_private_details: {
     valor_evento: 650000, pago_sonido: 0, gasto_extra: 0,
     cliente_contacto: 'Cliente ficticio', abono_cliente: 100000, valor_cobrar_cliente: 550000
@@ -171,12 +171,12 @@ async function run(engine, name) {
       await tab(/Tabla/);
       await row.waitFor();
       await check('tabla');
-      assert.equal(await page.locator('#eventsTable thead th').count(), 11);
+      assert.equal(await page.locator('#eventsTable thead th').count(), 10);
       const tableRows = page.locator('#tableBody tr[onclick]');
       const invalidTableRows = await tableRows.evaluateAll(rows => rows.flatMap(row => {
         const cells = [...row.cells];
         const heights = cells.map(cell => cell.getBoundingClientRect().height);
-        const invalid = cells.length !== 11 ||
+        const invalid = cells.length !== 10 ||
           cells.some(cell => getComputedStyle(cell).whiteSpace !== 'nowrap') ||
           cells.some(cell => Math.abs(cell.getBoundingClientRect().top - cells[0].getBoundingClientRect().top) > 1) ||
           row.getBoundingClientRect().height > 44 ||
@@ -203,6 +203,7 @@ async function run(engine, name) {
         await page.locator('[data-action="edit-event"]').click();
         await page.locator('#eventForm').waitFor();
         assert.equal(await page.locator('#eventForm [name="hora"]').inputValue(), '13:00');
+        assert.equal(await page.locator('#eventForm [name="avisos"]').count(), 0);
       }
       await close();
       await tab(/Lista/);
@@ -223,6 +224,7 @@ async function run(engine, name) {
       await check('estadísticas');
       await tab(/Histórico/);
       await page.locator('.historico-table').waitFor();
+      assert.equal(await page.locator('.historico-table thead th').count(), 10);
       await check('histórico');
       for (const id of ['statsDetails', 'upcomingSection']) {
         const details = page.locator('#' + id);

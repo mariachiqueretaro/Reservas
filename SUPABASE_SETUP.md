@@ -84,7 +84,7 @@ versiones en la caché del navegador.
 ## 7. Organización del calendario
 
 `js/calendar.js` concentra la vista mensual, la leyenda de encargados, los
-indicadores de eventos y avisos, el detalle por día, el panel diario y el
+indicadores de eventos, el detalle por día, el panel diario y el
 resumen semanal de pago por músico. `app.js` conserva la selección de mes,
 los filtros, el estado y la navegación entre vistas. Se mantienen los
 controladores existentes y sus cálculos, sin modificar el diseño ni la base
@@ -154,13 +154,35 @@ de Supabase se conservan.
 Las pruebas usan eventos ficticios y simulan el portapapeles y el menú nativo;
 no se envían mensajes ni se accede a cuentas reales.
 
-## 12. Avisos de reservas
+## 12. Consolidación de notas y retiro de avisos
 
-Se retiró el banner rotativo global, incluidos sus controles, estado local y
-temporizador. El campo `avisos` de cada reserva sigue disponible en los
-formularios, filtros, vistas de agenda, detalles y estadísticas existentes.
-No se modifican registros, esquema ni permisos de Supabase. El reloj de la
-agenda y la espera de búsqueda conservan sus temporizadores.
+La agenda utiliza únicamente el campo `notas`. Se eliminaron el campo de
+avisos del formulario, las columnas de ambas tablas, los indicadores del
+calendario y próximas fechas, el bloque de detalle, la búsqueda específica,
+las animaciones y el indicador de estadísticas. Las notas se conservan y
+siguen siendo buscables. Los cálculos, los controles de acceso y el formato
+de WhatsApp no cambian.
+
+**Instalación existente:** hacer un respaldo de la base de datos y ejecutar
+las siguientes etapas en orden. No ejecutar el esquema completo hasta que
+la nueva versión de la agenda esté desplegada.
+
+1. En SQL Editor, ejecutar [01-consolidar-notas.sql](./supabase/maintenance/01-consolidar-notas.sql).
+   Une las notas y los avisos sin sobrescribir texto existente: si ambos
+   contienen información distinta, la separa por dos saltos de línea.
+   Limpia los avisos migrados en la misma transacción; el esquema se mantiene.
+   Confirmar el número de reservas migradas y que no queden avisos pendientes.
+2. Publicar la nueva versión y verificar sus vistas, permisos y notas.
+   Actualizar las pestañas abiertas de la agenda.
+3. Ejecutar [02-retirar-avisos.sql](./supabase/maintenance/02-retirar-avisos.sql).
+   Consolida cualquier aviso residual y elimina la columna en una sola
+   transacción. No usa CASCADE; una dependencia inesperada aborta toda
+   la transacción. Verificar que `columna_retirada` sea verdadera.
+
+En una instalación nueva, `schema.sql` crea directamente la tabla sin
+esa columna. En una instalación existente ya actualizada, la migración
+incluida en el esquema es idempotente. El reloj y la espera de búsqueda
+conservan sus temporizadores.
 
 ## 13. Utilidad acumulada por encargado
 

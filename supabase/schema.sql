@@ -10,7 +10,6 @@ create table if not exists public.events (
   pago_musico numeric(12, 2) default 70000 check (pago_musico is null or pago_musico >= 0),
   num_musicos integer not null default 0 check (num_musicos >= 0),
   trans_pago numeric(12, 2) not null default 0 check (trans_pago >= 0),
-  avisos text not null default '',
   created_by uuid default auth.uid() references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -173,6 +172,36 @@ begin
 end;
 $$;
 
+-- Consolidar avisos históricos y retirar la columna en una actualización.
+-- En producción, seguir la secuencia de SUPABASE_SETUP.md antes de aplicarlo.
+do $$
+declare
+  migrated_count bigint;
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'events' and column_name = 'avisos'
+  ) then
+    execute $migration$
+      update public.events
+      set notas = case
+          when coalesce(notas, '') = '' then avisos
+          when notas = avisos then notas
+          else notas || E'\n\n' || avisos
+        end,
+        avisos = ''
+      where coalesce(avisos, '') <> ''
+    $migration$;
+    get diagnostics migrated_count = row_count;
+    raise notice 'Reservas adicionales migradas: %', migrated_count;
+
+    -- RESTRICT (predeterminado): si hay dependencias, aborta sin perder datos.
+    alter table public.events drop column avisos;
+  end if;
+end;
+$$;
+
+
 alter table public.events enable row level security;
 
 revoke all on public.events from anon, public, authenticated;
@@ -182,12 +211,12 @@ alter table public.events
   drop column if exists abono_cliente,
   drop column if exists valor_cobrar_cliente;
 
-grant select (id, fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago, avisos)
+grant select (id, fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
   on public.events to anon;
 grant select on public.events to authenticated;
-grant insert (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago, avisos)
+grant insert (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
   on public.events to authenticated;
-grant update (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago, avisos)
+grant update (fecha, dia, hora, notas, lugar, encargado, pago, pago_musico, num_musicos, trans_pago)
   on public.events to authenticated;
 grant delete on public.events to authenticated;
 

@@ -582,11 +582,6 @@
       text-overflow: ellipsis;
     }
 
-    .upcoming-person .badge-aviso {
-      flex-shrink: 0;
-      padding: 3px 4px;
-    }
-
     /* ===== BADGES UNIFORMES ===== */
     .badge-person {
       padding: 5px 12px;
@@ -637,37 +632,6 @@
     .badge-ricardo {
       background: #CDDC39;
       color: rgba(0, 0, 0, 0.87);
-    }
-
-    /* ===== BADGE DE AVISOS ===== */
-    .badge-aviso {
-      background: var(--warning);
-      color: white;
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      animation: pulse-aviso 2s infinite;
-      cursor: help;
-    }
-
-    @keyframes pulse-aviso {
-
-      0%,
-      100% {
-        box-shadow: 0 0 0 0 rgba(237, 108, 2, 0.4);
-      }
-
-      50% {
-        box-shadow: 0 0 0 6px rgba(237, 108, 2, 0);
-      }
-    }
-
-    .badge-aviso:hover {
-      transform: scale(1.05);
     }
 
     /* ===== STATS BAR ===== */
@@ -1035,7 +999,7 @@
     /* Solo la tabla principal: una línea por reserva, con todas sus columnas. */
     #eventsTable {
       table-layout: fixed;
-      min-width: 1208px;
+      min-width: 1088px;
     }
 
     #eventsTable .reservation-col-date { width: 58px; }
@@ -1044,7 +1008,6 @@
     #eventsTable .reservation-col-place { width: 155px; }
     #eventsTable .reservation-col-manager { width: 128px; }
     #eventsTable .reservation-col-notes { width: 145px; }
-    #eventsTable .reservation-col-notice { width: 120px; }
     #eventsTable .reservation-col-transport { width: 93px; }
     #eventsTable .reservation-col-payment { width: 140px; }
     #eventsTable .reservation-col-status { width: 114px; }
@@ -1065,7 +1028,6 @@
     }
 
     #eventsTable .badge-person,
-    #eventsTable .badge-aviso,
     #eventsTable .badge-status {
       display: inline-block;
       min-width: 0;
@@ -1083,14 +1045,13 @@
     }
 
     @media (max-width: 1024px) {
-      #eventsTable { min-width: 922px; }
+      #eventsTable { min-width: 818px; }
       #eventsTable .reservation-col-date { width: 45px; }
       #eventsTable .reservation-col-day { width: 58px; }
       #eventsTable .reservation-col-time { width: 61px; }
       #eventsTable .reservation-col-place { width: 84px; }
       #eventsTable .reservation-col-manager { width: 87px; }
       #eventsTable .reservation-col-notes { width: 110px; }
-      #eventsTable .reservation-col-notice { width: 104px; }
       #eventsTable .reservation-col-transport { width: 82px; }
       #eventsTable .reservation-col-payment { width: 111px; }
       #eventsTable .reservation-col-status { width: 105px; }
@@ -1109,7 +1070,6 @@
       }
 
       #eventsTable .badge-person,
-      #eventsTable .badge-aviso,
       #eventsTable .badge-status {
         font-size: 0.69rem;
         padding: 3px 5px;
@@ -1630,24 +1590,6 @@
       position: relative;
     }
 
-    .event-dot.has-aviso::after {
-      content: '⚠️';
-      position: absolute;
-      top: -8px;
-      right: -8px;
-      font-size: 0.6rem;
-      background: var(--warning);
-      border-radius: 50%;
-      width: 14px;
-      height: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: white;
-      font-weight: bold;
-      animation: pulse-aviso 2s infinite;
-    }
-
     .calendar-day:hover .event-dot {
       transform: scale(1.2);
     }
@@ -1747,11 +1689,6 @@
       transform: translateX(4px);
       box-shadow: var(--shadow);
       border-left-color: var(--border-card-hover);
-    }
-
-    .day-event-item.has-aviso {
-      border-left-color: var(--warning);
-      background: var(--warning-light);
     }
 
     .day-event-item.tatan {
@@ -2387,70 +2324,6 @@
       align-items: center;
       gap: 6px;
       font-size: 0.95rem;
-    }
-
-    .modal-aviso-section {
-      background: var(--warning-light);
-      border: 2px solid var(--warning);
-      border-radius: var(--radius-sm);
-      padding: 14px 16px;
-      margin: 16px 0;
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      animation: slideIn 0.3s ease;
-    }
-
-    @keyframes slideIn {
-      from {
-        opacity: 0;
-        transform: translateY(-10px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    @keyframes bounce {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      50% {
-        transform: translateY(-3px);
-      }
-    }
-
-    .modal-aviso-icon {
-      font-size: 1.5rem;
-      flex-shrink: 0;
-      animation: bounce 1s infinite;
-    }
-
-    .modal-aviso-content {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .modal-aviso-title {
-      font-weight: 700;
-      color: var(--warning);
-      font-size: 0.9rem;
-      margin-bottom: 4px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .modal-aviso-text {
-      color: var(--text-primary);
-      font-size: 0.95rem;
-      line-height: 1.4;
-      word-break: break-word;
     }
 
     .modal-row {
@@ -3680,6 +3553,15 @@
       margin-bottom: 0;
     }
 
+    .stats-indicators-grid > :last-child {
+      grid-column: 1 / -1;
+    }
+
+    .modal-notes {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     .stats-manager-row,
     .stats-distribution-row {
       display: flex;
@@ -3984,15 +3866,6 @@
         height: 6px;
       }
 
-      .event-dot.has-aviso::after {
-        content: '';
-        top: -2px;
-        right: -2px;
-        width: 5px;
-        height: 5px;
-        font-size: 0;
-      }
-
       .event-count-badge {
         position: static;
         order: 3;
@@ -4056,7 +3929,6 @@
     @media (hover: none) {
       .upcoming-card:hover,
       .badge-person:hover,
-      .badge-aviso:hover,
       .resume-card:hover,
       .serenata-card:hover,
       .day-event-item:hover,
@@ -4070,11 +3942,7 @@
       .tab-content,
       .modal.active,
       .modal-content,
-      .calendar-day.today,
-      .badge-aviso,
-      .event-dot.has-aviso::after,
-      .modal-aviso-section,
-      .modal-aviso-icon {
+      .calendar-day.today {
         animation: none;
       }
     }

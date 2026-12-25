@@ -68,12 +68,9 @@ function fixture() {
 
 test('rotating banner markup, styles, scripts and storage references are absent', () => {
   const html = read('index.html');
-  const css = read('styles.css');
   for (const file of ['index.html', 'styles.css', ...scripts]) assert.doesNotMatch(read(file), removed, file);
-  assert.match(css, /\.badge-aviso\s*\{/);
-  assert.match(css, /\.modal-aviso-icon\s*\{[^}]*animation:\s*bounce/);
-  assert.match(css, /@keyframes bounce\s*\{/);
-  assert.match(read('js/reservations.js'), /name="avisos"/);
+  for (const file of ['index.html', 'styles.css', ...scripts]) assert.doesNotMatch(read(file), /\bavisos?\b|_hasAviso|has-aviso|reservation-col-notice/i, file);
+  assert.match(read('js/reservations.js'), /name="notas"/);
   assert.equal(html.match(/href="styles\.css\?(v=[^"]+)"/)?.[1],
     html.match(/src="app\.js\?(v=[^"]+)"/)?.[1]);
 });
@@ -85,12 +82,12 @@ test('initialization, search, month switching and renderAll need no banner', () 
   assert.deepEqual(intervals.map(x => x.ms), [60000]);
   assert.deepEqual(calls, ['auth']);
 
-  node('searchInput').value = 'aviso ficticio';
+  node('searchInput').value = 'nota migrada';
   run(`
     currentMonth = 'mayo-2030';
     allEvents = [
-      {id:'notice', fecha:'15 de mayo', _dateObj:new Date(2030,4,15), avisos:'Aviso ficticio'},
-      {id:'other', fecha:'16 de mayo', _dateObj:new Date(2030,4,16), avisos:''}
+      {id:'notice', fecha:'15 de mayo', _dateObj:new Date(2030,4,15), notas:'Nota migrada'},
+      {id:'other', fecha:'16 de mayo', _dateObj:new Date(2030,4,16), notas:''}
     ];
   `);
   node('searchInput').listeners.get('input')({});
@@ -110,16 +107,17 @@ test('initialization, search, month switching and renderAll need no banner', () 
   assert.deepEqual(intervals.map(x => x.ms), [60000]);
 });
 
-test('individual event details retain their aviso with escaped text', () => {
+test('individual event details retain migrated notes with escaped text', () => {
   const {run, node} = fixture();
   run(`
     openModal = () => node('modalBody');
     renderEventDetails({
-      id:'notice', _dateObj:new Date(2030,4,15), _hasAviso:true, avisos:'Aviso <prueba>',
-      _safe:{hora:'7 PM', lugar:'Lugar ficticio', encargado:'Tatan', notas:''},
+      id:'notice', _dateObj:new Date(2030,4,15), notas:'Nota <prueba>',
+      _safe:{hora:'7 PM', lugar:'Lugar ficticio', encargado:'Tatan', notas:'Nota &lt;prueba&gt;'},
       numMusicos:'6', transPago:'0', pagoMusico:'70000'
     });
   `);
-  assert.match(node('modalBody').innerHTML, /class="modal-aviso-section"/);
-  assert.match(node('modalBody').innerHTML, /Aviso &lt;prueba&gt;/);
+  assert.doesNotMatch(node('modalBody').innerHTML, /modal-aviso-section/);
+  assert.match(node('modalBody').innerHTML, /class="modal-value modal-notes"/);
+  assert.match(node('modalBody').innerHTML, /Nota &lt;prueba&gt;/);
 });

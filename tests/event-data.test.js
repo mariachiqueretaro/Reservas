@@ -56,7 +56,6 @@ const databaseEvent = vm.runInContext(`databaseRowToEvent({
   pago: 150000,
   num_musicos: 8,
   trans_pago: 50000,
-  avisos: ''
 })`, context);
 
 assert.equal(databaseEvent.id, 'event-1');
@@ -172,7 +171,6 @@ context.eventForm = {elements: {
   lugar: {value: 'Centro'},
   encargado: {value: 'Cacho'},
   notas: {value: 'Prueba'},
-  avisos: {value: ''},
   pagoMusico: {value: '125000'},
   numMusicos: {value: '7'},
   transPago: {value: '25000'},
@@ -189,6 +187,8 @@ assert.equal(databasePayload.fecha, '2026-12-23');
 assert.equal(databasePayload.hora, '20:15');
 assert.equal(databasePayload.dia.length > 0, true);
 assert.equal(databasePayload.pago, 125000);
+assert.equal(databasePayload.notas, 'Prueba');
+assert.equal(Object.hasOwn(databasePayload, 'avisos'), false);
 assert.equal(databasePayload.pago_musico, 125000);
 assert.equal(databasePayload.num_musicos, 7);
 assert.equal(databasePayload.trans_pago, 25000);
@@ -198,7 +198,6 @@ context.defaultPayForm = {elements: {
   lugar: {value: 'Centro'},
   encargado: {value: 'Cacho'},
   notas: {value: ''},
-  avisos: {value: ''},
   pagoMusico: {value: '70000'},
   numMusicos: {value: '8'},
   transPago: {value: '0'}
@@ -213,7 +212,6 @@ context.legacyEditForm = {elements: {
   lugar: {value: 'Centro'},
   encargado: {value: 'Cacho'},
   notas: {value: ''},
-  avisos: {value: ''},
   pagoMusico: {value: '100000'},
   numMusicos: {value: '3'},
   transPago: {value: '0'}
@@ -410,7 +408,6 @@ const reservationsForSharing = [
     lugar: 'Hoy',
     encargado: 'María',
     num_musicos: 5,
-    avisos: 'Llamar al llegar',
     notas: 'Dato interno',
     cliente_contacto: '555-0100',
     valor_evento: 300000,

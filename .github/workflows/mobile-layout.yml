@@ -2,7 +2,7 @@ name: Responsive layout tests
 
 on:
   push:
-    branches: [main, mobile-layout-validation-20261224]
+    branches: [main, mobile-layout-validation-20261224, retirar-avisos-20261224]
   workflow_dispatch:
 
 permissions:
@@ -42,3 +42,23 @@ jobs:
         env:
           LAYOUT_ENGINE: webkit
         run: node tests/mobile-layout.cjs
+
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: reservas_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d reservas_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify notice migration on an isolated PostgreSQL database
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U postgres -d reservas_test -v ON_ERROR_STOP=1 -f tests/notice-migration.sql

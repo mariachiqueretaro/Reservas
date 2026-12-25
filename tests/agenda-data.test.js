@@ -70,7 +70,7 @@ function fixture(responses = [], metadata = []) {
 }
 
 function row(id, fecha = '2030-05-10', hora = '19:00') {
-  return {id, fecha, hora, lugar:'Lugar <prueba>', encargado:'Tatan', notas:'', avisos:'Aviso',
+  return {id, fecha, hora, lugar:'Lugar <prueba>', encargado:'Tatan', notas:'Nota migrada',
     pago:70000, pago_musico:70000, num_musicos:6, trans_pago:10000};
 }
 const ok = data => ({data,error:null});
