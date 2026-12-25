@@ -263,6 +263,14 @@ async function run(engine, name) {
         periods.map(period => [period.dataset.utilityPeriod, period.open])),
         [['2030-06',false],['2030-05',true],['2030-04',false],['year-2030',false]]);
       assert(!(await page.locator('.profile-utility').innerText()).includes('Incompleto'));
+      const formatUtility = value => page.evaluate(value => formatMoney(value), value);
+      assert.equal(await currentPeriod.locator('.profile-utility-period-total').innerText(), await formatUtility(270000));
+      const monthlyCards = currentPeriod.locator('.profile-utility-period-body > .profile-utility-grid');
+      assert.equal(await monthlyCards.locator('.profile-summary-card').nth(2).locator('strong').innerText(), await formatUtility(270000));
+      assert.equal(await monthlyCards.locator('.profile-summary-card').nth(1).locator('strong').innerText(), await formatUtility(1620000));
+      assert.match(await monthlyCards.locator('.profile-summary-card').nth(2).innerText(), /Total realizado · 1 evento/);
+      assert.equal(await page.locator('[data-utility-period="2030-06"] .profile-utility-period-total').innerText(), '—');
+      assert.equal(await page.locator('[data-utility-period="year-2030"] .profile-utility-period-total').innerText(), await formatUtility(540000));
       await check('perfil y utilidades');
       const history = page.locator('.profile-history');
       await history.locator('summary').click();
@@ -289,6 +297,7 @@ async function run(engine, name) {
         periods.map(period => period.dataset.utilityPeriod)),
         ['2031-01','2030-06','2030-05','2030-04','2029-12','all']);
       await check('utilidades de todos los años');
+      assert.equal(await page.locator('[data-utility-period="all"] .profile-utility-period-total').innerText(), await formatUtility(810000));
       await selector.selectOption('2030');
       assert(await currentPeriod.evaluate(period => period.open));
       await close();

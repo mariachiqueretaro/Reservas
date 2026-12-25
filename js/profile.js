@@ -5,9 +5,9 @@
       const money = (value, count) => count ? escapeHtml(formatMoney(value)) : '—';
       const cards = summary => `
         <div class="profile-utility-grid">
-          <div class="profile-summary-card"><strong>${money(summary.pastTotal, summary.pastCount)}</strong><span>Pasados · ${summary.pastCount} evento(s)</span></div>
-          <div class="profile-summary-card"><strong>${money(summary.futureTotal, summary.futureCount)}</strong><span>Futuros · ${summary.futureCount} evento(s)</span></div>
-          <div class="profile-summary-card"><strong>${money(summary.total, summary.eventCount)}</strong><span>Total · ${summary.eventCount} evento(s)</span></div>
+          <div class="profile-summary-card"><strong>${money(summary.pastTotal, summary.pastCount)}</strong><span>Realizados · ${summary.pastCount} evento(s)</span></div>
+          <div class="profile-summary-card"><strong>${money(summary.futureTotal, summary.futureCount)}</strong><span>Proyección · ${summary.futureCount} evento(s)</span></div>
+          <div class="profile-summary-card"><strong>${money(summary.total, summary.pastCount)}</strong><span>Total realizado · ${summary.pastCount} evento(s)</span></div>
         </div>`;
 
       const breakdown = summary => `
@@ -39,9 +39,9 @@
           <summary>
             <span class="profile-utility-period-label">
               <strong>${escapeHtml(label)}</strong>
-              <small>${summary.eventCount} evento(s) con utilidad calculada</small>
+              <small>${summary.pastCount} evento(s) realizados</small>
             </span>
-            <strong class="profile-utility-period-total">${money(summary.total, summary.eventCount)}</strong>
+            <strong class="profile-utility-period-total" aria-label="Total realizado: ${money(summary.total, summary.pastCount)}">${money(summary.total, summary.pastCount)}</strong>
           </summary>
           <div class="profile-utility-period-body">${breakdown(summary)}</div>
         </details>`;
@@ -65,7 +65,7 @@
       return `
         <section class="profile-utility admin-utility-summary" aria-label="Utilidad estimada por encargado">
           <h4>Utilidad estimada por encargado</h4>
-          <p class="form-help">Por mes de realización. Solo reservas con utilidad calculable, sin importar quién las creó. El total incluye la proyección de eventos futuros. Valor del evento menos músicos, transporte, sonido y gastos extras; no confirma el cobro efectivo al cliente.</p>
+          <p class="form-help">Por mes de realización. Solo reservas con utilidad calculable, sin importar quién las creó. El total solo suma los eventos realizados; los futuros se muestran como proyección separada. Valor del evento menos músicos, transporte, sonido y gastos extras; no confirma el cobro efectivo al cliente.</p>
           ${error
             ? `<p class="backend-status-panel is-visible error" role="alert">No fue posible cargar las utilidades: ${escapeHtml(error)}</p>`
             : report

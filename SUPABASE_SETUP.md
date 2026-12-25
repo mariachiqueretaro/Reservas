@@ -20,7 +20,7 @@ Usa **Iniciar sesión** para entrar con correo y contraseña. El registro públi
 
 Al iniciar sesión, **Mi perfil** muestra el total de reservas creadas por esa cuenta y el histórico personal; “agendado por” no se confunde con el campo de texto **Encargado**. La agenda global continúa mostrando las reservas de todo el grupo. La tarifa de músicos es editable y comienza en 70.000 COP por músico. Fecha, hora, lugar y encargado son obligatorios; los demás importes pueden quedar vacíos.
 
-Solo la cuenta administradora ve la utilidad estimada global y el desglose por encargado en **Mi perfil**, con eventos pasados, proyección futura y total acumulado. Se calcula como valor del evento menos pago total de músicos, sonido, transporte y gasto extra; no confirma por sí mismo que el cliente ya haya pagado.
+Solo la cuenta administradora ve la utilidad estimada global y el desglose por encargado en **Mi perfil**, con eventos realizados, proyección futura separada y total acumulado únicamente de eventos realizados con utilidad calculable. Se calcula como valor del evento menos pago total de músicos, sonido, transporte y gasto extra; no confirma por sí mismo que el cliente ya haya pagado.
 
 Vuelve a ejecutar el esquema actualizado para crear los campos privados de sonido y gasto extra, la tarifa por músico y las restricciones para los datos obligatorios. El campo `pago` guarda la tarifa individual. Al leer, se prioriza `pago_musico` si existe para admitir reservas que guardaban el costo del grupo en `pago`. El campo privado Gastos del evento se calcula al mostrarlo: tarifa individual × cantidad + transporte + sonido + gasto extra. No requiere otra columna ni migrar las reservas existentes.
 

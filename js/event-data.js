@@ -171,13 +171,15 @@
 
     const withTotal = summary => ({
       ...summary,
-      total: summary.pastTotal + summary.futureTotal,
+      // El total acumulado excluye la proyección. eventCount conserva
+      // todas las reservas con utilidad calculable.
+      total: summary.pastTotal,
       eventCount: summary.pastCount + summary.futureCount
     });
     return {
       ...withTotal(totals),
       byEncargado: [...managers.values()].map(withTotal).sort((a, b) =>
-        b.pastTotal - a.pastTotal || b.total - a.total || a.encargado.localeCompare(b.encargado, 'es'))
+        b.pastTotal - a.pastTotal || b.futureTotal - a.futureTotal || a.encargado.localeCompare(b.encargado, 'es'))
     };
   }
 

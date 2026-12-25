@@ -145,9 +145,17 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.equal((periods['2000-02'].content.match(/class="profile-utility-manager"/g)||[]).length,1);
   assert.doesNotMatch(periods['2000-02'].content,/<strong>Tatan<\/strong>/);
   assert.equal((periods['year-2000'].content.match(/class="profile-utility-manager"/g)||[]).length,2);
-  for(const value of [400000,300000,-100000,200000,100000]) {
+  for(const value of [300000,-100000,200000,100000]) {
     assert.ok(html.includes(f.run('formatMoney('+value+')')),String(value));
   }
+  const money = value => f.run('formatMoney('+value+')');
+  const periodTotal = content => content.match(/class="profile-utility-period-total"[^>]*>([^<]*)<\/strong>/)?.[1];
+  assert.equal(periodTotal(periods['2000-01'].content),money(200000));
+  assert.equal(periodTotal(periods['2000-02'].content),'—');
+  assert.equal(periodTotal(periods['year-2000'].content),money(200000));
+  assert.ok(periods['year-2000'].content.includes('<strong>'+money(200000)+'</strong><span>Total realizado · 2 evento(s)'));
+  assert.ok(periods['year-2000'].content.includes('<strong>'+money(100000)+'</strong><span>Proyección · 1 evento(s)'));
+  assert.ok(!html.includes(money(400000)));
   assert.match(html,/2 evento\(s\) excluidos/);
   assert.doesNotMatch(html,/PRIVADO|EXCLUIDO-SIN|cACHO/);
   const selector=f.node('profileUtilityYear'), content=f.node('profileUtilityPeriods');
@@ -156,10 +164,15 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.match(content.innerHTML,/Acumulado 2099/);
   assert.match(content.innerHTML,/<strong>Tatan<\/strong>/);
   assert.doesNotMatch(content.innerHTML,/2000-01|Cacho/);
+  assert.equal(periodTotal(content.innerHTML),'—');
+  assert.ok(content.innerHTML.includes('<strong>'+money(300000)+'</strong><span>Proyección · 1 evento(s)'));
   selector.value='all'; selector.listeners.change();
   assert.match(content.innerHTML,/data-utility-period="all"/);
   assert.match(content.innerHTML,/3 evento\(s\) excluidos/);
-  assert.ok(content.innerHTML.includes(f.run('formatMoney(600000)')));
+  const allContent = content.innerHTML.split('data-utility-period="all"')[1];
+  assert.equal(periodTotal(allContent),money(200000));
+  assert.ok(allContent.includes('<strong>'+money(400000)+'</strong><span>Proyección · 2 evento(s)'));
+  assert.ok(!content.innerHTML.includes(money(600000)));
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profile','member'],['utility','member',0]]);
   f.ctx.utility=[];
   await f.run('openProfilePanel()');

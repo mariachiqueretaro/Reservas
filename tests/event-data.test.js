@@ -655,13 +655,14 @@ const report = context.window.ReservasEventData.summarizeProfileUtilities([
 const byName = Object.fromEntries(report.byEncargado.map(manager=>[manager.encargado, manager]));
 assert.equal(byName['Andrés'].pastTotal,160000);
 assert.equal(byName['Andrés'].futureTotal,130000);
+assert.equal(byName['Andrés'].total,160000);
 assert.equal(byName['Andrés'].eventCount,2);
 assert.equal(byName['Otra persona'].pastTotal,-640000);
 assert.equal(byName['Saldo cero'].pastTotal,0);
 assert.equal(byName['Saldo cero'].eventCount,1);
 assert.equal(report.eventCount,4);
 assert.equal(report.missingCount,2);
-assert.equal(report.total,-350000);
+assert.equal(report.total,-480000);
 assert.equal(byName['No incluido'],undefined);
 
 // Las utilidades mensuales usan el día del evento, incluso al cruzar años.
@@ -678,9 +679,10 @@ const monthlyReport = context.window.ReservasEventData.summarizeProfileUtilities
 assert.equal(monthlyReport.currentMonth,'2026-12');
 assert.equal(monthlyReport.currentYear,'2026');
 assert.deepEqual(Array.from(monthlyReport.byYear, period => period.year), ['2027','2026','2025']);
-assert.equal(monthlyReport.byYear[0].total,-140000);
+assert.equal(monthlyReport.byYear[0].total,0);
+assert.equal(monthlyReport.byYear[0].futureTotal,-140000);
 assert.equal(monthlyReport.byYear[0].missingCount,1);
-assert.equal(monthlyReport.byYear[1].total,170000);
+assert.equal(monthlyReport.byYear[1].total,160000);
 assert.equal(monthlyReport.byYear[1].missingCount,1);
 assert.equal(monthlyReport.byYear[2].total,60000);
 assert.deepEqual(Array.from(monthlyReport.byMonth, period => period.month), ['2027-02','2027-01','2026-12','2025-12']);
@@ -688,13 +690,23 @@ const [excludedMonth, nextYear, december, priorYear] = monthlyReport.byMonth;
 assert.equal(excludedMonth.eventCount,0);
 assert.equal(excludedMonth.missingCount,1);
 assert.equal(nextYear.futureTotal,-140000);
+assert.equal(nextYear.total,0);
+assert.equal(nextYear.pastCount,0);
 assert.equal(december.pastTotal,160000);
+assert.equal(december.total,160000);
 assert.equal(december.futureTotal,10000);
 assert.equal(december.eventCount,3);
 assert.equal(december.missingCount,1);
 assert.equal(december.byEncargado.find(m => m.encargado === 'Tatán').eventCount,2);
+assert.equal(december.byEncargado.find(m => m.encargado === 'Tatán').total,160000);
 assert.equal(december.byEncargado.find(m => m.encargado === 'Ana').total,0);
 assert.equal(priorYear.total,60000);
+assert.equal(monthlyReport.total,220000);
+for (const period of [monthlyReport, ...monthlyReport.byMonth, ...monthlyReport.byYear]) {
+  assert.equal(period.total, period.pastTotal);
+  assert.equal(period.byEncargado.reduce((total, manager) => total + manager.total, 0), period.total);
+  for (const manager of period.byEncargado) assert.equal(manager.total, manager.pastTotal);
+}
 for (const field of ['total','eventCount','missingCount','pastTotal','futureTotal','pastCount','futureCount']) {
   assert.equal(monthlyReport.byMonth.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
   assert.equal(monthlyReport.byYear.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
