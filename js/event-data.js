@@ -149,7 +149,11 @@
   // Resumen de un período: la utilidad pertenece al encargado, no al creador.
   function summarizeProfileUtilityPeriod(events, now, managerNames = new Map()) {
     const empty = () => ({pastTotal: 0, futureTotal: 0, pastCount: 0, futureCount: 0});
-    const totals = {...empty(), missingCount: 0};
+    const totals = {
+      ...empty(),
+      missingCount: 0,
+      missingReasons: {valorEvento: 0, musicos: 0, gastos: 0, encargado: 0}
+    };
     const managers = new Map();
 
     for (const event of events) {
@@ -157,6 +161,11 @@
       const encargado = String(event.encargado || '').replace(/\s+/g, ' ').trim();
       if (utility === null || !encargado) {
         totals.missingCount++;
+        // Un evento excluido puede tener más de un dato incompleto.
+        if (calculateEventUtility(event.valorEvento, []) === null) totals.missingReasons.valorEvento++;
+        if (calculateTotalMusicianPay(event) === null) totals.missingReasons.musicos++;
+        if (sumExpenses([event.transPago, event.pagoSonido, event.gastoExtra]) === null) totals.missingReasons.gastos++;
+        if (!encargado) totals.missingReasons.encargado++;
         continue;
       }
       const key = profileManagerKey(encargado);

@@ -179,6 +179,35 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.match(f.node('modalBody').innerHTML,/No hay reservas con datos suficientes/);
 });
 
+test('future-only 2027 shows projected amounts in collapsed month and annual headers, and explains missing data', async () => {
+  const upcoming = [
+    {...profileRows[0], id:'jan-calculable', fecha:'2027-01-02', encargado:'Tatan'},
+    {...profileRows[0], id:'jan-missing', fecha:'2027-01-06', encargado:'Men', event_private_details:[]},
+    {...profileRows[0], id:'feb-calculable', fecha:'2027-02-06', encargado:'Men'}
+  ];
+  const f=fixture({profile:[], utility:upcoming});
+  f.run('isEventAdmin=true; window.ReservasDateUtils.currentDateTimeInBogota=()=>({date:"2026-12-24",time:"19:00"})');
+  await f.run('openProfilePanel()');
+  const selector=f.node('profileUtilityYear'), content=f.node('profileUtilityPeriods');
+  selector.value='2027';
+  selector.listeners.change();
+  const html=content.innerHTML;
+  const summaries=Object.fromEntries([...html.matchAll(/data-utility-period="([^"]+)"( open)?>\s*<summary>([\s\S]*?)<\/summary>/g)]
+    .map(([,key,open,summary])=>[key,{open:Boolean(open),summary}]));
+  const money = value => f.run('formatMoney('+value+')');
+  assert.deepEqual(Object.keys(summaries),['2027-02','2027-01','year-2027']);
+  assert.equal(summaries['2027-01'].open,false);
+  assert.equal(summaries['year-2027'].open,false);
+  for (const [key, amount] of [['2027-01',300000],['2027-02',300000],['year-2027',600000]]) {
+    const summary=summaries[key].summary;
+    assert.match(summary,/class="profile-utility-period-total"[^>]*>—<\/strong>/);
+    assert.ok(summary.includes('class="profile-utility-period-projection" aria-label="Proyección: '+money(amount)+'">'+money(amount)+'</strong>'));
+  }
+  assert.match(summaries['2027-01'].summary,/0 realizados · 1 futuros/);
+  assert.match(summaries['2027-01'].summary,/1 sin datos suficientes/);
+  assert.match(html,/1 sin valor del evento válido/);
+});
+
 test('year selector rejects invalid years and does not render after access or modal state changes',async()=>{
   const f=fixture();
   f.run('isEventAdmin=true');

@@ -75,7 +75,7 @@ async function assertLayout(page, label) {
     const width = document.documentElement.clientWidth;
     const selectors = [
       '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
-      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.profile-utility-year-filter', '#profileUtilityYear',
+      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.profile-utility-period-amounts', '.profile-utility-year-filter', '#profileUtilityYear',
       '.form-grid', '.modal-body', '.table-responsive'
     ];
     const outside = [];
@@ -270,6 +270,10 @@ async function run(engine, name) {
       assert.equal(await monthlyCards.locator('.profile-summary-card').nth(1).locator('strong').innerText(), await formatUtility(1620000));
       assert.match(await monthlyCards.locator('.profile-summary-card').nth(2).innerText(), /Total realizado · 1 evento/);
       assert.equal(await page.locator('[data-utility-period="2030-06"] .profile-utility-period-total').innerText(), '—');
+      const nextMonthProjection = page.locator('[data-utility-period="2030-06"] .profile-utility-period-projection');
+      assert(await nextMonthProjection.isVisible());
+      assert.equal(await nextMonthProjection.innerText(), await formatUtility(270000));
+      assert.equal(await currentPeriod.locator('.profile-utility-period-projection').innerText(), await formatUtility(1620000));
       assert.equal(await page.locator('[data-utility-period="year-2030"] .profile-utility-period-total').innerText(), await formatUtility(540000));
       await check('perfil y utilidades');
       const history = page.locator('.profile-history');
@@ -290,6 +294,12 @@ async function run(engine, name) {
         await selector.selectOption(year);
         assert.deepEqual(await page.locator('.profile-utility-period').evaluateAll(periods =>
           periods.map(period => [period.dataset.utilityPeriod, period.open])), [[month,true],['year-' + year,false]]);
+        if (year === '2031') {
+          const futureAnnual = page.locator('[data-utility-period="year-2031"]');
+          assert.equal(await futureAnnual.locator('.profile-utility-period-total').innerText(), '—');
+          assert(await futureAnnual.locator('.profile-utility-period-projection').isVisible());
+          assert.equal(await futureAnnual.locator('.profile-utility-period-projection').innerText(), await formatUtility(270000));
+        }
         await check('utilidades del año ' + year);
       }
       await selector.selectOption('all');

@@ -3,6 +3,17 @@
 
     function renderProfileUtilityPeriods(report, selectedYear = report.currentYear) {
       const money = (value, count) => count ? escapeHtml(formatMoney(value)) : '—';
+      const missingReasons = summary => {
+        const reasons = summary.missingReasons || {};
+        const labels = [
+          [reasons.valorEvento, 'sin valor del evento válido'],
+          [reasons.musicos, 'sin cantidad o tarifa de músicos válida'],
+          [reasons.gastos, 'con gastos inválidos'],
+          [reasons.encargado, 'sin encargado']
+        ];
+        return labels.filter(([count]) => count > 0)
+          .map(([count, label]) => `${count} ${label}`).join('; ');
+      };
       const cards = summary => `
         <div class="profile-utility-grid">
           <div class="profile-summary-card"><strong>${money(summary.pastTotal, summary.pastCount)}</strong><span>Realizados · ${summary.pastCount} evento(s)</span></div>
@@ -12,7 +23,7 @@
 
       const breakdown = summary => `
         ${cards(summary)}
-        ${summary.missingCount ? `<p class="form-help">${summary.missingCount} evento(s) excluidos por falta de datos o encargado.</p>` : ''}
+        ${summary.missingCount ? `<p class="form-help">${summary.missingCount} evento(s) excluidos por falta de datos o encargado.${missingReasons(summary) ? ` Motivos: ${missingReasons(summary)}.` : ''}</p>` : ''}
         ${summary.eventCount ? '' : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
         ${summary.byEncargado.length ? `
           <div class="admin-utility-managers">
@@ -39,9 +50,16 @@
           <summary>
             <span class="profile-utility-period-label">
               <strong>${escapeHtml(label)}</strong>
-              <small>${summary.pastCount} evento(s) realizados</small>
+              <small>${summary.pastCount} realizados · ${summary.futureCount} futuros con utilidad calculable</small>
+              ${summary.missingCount ? `<small>${summary.missingCount} sin datos suficientes</small>` : ''}
             </span>
-            <strong class="profile-utility-period-total" aria-label="Total realizado: ${money(summary.total, summary.pastCount)}">${money(summary.total, summary.pastCount)}</strong>
+            <span class="profile-utility-period-amounts">
+              <small>Total realizado</small>
+              <strong class="profile-utility-period-total" aria-label="Total realizado: ${money(summary.total, summary.pastCount)}">${money(summary.total, summary.pastCount)}</strong>
+              ${summary.futureCount ? `
+                <small>Proyección</small>
+                <strong class="profile-utility-period-projection" aria-label="Proyección: ${money(summary.futureTotal, summary.futureCount)}">${money(summary.futureTotal, summary.futureCount)}</strong>` : ''}
+            </span>
           </summary>
           <div class="profile-utility-period-body">${breakdown(summary)}</div>
         </details>`;

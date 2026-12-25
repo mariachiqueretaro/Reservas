@@ -662,6 +662,7 @@ assert.equal(byName['Saldo cero'].pastTotal,0);
 assert.equal(byName['Saldo cero'].eventCount,1);
 assert.equal(report.eventCount,4);
 assert.equal(report.missingCount,2);
+assert.deepEqual(JSON.parse(JSON.stringify(report.missingReasons)), {valorEvento:1,musicos:0,gastos:0,encargado:1});
 assert.equal(report.total,-480000);
 assert.equal(byName['No incluido'],undefined);
 
@@ -697,6 +698,7 @@ assert.equal(december.total,160000);
 assert.equal(december.futureTotal,10000);
 assert.equal(december.eventCount,3);
 assert.equal(december.missingCount,1);
+assert.equal(december.missingReasons.valorEvento,1);
 assert.equal(december.byEncargado.find(m => m.encargado === 'Tatán').eventCount,2);
 assert.equal(december.byEncargado.find(m => m.encargado === 'Tatán').total,160000);
 assert.equal(december.byEncargado.find(m => m.encargado === 'Ana').total,0);
@@ -710,6 +712,10 @@ for (const period of [monthlyReport, ...monthlyReport.byMonth, ...monthlyReport.
 for (const field of ['total','eventCount','missingCount','pastTotal','futureTotal','pastCount','futureCount']) {
   assert.equal(monthlyReport.byMonth.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
   assert.equal(monthlyReport.byYear.reduce((total,period) => total + period[field], 0),monthlyReport[field]);
+}
+for (const reason of Object.keys(monthlyReport.missingReasons)) {
+  assert.equal(monthlyReport.byMonth.reduce((total,period) => total + period.missingReasons[reason], 0), monthlyReport.missingReasons[reason]);
+  assert.equal(monthlyReport.byYear.reduce((total,period) => total + period.missingReasons[reason], 0), monthlyReport.missingReasons[reason]);
 }
 const emptyMonthlyReport = context.window.ReservasEventData.summarizeProfileUtilities([], {date:'2026-12-23',time:'07:00'});
 assert.equal(emptyMonthlyReport.byMonth.length,1);

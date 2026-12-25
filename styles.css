@@ -2101,7 +2101,21 @@
       font-weight: 400;
     }
 
-    .profile-utility-period-total {
+    .profile-utility-period-amounts {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      text-align: right;
+    }
+
+    .profile-utility-period-amounts small {
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 400;
+    }
+
+    .profile-utility-period-total,
+    .profile-utility-period-projection {
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
       text-align: right;
