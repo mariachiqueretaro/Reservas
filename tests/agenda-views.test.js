@@ -79,7 +79,7 @@ const card = id => 'data-event-id="' + id + '"';
 
 test('table shows pending events chronologically, with notes and detail links', () => {
   const {node, run} = fixture();
-  run('renderTable()');
+  run('currentUser={id:"member"}; renderTable()');
   const html = node('tableBody').innerHTML;
   assert.equal((html.match(/<tr onclick=/g) || []).length, 5);
   assert.ok(html.indexOf(link('early')) < html.indexOf(link('late')));
@@ -93,6 +93,28 @@ test('table shows pending events chronologically, with notes and detail links', 
   assert.match(rows[0], /class="table-date">16\/05<\/span>/);
   assert.match(rows[0], /<td title="Lugar early">Lugar early<\/td><td title="Tatan">/);
   assert.match(rows[0], /<td title="Nota de prueba">Nota de prueba<\/td>/);
+});
+
+test('public and temporary-password sessions have nine columns without notes or reserved space', () => {
+  const {node, run} = fixture();
+  for (const session of ['currentUser=null', 'currentUser={id:"member"}; mustChangePassword=true']) {
+    run(session + '; renderTable(); renderHistoricoCompleto()');
+    assert.equal(node('reservationNotesHeader').hidden, true);
+    assert.equal(node('reservationNotesCol').hidden, true);
+    assert.doesNotMatch(node('tableBody').innerHTML, /Nota de prueba/);
+    assert.doesNotMatch(node('historicoView').innerHTML, /<th>NOTAS<\/th>/);
+    for (const id of ['tableBody','historicoView']) {
+      for (const row of node(id).innerHTML.matchAll(/<tr onclick=.*?<\/tr>/gs)) {
+        assert.equal((row[0].match(/<td[ >]/g) || []).length,9);
+      }
+    }
+    assert.equal(run('reservationColumnCount()'),9);
+  }
+  run('mustChangePassword=false; renderTable(); renderHistoricoCompleto()');
+  assert.equal(node('reservationNotesHeader').hidden,false);
+  assert.equal(node('reservationNotesCol').hidden,false);
+  assert.match(node('tableBody').innerHTML,/Nota de prueba/);
+  assert.match(node('historicoView').innerHTML,/<th>NOTAS<\/th>/);
 });
 
 test('table and list handle historical months and empty filters', () => {
@@ -122,7 +144,7 @@ test('list groups upcoming events by day and respects the selected filter', () =
 
 test('history displays completed events newest first and the monthly summary', () => {
   const {node, run} = fixture();
-  run('renderHistoricoCompleto()');
+  run('currentUser={id:"member"}; renderHistoricoCompleto()');
   const html = node('historicoView').innerHTML;
   assert.equal((html.match(/<tr onclick=/g) || []).length, 2);
   assert.ok(html.indexOf(link('old-last')) < html.indexOf(link('old-first')));

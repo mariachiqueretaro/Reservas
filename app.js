@@ -440,7 +440,7 @@
         if (eventMes !== config.month) return false;
         if (event._dateObj && event._dateObj.getFullYear() !== config.year) return false;
         if (term) {
-          const searchStr = `${event.fecha} ${event.lugar} ${event.encargado} ${event.notas}`.toLowerCase();
+          const searchStr = `${event.fecha} ${event.lugar} ${event.encargado} ${canShowNotesColumn() ? event.notas : ''}`.toLowerCase();
           return searchStr.includes(term);
         }
         return true;

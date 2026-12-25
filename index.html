@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Mariachi - Agenda de Reservas</title>
-    <link rel="stylesheet" href="styles.css?v=20261225-private-notes-1" />
+    <link rel="stylesheet" href="styles.css?v=20261225-hide-notes-1" />
 
 </head>
 
@@ -38,7 +38,7 @@
       <div class="search-control">
         <div class="search-box">
           <input type="text" id="searchInput" placeholder="Buscar reservas..."
-            aria-label="Buscar por fecha, lugar, encargado o notas" autocomplete="off">
+            aria-label="Buscar por fecha, lugar o encargado" autocomplete="off">
         </div>
         <button id="shareAgendaButton" class="share-button" type="button" disabled
           aria-label="Preparar para compartir la agenda futura">Compartir agenda</button>
@@ -59,14 +59,14 @@
           <div id="backendStatusPanel" class="backend-status-panel" role="status" aria-live="polite"></div>
           <p class="mobile-table-hint" id="reservationsScrollHint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
           <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de reservas" aria-describedby="reservationsScrollHint">
-            <table id="eventsTable">
+            <table id="eventsTable" data-notes-visible="false">
               <colgroup>
                 <col class="reservation-col-date">
                 <col class="reservation-col-day">
                 <col class="reservation-col-time">
                 <col class="reservation-col-place">
                 <col class="reservation-col-manager">
-                <col class="reservation-col-notes">
+                <col id="reservationNotesCol" class="reservation-col-notes" hidden>
                 <col class="reservation-col-transport">
                 <col class="reservation-col-payment">
                 <col class="reservation-col-status">
@@ -79,7 +79,7 @@
                   <th>HORA</th>
                   <th>LUGAR</th>
                   <th>ENCARGADO</th>
-                  <th>NOTAS</th>
+                  <th id="reservationNotesHeader" hidden>NOTAS</th>
                   <th>TRANSP.</th>
                   <th>PAGO POR MÚSICO</th>
                   <th>ESTADO</th>
@@ -88,7 +88,7 @@
               </thead>
               <tbody id="tableBody">
                 <tr>
-                  <td colspan="10" class="loading">Cargando datos...</td>
+                  <td colspan="9" class="loading">Cargando datos...</td>
                 </tr>
               </tbody>
             </table>
@@ -183,17 +183,17 @@
   </div>
 
   <script src="supabase-config.js"></script>
-  <script src="js/date-utils.js?v=20261225-private-notes-1"></script>
-  <script src="js/event-data.js?v=20261225-private-notes-1"></script>
-  <script src="js/auth.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/reservations.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/calendar.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/stats.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/agenda-views.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/agenda-data.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/profile.js?v=20261225-private-notes-1" defer></script>
-  <script src="js/share-agenda.js?v=20261225-private-notes-1" defer></script>
-  <script src="app.js?v=20261225-private-notes-1" defer></script>
+  <script src="js/date-utils.js?v=20261225-hide-notes-1"></script>
+  <script src="js/event-data.js?v=20261225-hide-notes-1"></script>
+  <script src="js/auth.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/reservations.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/calendar.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/stats.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/agenda-views.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/agenda-data.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/profile.js?v=20261225-hide-notes-1" defer></script>
+  <script src="js/share-agenda.js?v=20261225-hide-notes-1" defer></script>
+  <script src="app.js?v=20261225-hide-notes-1" defer></script>
 </body>
 
 </html>
