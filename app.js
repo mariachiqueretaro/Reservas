@@ -494,13 +494,8 @@
       renderTabs();
       renderUpcomingCards();
       renderStats();
-      renderTable();
       renderDateRange();
       renderCalendarLegend();
-
-      if (document.getElementById('tab-calendario')?.classList.contains('active')) {
-        renderCalendario();
-      }
     }
 
     function renderTabs() {
@@ -538,6 +533,11 @@
       }
       tabElement.classList.add('active');
 
+      renderActiveTab();
+    }
+
+    function renderActiveTab() {
+      const tabName = document.querySelector('.tab-content.active')?.id.slice(4);
       const map = {
         tabla: renderTable,
         lista: renderLista,
@@ -546,20 +546,11 @@
         historico: renderHistoricoCompleto
       };
 
-      if (map[tabName]) {
-        requestAnimationFrame(map[tabName]);
-      }
+      map[tabName]?.();
     }
 
     function switchToDefaultTab(key) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      const tab = isPastMonth(key) ? 'historico' : 'tabla';
-      document.getElementById(`tab-${tab}`).classList.add('active');
-      document.querySelectorAll('.tab-btn').forEach(b => {
-        if (b.getAttribute('onclick')?.includes(`'${tab}'`)) b.classList.add('active');
-      });
-      requestAnimationFrame(tab === 'historico' ? renderHistoricoCompleto : renderTable);
+      switchTab(isPastMonth(key) ? 'historico' : 'tabla');
     }
 
     // ========================================
@@ -572,15 +563,7 @@
           applyFilters();
           requestAnimationFrame(() => {
             renderStats();
-            const activeTab = document.querySelector('.tab-content.active')?.id;
-            const renderers = {
-              'tab-tabla': renderTable,
-              'tab-lista': renderLista,
-              'tab-calendario': renderCalendario,
-              'tab-estadisticas': renderEstadisticas,
-              'tab-historico': renderHistoricoCompleto
-            };
-            renderers[activeTab]?.();
+            renderActiveTab();
           });
         }, 300);
       });
