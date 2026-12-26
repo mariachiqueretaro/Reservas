@@ -8,19 +8,22 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico
     async function refreshAvailableMonths(loadSelected = true) {
       if (!supabaseClient) return;
 
-      const {data, error} = await supabaseClient
-        .from('events')
-        .select('fecha')
-        .order('fecha')
-        .limit(10000);
-      if (error) throw error;
+      const result = await supabaseClient.rpc('reservation_months');
+      let data = result.data;
+      // Mantener la agenda disponible si la función aún no está en la caché de la API.
+      if (result.error) {
+        console.warn('No se pudieron consultar los meses por RPC:', result.error.code);
+        const fallback = await supabaseClient.from('events').select('fecha').order('fecha').limit(10000);
+        if (fallback.error) throw fallback.error;
+        data = fallback.data.map(row => row.fecha);
+      }
 
       Object.keys(SHEETS_CONFIG).forEach(key => delete SHEETS_CONFIG[key]);
       const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
         'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-      (data || []).forEach(row => {
-        const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(row.fecha || '');
+      (data || []).forEach(date => {
+        const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date || '');
         if (!match) return;
         const year = Number(match[1]);
         const month = Number(match[2]) - 1;
