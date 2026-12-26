@@ -533,22 +533,75 @@
         return;
       }
       tabElement.classList.add('active');
-      if (tabName === 'calendario') renderCalendarLegend();
 
       renderActiveTab();
     }
 
-    function renderActiveTab() {
-      const tabName = document.querySelector('.tab-content.active')?.id.slice(4);
-      const map = {
-        tabla: renderTable,
-        lista: renderLista,
-        calendario: renderCalendario,
-        estadisticas: renderEstadisticas,
-        historico: renderHistoricoCompleto
-      };
+    const pendingViews = new Map();
+    let viewRevision = 0;
 
-      map[tabName]?.();
+    // Mantener los scripts clásicos para los controles HTML del calendario.
+    function loadViewScript(file, entry) {
+      if (typeof window[entry] === 'function') return Promise.resolve();
+      if (pendingViews.has(file)) return pendingViews.get(file);
+      const task = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'js/' + file + '.js?v=20261225-lazy-1';
+        const fail = () => {
+          script.remove();
+          reject(new Error('No se pudo cargar la vista. Vuelve a abrirla para reintentar.'));
+        };
+        script.onload = () => typeof window[entry] === 'function' ? resolve() : fail();
+        script.onerror = fail;
+        document.head.appendChild(script);
+      }).finally(() => pendingViews.delete(file));
+      pendingViews.set(file, task);
+      return task;
+    }
+
+    async function openProfileOnDemand() {
+      const session = agendaSessionVersion;
+      const revision = modalRevision;
+      const button = document.getElementById('profileButton');
+      if (button.hasAttribute('aria-busy')) return;
+      button.setAttribute('aria-busy', 'true');
+      try {
+        await loadViewScript('profile', 'openProfilePanel');
+        if (session === agendaSessionVersion && revision === modalRevision) return window.openProfilePanel();
+      } catch (error) {
+        if (session === agendaSessionVersion) showBackendStatus(error.message, 'error');
+      } finally {
+        button.removeAttribute('aria-busy');
+      }
+    }
+
+    async function renderActiveTab() {
+      const revision = ++viewRevision;
+      const tab = document.querySelector('.tab-content.active');
+      const tabName = tab?.id.slice(4);
+      if (tabName === 'tabla') return renderTable();
+      if (tabName === 'lista') return renderLista();
+      if (tabName === 'historico') return renderHistoricoCompleto();
+      if (tabName !== 'calendario' && tabName !== 'estadisticas') return;
+
+      const calendar = tabName === 'calendario';
+      const entry = calendar ? 'renderCalendario' : 'renderEstadisticas';
+      const target = document.getElementById(calendar ? 'calendarGrid' : 'estadisticasView');
+      const request = monthLoadRequestId;
+      const isCurrent = () => revision === viewRevision && request === monthLoadRequestId &&
+        tab.classList.contains('active');
+      try {
+        if (!window[entry]) {
+          target.textContent = 'Cargando…';
+          await loadViewScript(calendar ? 'calendar' : 'statistics-view', entry);
+          if (!isCurrent()) return;
+        }
+        if (calendar) window.renderCalendarLegend();
+        window[entry]();
+      } catch (error) {
+        if (isCurrent()) target.textContent = 'No se pudo mostrar esta vista. Pulsa la pestaña para reintentar.';
+        console.error(error);
+      }
     }
 
     function switchToDefaultTab(key) {
@@ -591,7 +644,7 @@
       modal?.addEventListener('click', (e) => {if (e.target === modal) closeModal();});
       document.getElementById('shareAgendaButton')?.addEventListener('click', prepareAgendaShare);
       document.getElementById('loginButton')?.addEventListener('click', showLoginForm);
-      document.getElementById('profileButton')?.addEventListener('click', openProfilePanel);
+      document.getElementById('profileButton')?.addEventListener('click', openProfileOnDemand);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
       document.getElementById('inviteUserButton')?.addEventListener('click', showCreateUserForm);
       document.getElementById('addEventButton')?.addEventListener('click', () => openEventForm());
@@ -623,14 +676,14 @@
         else e.preventDefault();
       }, {passive: false});
 
-      document.getElementById('closeDayPanel')?.addEventListener('click', closeDayPanel);
+      document.getElementById('closeDayPanel')?.addEventListener('click', () => window.closeDayPanel?.());
       document.getElementById('dayPanel')?.addEventListener('click', (e) => {
-        if (e.target.id === 'dayPanel') closeDayPanel();
+        if (e.target.id === 'dayPanel') window.closeDayPanel?.();
       });
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && document.getElementById('dayPanel')?.classList.contains('active')) {
-          closeDayPanel();
+          window.closeDayPanel?.();
         }
       });
     }
