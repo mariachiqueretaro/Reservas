@@ -5,9 +5,18 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico
     const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
     const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(notas,cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
+    // Solo en memoria. Al invalidar, descartar también las consultas pendientes.
+    const monthlyReservations = new Map();
+    function clearMonthlyReservations() {
+      monthlyReservations.clear();
+      monthLoadRequestId++;
+    }
+
     async function refreshAvailableMonths(loadSelected = true) {
       if (!supabaseClient) return;
 
+      // Se actualiza el selector tras guardar, mover o eliminar una reserva.
+      clearMonthlyReservations();
       const result = await supabaseClient.rpc('reservation_months');
       let data = result.data;
       // Mantener la agenda disponible si la función aún no está en la caché de la API.
@@ -145,44 +154,60 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico
       const keepCalendarOpen = document.getElementById('tab-calendario')?.classList.contains('active') || false;
       const requestId = ++monthLoadRequestId;
       const config = SHEETS_CONFIG[monthKey];
-      const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = `<tr><td colspan="${reservationColumnCount()}" class="loading">Cargando ${config.label}...</td></tr>`;
-      document.getElementById('upcomingCards').innerHTML = '<div class="loading">Cargando...</div>';
-      document.getElementById('historicoView').innerHTML = '<div class="loading">Cargando histórico...</div>';
-      document.getElementById('calendarGrid').innerHTML = '<div class="loading" style="grid-column:1/-1;text-align:center;padding:20px;">Cargando calendario...</div>';
+      const key = JSON.stringify([agendaSessionVersion, currentUser?.id, isEventAdmin, mustChangePassword, monthKey]);
+      const cached = monthlyReservations.get(key);
+      const cacheHit = cached && cached.expires > Date.now();
+      if (!cacheHit) {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = `<tr><td colspan="${reservationColumnCount()}" class="loading">Cargando ${config.label}...</td></tr>`;
+        document.getElementById('upcomingCards').innerHTML = '<div class="loading">Cargando...</div>';
+        document.getElementById('historicoView').innerHTML = '<div class="loading">Cargando histórico...</div>';
+        document.getElementById('calendarGrid').innerHTML = '<div class="loading" style="grid-column:1/-1;text-align:center;padding:20px;">Cargando calendario...</div>';
+      }
 
       try {
         if (!supabaseClient) throw new Error('Supabase no está configurado.');
-        const startDate = monthDateString(config.year, config.month, 1);
-        const endDate = monthDateString(config.year, config.month + 1, 1);
-        const eventColumns = currentUser
-          ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}`
-          : PUBLIC_EVENT_COLUMNS;
-        const {data, error} = await supabaseClient
-          .from('events')
-          .select(eventColumns)
-          .gte('fecha', startDate)
-          .lt('fecha', endDate)
-          .order('fecha')
-          .order('hora');
-        if (error) throw error;
-        if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
-
-        const creationMetadataByEventId = new Map();
+        let data;
+        let creationMetadataByEventId = new Map();
         let creationMetadataError = null;
-        if (isEventAdmin && data.length) {
-          const {data: metadataRows, error: metadataError} = await supabaseClient.rpc(
-            'get_event_creation_metadata',
-            {p_event_ids: data.map(row => row.id)}
-          );
-          if (metadataError) {
-            creationMetadataError = metadataError;
-            console.error('Error cargando los datos de creación:', metadataError);
-          } else {
-            metadataRows.forEach(row => creationMetadataByEventId.set(row.event_id, row));
+        if (cacheHit) {
+          ({data, creationMetadataByEventId} = cached);
+        } else {
+          const startDate = monthDateString(config.year, config.month, 1);
+          const endDate = monthDateString(config.year, config.month + 1, 1);
+          const eventColumns = currentUser
+            ? `${PUBLIC_EVENT_COLUMNS},${PRIVATE_EVENT_COLUMNS}`
+            : PUBLIC_EVENT_COLUMNS;
+          const {data: rows, error} = await supabaseClient
+            .from('events')
+            .select(eventColumns)
+            .gte('fecha', startDate)
+            .lt('fecha', endDate)
+            .order('fecha')
+            .order('hora');
+          if (error) throw error;
+          if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
+
+          data = rows;
+          if (isEventAdmin && data.length) {
+            const {data: metadataRows, error: metadataError} = await supabaseClient.rpc(
+              'get_event_creation_metadata',
+              {p_event_ids: data.map(row => row.id)}
+            );
+            if (metadataError) {
+              creationMetadataError = metadataError;
+              console.error('Error cargando los datos de creación:', metadataError);
+            } else {
+              metadataRows.forEach(row => creationMetadataByEventId.set(row.event_id, row));
+            }
+          }
+          if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
+          if (!creationMetadataError && !mustChangePassword) {
+            monthlyReservations.delete(key);
+            if (monthlyReservations.size >= 6) monthlyReservations.delete(monthlyReservations.keys().next().value);
+            monthlyReservations.set(key, {data, creationMetadataByEventId, expires: Date.now() + 60_000});
           }
         }
-        if (requestId !== monthLoadRequestId || monthKey !== currentMonth) return;
 
         const now = window.ReservasDateUtils.currentDateTimeInBogota();
         allEvents = data.map(row => {
