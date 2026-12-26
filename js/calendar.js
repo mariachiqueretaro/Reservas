@@ -18,6 +18,30 @@
       }).join('');
     }
 
+    // Cada búsqueda y carga mensual reemplaza filteredEvents por un arreglo nuevo.
+    const calendarIndexes = new WeakMap();
+
+    function calendarIndex(config) {
+      const cached = calendarIndexes.get(filteredEvents);
+      if (cached && cached.month === config.month && cached.year === config.year) return cached;
+
+      const index = {month: config.month, year: config.year, eventsByDay: {}, pastEvents: [], count: 0};
+      for (const event of filteredEvents) {
+        const date = event._dateObj;
+        if (!date || date.getMonth() !== config.month || date.getFullYear() !== config.year) continue;
+        const day = date.getDate();
+        (index.eventsByDay[day] ??= []).push(event);
+        if (event._isPast) index.pastEvents.push(event);
+        index.count++;
+      }
+      calendarIndexes.set(filteredEvents, index);
+      return index;
+    }
+
+    function calendarDayEvents(config, day) {
+      return [...(calendarIndex(config).eventsByDay[day] || [])].sort((a, b) => a._dateObj - b._dateObj);
+    }
+
     function renderCalendario() {
       const grid = document.getElementById('calendarGrid');
       const empty = document.getElementById('calendarEmpty');
@@ -25,13 +49,9 @@
       const calendarTitle = document.querySelector('.calendar-title');
       if (calendarTitle) calendarTitle.textContent = `📅 Calendario - ${config.label}`;
 
-      const events = filteredEvents.filter(e =>
-        e._dateObj &&
-        e._dateObj.getMonth() === config.month &&
-        e._dateObj.getFullYear() === config.year
-      );
+      const {eventsByDay, pastEvents, count} = calendarIndex(config);
 
-      if (events.length === 0) {
+      if (count === 0) {
         grid.style.display = 'none';
         empty.style.display = 'block';
         const weeklySummary = document.getElementById('weeklyEarningsSummary');
@@ -40,13 +60,6 @@
       }
       grid.style.display = 'grid';
       empty.style.display = 'none';
-
-      const eventsByDay = {};
-      events.forEach(e => {
-        const day = e._dateObj.getDate();
-        if (!eventsByDay[day]) eventsByDay[day] = [];
-        eventsByDay[day].push(e);
-      });
 
       const daysInMonth = new Date(config.year, config.month + 1, 0).getDate();
       const firstDay = new Date(config.year, config.month, 1).getDay();
@@ -91,7 +104,7 @@
       grid.innerHTML = html;
 
       // Renderizar resumen de ganancias semanales debajo del calendario
-      renderWeeklyEarningsSummary(config, events);
+      renderWeeklyEarningsSummary(config, pastEvents);
     }
 
 
@@ -99,12 +112,7 @@
     window.showModalDayEvents = function (day) {
       const config = SHEETS_CONFIG[currentMonth];
 
-      const dayEvents = filteredEvents.filter(e =>
-        e._dateObj &&
-        e._dateObj.getDate() === day &&
-        e._dateObj.getMonth() === config.month &&
-        e._dateObj.getFullYear() === config.year
-      ).sort((a, b) => a._dateObj - b._dateObj);
+      const dayEvents = calendarDayEvents(config, day);
 
       if (dayEvents.length === 0) return;
 
@@ -208,7 +216,7 @@
     };
 
     // 🆕 NUEVA FUNCIÓN: Resumen de ganancias semanales para el calendario
-    function renderWeeklyEarningsSummary(config, events) {
+    function renderWeeklyEarningsSummary(config, pastEvents) {
       // Crear o actualizar el contenedor de ganancias semanales
       let weeklySummaryContainer = document.getElementById('weeklyEarningsSummary');
       if (!weeklySummaryContainer) {
@@ -218,8 +226,6 @@
         document.querySelector('.calendar-container').appendChild(weeklySummaryContainer);
       }
 
-      // Filtrar solo eventos pasados (realizados)
-      const pastEvents = events.filter(e => e._isPast);
 
       if (pastEvents.length === 0) {
         weeklySummaryContainer.innerHTML = '';
@@ -295,12 +301,7 @@
 
     window.showDayPanel = function (day) {
       const config = SHEETS_CONFIG[currentMonth];
-      const events = filteredEvents.filter(e =>
-        e._dateObj &&
-        e._dateObj.getDate() === day &&
-        e._dateObj.getMonth() === config.month &&
-        e._dateObj.getFullYear() === config.year
-      ).sort((a, b) => a._dateObj - b._dateObj);
+      const events = calendarDayEvents(config, day);
 
       const panel = document.getElementById('dayPanel');
       const list = document.getElementById('dayEventsList');
