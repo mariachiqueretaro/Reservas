@@ -651,3 +651,22 @@ $$;
 
 revoke all on function public.save_reservation_atomic(uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.save_reservation_atomic(uuid, jsonb, jsonb) to authenticated;
+
+-- Meses visibles para el usuario, en orden cronológico y sin duplicados.
+create or replace function public.reservation_months()
+returns date[]
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select array(
+    select distinct date_trunc('month', e.fecha::timestamp)::date
+    from public.events as e
+    where e.fecha is not null
+    order by 1
+  );
+$$;
+
+revoke execute on function public.reservation_months() from public;
+grant execute on function public.reservation_months() to anon, authenticated;
