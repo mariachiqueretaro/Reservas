@@ -1,8 +1,9 @@
 // Consultas de lectura a Supabase y carga de la agenda.
 // Conserva la sesión de auth.js y el estado de app.js.
 
-const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico,num_musicos,trans_pago';
-    const ADMIN_UTILITY_EVENT_COLUMNS = 'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
+const PUBLIC_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado,pago,pago_musico,num_musicos,trans_pago';
+    const PROFILE_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado';
+    const ADMIN_UTILITY_EVENT_COLUMNS = 'fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
     const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(notas,cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
     // Solo en memoria. Al invalidar, descartar también las consultas pendientes.
@@ -104,10 +105,11 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,dia,hora,lugar,encargado,pago,pago_musico
         }
         const {data, error} = await supabaseClient
           .from('events')
-          .select(PUBLIC_EVENT_COLUMNS)
+          .select(PROFILE_EVENT_COLUMNS)
           .eq('created_by', userId)
           .order('fecha', {ascending: true})
           .order('hora', {ascending: true})
+          .order('id', {ascending: true})
           .range(offset, offset + pageSize - 1);
         if (error) throw error;
         if (!Array.isArray(data)) {
