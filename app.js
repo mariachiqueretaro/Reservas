@@ -39,6 +39,7 @@
 
     function resetAgendaAfterAuthUserChange() {
       agendaSessionVersion++;
+      window.clearMonthlyReservations?.();
       monthLoadRequestId++;
       allEvents.forEach(event => {
         event.notas = '';
@@ -67,6 +68,7 @@
     }
 
     function refreshAgendaAfterAdminCheck(roleChanged) {
+      if (roleChanged) window.clearMonthlyReservations?.();
       if (roleChanged && !isEventAdmin) {
         for (const event of allEvents) {
           if (!window.ReservasEventData.canManageEvent(event, currentUser, false)) {
