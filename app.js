@@ -495,7 +495,6 @@
       renderUpcomingCards();
       renderStats();
       renderDateRange();
-      renderCalendarLegend();
     }
 
     function renderTabs() {
@@ -532,6 +531,7 @@
         return;
       }
       tabElement.classList.add('active');
+      if (tabName === 'calendario') renderCalendarLegend();
 
       renderActiveTab();
     }
