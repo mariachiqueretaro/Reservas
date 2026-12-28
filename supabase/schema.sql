@@ -448,46 +448,6 @@ create index if not exists events_fecha_idx on public.events (fecha);
 create index if not exists event_private_details_owner_id_idx
   on public.event_private_details (owner_id);
 
-create or replace function public.prevent_event_schedule_conflict()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-declare
-  conflict_row public.events%rowtype;
-begin
-  if new.fecha is null or new.hora is null then
-    return new;
-  end if;
-
-  select e.*
-  into conflict_row
-  from public.events e
-  where e.fecha = new.fecha
-    and (tg_op = 'INSERT' or e.id <> new.id)
-    and abs(extract(epoch from (e.hora::time - new.hora::time))) < 1800
-  order by abs(extract(epoch from (e.hora::time - new.hora::time)))
-  limit 1;
-
-  if conflict_row.id is not null then
-    raise exception 'Ya existe una reserva a las % el %. Debe haber al menos 30 minutos de diferencia.',
-      conflict_row.hora, conflict_row.fecha
-      using errcode = 'P0001';
-  end if;
-
-  return new;
-end;
-$$;
-
-revoke all on function public.prevent_event_schedule_conflict() from public, anon, authenticated;
-
-drop trigger if exists prevent_event_schedule_conflict on public.events;
-create trigger prevent_event_schedule_conflict
-  before insert or update of fecha, hora
-  on public.events
-  for each row
-  execute function public.prevent_event_schedule_conflict();
-
 create index if not exists events_fecha_hora_idx
   on public.events (fecha, hora);
 
@@ -713,57 +673,8 @@ revoke insert(fecha,dia,hora,lugar,encargado,pago,pago_musico,num_musicos,trans_
   on public.events from public,anon,authenticated;
 revoke execute on function public.save_reservation_atomic(uuid,jsonb,jsonb) from public,anon,authenticated;
 
-create or replace function public.write_reservation(
-  p_event_id uuid,p_revision bigint,p_event jsonb,p_private jsonb,p_delete boolean default false
-) returns uuid language plpgsql security definer set search_path='' as $$
-declare
-  uid_now uuid := auth.uid();
-  rev bigint;
-  eid uuid;
-  prior jsonb := '{}'::jsonb;
-  delta jsonb := '{}'::jsonb;
-begin
-  if uid_now is null or public.must_change_password() then
-    raise exception 'Cuenta no disponible' using errcode='42501';
-  end if;
-  if p_event_id is not null then
-    select e.revision into rev from public.events e where e.id=p_event_id
-      and (e.created_by=uid_now or public.is_event_admin()) for update;
-    if not found or rev is distinct from p_revision then
-      raise exception 'La reserva cambió o ya no está disponible.' using errcode='PT409';
-    end if;
-    if p_delete then
-      delete from public.events where id=p_event_id;
-      return p_event_id;
-    end if;
-    prior := public.reservation_snapshot(p_event_id);
-  elsif p_delete or p_revision is not null then
-    raise exception 'Falta la reserva' using errcode='22023';
-  end if;
-  -- Serializa también altas de la misma fecha antes del control de horarios.
-  perform pg_catalog.pg_advisory_xact_lock(7129,pg_catalog.hashtext(p_event->>'fecha'));
-  eid := public.save_reservation_atomic(p_event_id,p_event,p_private);
-  if p_event_id is null then
-    rev := 1;
-  else
-    select coalesce(jsonb_object_agg(k,jsonb_build_array(prior->k,v)),'{}'::jsonb)
-      into delta from jsonb_each(public.reservation_snapshot(eid)) as kv(k,v)
-      where prior->k is distinct from v;
-    if delta='{}'::jsonb then return eid; end if;
-    update public.events set revision=revision+1 where id=eid returning revision into rev;
-  end if;
-  insert into public.reservation_history(event_id,revision,actor_id,actor,changes)
-  values(eid,rev,uid_now,coalesce((select email::text from auth.users where id=uid_now),uid_now::text),delta);
-  return eid;
-end;
-$$;
-revoke all on function public.write_reservation(uuid,bigint,jsonb,jsonb,boolean) from public,anon,authenticated;
-grant execute on function public.write_reservation(uuid,bigint,jsonb,jsonb,boolean) to authenticated;
-notify pgrst,'reload schema';
-commit;
 
--- Reservas 06. Requiere 05. La papelera conserva el ID y los datos relacionados.
-begin;
+-- Papelera: completar la instalación de historial en la misma transacción.
 create extension if not exists pg_cron;
 alter table public.events add column if not exists trashed_at timestamptz;
 alter table public.reservation_history add column if not exists action text not null default 'save';
@@ -805,6 +716,16 @@ begin
   return new;
 end;
 $$;
+
+
+revoke all on function public.prevent_event_schedule_conflict() from public, anon, authenticated;
+
+drop trigger if exists prevent_event_schedule_conflict on public.events;
+create trigger prevent_event_schedule_conflict
+  before insert or update of fecha, hora
+  on public.events
+  for each row
+  execute function public.prevent_event_schedule_conflict();
 
 
 create or replace function public.write_reservation(

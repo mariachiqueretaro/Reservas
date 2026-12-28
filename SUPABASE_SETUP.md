@@ -74,8 +74,10 @@ credenciales ni realizan operaciones contra el proyecto real.
 
 `js/reservations.js` contiene el formulario de creación y edición, el guardado
 de datos públicos y privados, la eliminación y el modal de detalle.
-El guardado usa la RPC `save_reservation_atomic`, que debe instalarse antes
-de publicar el frontend (ver sección 14). Conserva los permisos RLS existentes. `js/event-data.js` mantiene las
+El frontend usa la RPC `write_reservation`, que verifica la identidad y la revisión,
+registra el historial y gestiona la papelera. Internamente utiliza `save_reservation_atomic`,
+sin permiso de ejecución directo para los clientes. Instala las migraciones correspondientes
+antes de publicar el frontend (ver sección 14). `js/event-data.js` mantiene las
 conversiones, validaciones y cálculos; `app.js` conserva la carga mensual,
 la visualización y los eventos de interfaz compartidos.
 
