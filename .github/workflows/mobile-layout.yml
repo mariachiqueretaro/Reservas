@@ -64,7 +64,7 @@ jobs:
         run: |
           docker exec -u root "$POSTGRES_CONTAINER" sh -ec 'apt-get update && apt-get install -y postgresql-16-cron'
           docker exec -u postgres "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_cron';"
-          docker exec -u postgres "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET cron.database_name = 'reservas_atomic_test';"
+          docker exec -u postgres "$POSTGRES_CONTAINER" sh -ec 'echo "cron.database_name = '\''reservas_atomic_test'\''" >> "$PGDATA/postgresql.conf"'
           docker restart "$POSTGRES_CONTAINER"
           for i in $(seq 1 30); do
             if docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -d reservas_test; then exit 0; fi
