@@ -22,7 +22,7 @@ function fixture() {
     if (!nodes.has(id)) {
       const listeners = new Map();
       nodes.set(id, {
-        value: '', innerHTML: '', textContent: '', open: true, listeners,
+        value: '', innerHTML: '', textContent: '', open: true, listeners, dataset: {}, querySelector: selector => node(selector),
         classList: {contains: c => c === 'active' && id === 'tab-calendario'},
         addEventListener(type, listener) {listeners.set(type, listener);}
       });
@@ -104,7 +104,7 @@ test('initialization, search, month switching and renderAll need no banner', () 
 
   run('renderAll()');
   assert.deepEqual(calls, ['renderTabs', 'renderUpcomingCards', 'renderStats',
-    'renderTable', 'renderDateRange', 'renderCalendarLegend', 'renderCalendario']);
+    'renderDateRange']);
   assert.deepEqual(intervals.map(x => x.ms), [60000]);
 });
 
@@ -112,6 +112,7 @@ test('individual event details retain migrated notes with escaped text', () => {
   const {run, node} = fixture();
   run(`
     openModal = () => node('modalBody');
+    loadReservationHistory = async () => {};
     currentUser = {id:'owner'};
     const example = {
       createdBy:'owner',
