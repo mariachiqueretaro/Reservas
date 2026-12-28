@@ -152,7 +152,7 @@ test('weekly payment summary includes completed events only and separates week r
   assert.match(html, /2 eventos realizados/);
   assert.match(html, /1 evento realizado/);
   assert.doesNotMatch(html, /200\.000|400\.000/);
-  run('renderWeeklyEarningsSummary(SHEETS_CONFIG[currentMonth], [allEvents[6]])');
+  run('filteredEvents = [allEvents[6]]; renderCalendario()');
   assert.equal(node('weeklyEarningsSummary').innerHTML, '');
 });
 
