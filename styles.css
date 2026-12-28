@@ -3960,3 +3960,11 @@
 .audit-entry { padding: .75rem 0; border-top: 1px solid #94a3b855; }
 .audit-field { margin-top: .5rem; padding-left: .75rem; border-left: 3px solid #3986ce; white-space: pre-wrap; }
 .reservation-audit button { margin: .5rem 0; }
+
+.profile-recovery { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.profile-recovery .form-help { margin:0; flex:1 1 200px; }
+.recycle-panel [data-bin-list] { display:grid; gap:14px; overflow-wrap:anywhere; min-width:0; }
+.recycle-panel .profile-event-card { min-width:0; }
+.recycle-panel [hidden], .recycle-panel [role="status"]:empty { display:none; }
+.recycle-panel .form-help { line-height:1.5; }
+.event-detail-actions { flex-wrap:wrap; }

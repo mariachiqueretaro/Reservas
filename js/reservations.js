@@ -266,7 +266,7 @@
         showBackendStatus('Solo el creador o el administrador puede eliminar esta reserva.', 'warning');
         return;
       }
-      if (!window.confirm('¿Eliminar este evento? Esta acción no se puede deshacer.')) return;
+      if (!window.confirm('¿Mover esta reserva a la papelera? Puedes restaurarla desde Mi perfil durante 30 días. Después se eliminará automáticamente.')) return;
 
       try {
         const body = document.getElementById('modalBody');
@@ -281,6 +281,7 @@
         }
         if (error) throw error;
         if (revision === modalRevision) closeModal();
+        showBackendStatus('Enviada a Mi perfil → Papelera de reciclaje. Disponible durante 30 días.', 'info');
         await refreshAvailableMonths(false);
         if (SHEETS_CONFIG[currentMonth]) {
           await loadMonthData(currentMonth);
@@ -290,7 +291,7 @@
         }
       } catch (error) {
         console.error('Error eliminando evento:', error);
-        showBackendStatus(`No fue posible eliminar el evento: ${error.message}`, 'error');
+        showBackendStatus(`No fue posible completar la operación de papelera: ${error.message}`, 'error');
       }
     }
 
@@ -362,7 +363,7 @@
         creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         (showHistory ? '<section class="reservation-audit"><h4>Historial de modificaciones</h4><div data-history></div></section>' : '') +
-                `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
+                `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Mover a papelera</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
       if (showHistory) loadReservationHistory(modalBody.querySelector('[data-history]'), event.id);
     }
 
@@ -385,7 +386,8 @@
       const date = new Date(row.changed_at).toLocaleString('es-CO', {
         timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short'
       });
-      const title = row.revision === 1 ? 'Creación' : 'Edición';
+      const title = row.action === 'trash' ? 'Envío a papelera' : row.action === 'restore' ? 'Restauración'
+        : row.revision === 1 ? 'Creación' : 'Edición';
       const fields = Object.entries(row.changes).map(([key, pair]) => {
         if (!Object.hasOwn(historyLabels, key)) return '';
         const [before, after] = pair.map(v => escapeHtml(historyValue(key, v)));
@@ -419,7 +421,7 @@
       };
       try {
         let query = supabaseClient.from('reservation_history')
-          .select('revision,changed_at,actor,changes').eq('event_id', id);
+          .select('revision,changed_at,actor,changes,action').eq('event_id', id);
         if (before !== null) query = query.lt('revision', before);
         const {data, error} = await query.order('revision', {ascending:false}).limit(11);
         if (!valid()) return;
@@ -440,7 +442,7 @@
       box.className = 'reservation-audit';
       box.innerHTML = `<p role="alert">La reserva cambió o ya no está disponible. ${editing
         ? 'Tu borrador sigue aquí. Copia lo que quieras conservar antes de cargar la versión actual.'
-        : 'No se eliminó la reserva. Revisa los últimos cambios.'}</p>
+        : 'No se movió la reserva. Revisa los últimos cambios.'}</p>
         <button type="button" class="modal-btn-secondary">Cargar versión actual</button>
         <div class="modal-label">ÚLTIMOS CAMBIOS</div><div data-history></div>`;
       container.querySelector('.reservation-audit')?.remove();

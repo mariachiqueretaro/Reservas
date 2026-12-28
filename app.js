@@ -86,7 +86,7 @@
         loadMonthData(currentMonth);
       }
       const profileBody = document.getElementById('modalBody');
-      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility')) {
+      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .recycle-panel')) {
         closeModal(true);
         profileBody.replaceChildren();
       }
@@ -546,7 +546,7 @@
       if (pendingViews.has(file)) return pendingViews.get(file);
       const task = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'js/' + file + '.js?v=20261225-lazy-1';
+        script.src = 'js/' + file + '.js?v=20261227-bin-1';
         const fail = () => {
           script.remove();
           reject(new Error('No se pudo cargar la vista. Vuelve a abrirla para reintentar.'));

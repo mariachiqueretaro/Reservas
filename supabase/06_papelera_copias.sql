@@ -137,6 +137,7 @@ create table if not exists reservas_vault.copies (
   payload jsonb not null,
   check (jsonb_typeof(payload->'events')='array')
 );
+alter table reservas_vault.copies enable row level security;
 revoke all on reservas_vault.copies from public,anon,authenticated;
 create or replace function reservas_vault.daily()
 returns void language plpgsql security invoker set search_path='' as $$

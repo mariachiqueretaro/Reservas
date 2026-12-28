@@ -143,6 +143,10 @@
 
       return `
         <section class="profile-panel">
+          <div class="profile-recovery">
+            <button type="button" class="modal-btn-secondary" onclick="openReservationTrash()">Papelera de reciclaje</button>
+            ${isEventAdmin ? '<div class="form-help" data-backup-status role="status">Consultando última copia…</div>' : ''}
+          </div>
           <p class="form-help">Reservas que agendaste: <strong>${userEmail}</strong>. La agenda general del grupo no cambia.</p>
           <div class="profile-summary" aria-label="Resumen de tus reservas">
             <div class="profile-summary-card"><strong>${events.length}</strong><span>Total agendado</span></div>
@@ -205,9 +209,141 @@
         const report = window.ReservasEventData.summarizeProfileUtilities(utilityEvents, now);
         body.innerHTML = renderProfileEvents(events, now, report);
         bindProfileUtilityYear(body, report, isCurrentProfile);
+        displayBackupStatus(body, isCurrentProfile);
       } catch (error) {
         if (!isCurrentProfile()) return;
         if (isEventAdmin) console.error('Error cargando utilidades por encargado:', error);
         body.innerHTML = renderProfileEvents(events, now, null, error.message || String(error));
+        displayBackupStatus(body, isCurrentProfile);
       }
+    }
+
+    function reservationStamp(value) {
+      return new Date(value).toLocaleString('es-CO', {
+        timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short'
+      });
+    }
+
+    async function displayBackupStatus(body, valid) {
+      if (!isEventAdmin || !valid()) return;
+      const host = body.querySelector('[data-backup-status]');
+      if (!host) return;
+      try {
+        const {data, error} = await supabaseClient.rpc('reservation_backup_status');
+        if (error) throw error;
+        if (!valid() || !isEventAdmin || !host.isConnected) return;
+        const copy = data?.[0];
+        if (!copy) throw new Error('Sin copia');
+        const delayed = Date.now() - Date.parse(copy.taken_at) > 26 * 3600000;
+        host.textContent = (delayed ? 'Revisar programación. ' : '') +
+          'Última copia: ' + reservationStamp(copy.taken_at) + ' · ' + copy.total +
+          ' reservas (incluye papelera) · ' + copy.copies + (copy.copies === 1 ? ' copia' : ' copias');
+        if (delayed) host.classList.add('form-error');
+      } catch {
+        if (valid() && host.isConnected) host.textContent = 'No se pudo comprobar la última copia.';
+      }
+    }
+
+    function recycleCard(row, index) {
+      const expiry = new Date(Date.parse(row.removed) + 30 * 86400000);
+      const when = row.fecha.split('-').reverse().join('/') + ' · ' +
+        window.ReservasDateUtils.formatTimeForDisplay(row.hora);
+      return `<article class="profile-event-card">
+        <div class="profile-event-date">${escapeHtml(when)}</div>
+        <div class="profile-event-place">${escapeHtml(row.lugar)}</div>
+        <div>Encargado: ${escapeHtml(row.encargado)}</div>
+        <p class="form-help">Enviada por ${escapeHtml(row.actor)} · ${reservationStamp(row.removed)}<br>
+          Eliminación automática a partir de ${reservationStamp(expiry)}</p>
+        <button type="button" class="modal-btn-primary" data-restore="${index}">Restaurar</button>
+        <div class="form-error" role="alert"></div>
+      </article>`;
+    }
+
+    async function openReservationTrash() {
+      if (!currentUser || !supabaseClient || mustChangePassword) return;
+      const uid = currentUser.id;
+      const session = agendaSessionVersion;
+      const admin = isEventAdmin;
+      const body = openModal('Papelera de reciclaje');
+      const view = modalRevision;
+      const valid = () => isCurrentAgendaSession(uid, session) && modalRevision === view && admin === isEventAdmin;
+      body.innerHTML = `<section class="profile-panel recycle-panel">
+        <div><button type="button" class="modal-btn-secondary" onclick="openProfilePanel()">← Mi perfil</button></div>
+        <p class="form-help">Las reservas permanecen aquí 30 días. Al restaurarlas, se recuperan los datos y el historial, y se comprueba la disponibilidad del horario.</p>
+        <div role="status">Consultando papelera…</div>
+        <div data-bin-list></div>
+        <button type="button" class="modal-btn-secondary" data-more hidden>Ver más</button>
+      </section>`;
+      const list = body.querySelector('[data-bin-list]');
+      const status = body.querySelector('[role="status"]');
+      const more = body.querySelector('[data-more]');
+      let rows = [];
+      let page = 0;
+      let busy = false;
+      async function load() {
+        if (!valid() || busy) return;
+        busy = true;
+        more.disabled = true;
+        try {
+          const {data,error} = await supabaseClient.rpc('reservation_trash')
+            .order('removed',{ascending:false}).order('event_id').range(page*20,page*20+20);
+          if (!valid()) return;
+          if (error) throw error;
+          const offset = rows.length;
+          const items = data.slice(0,20);
+          rows = rows.concat(items);
+          list.insertAdjacentHTML('beforeend',items.map((r,i)=>recycleCard(r,offset+i)).join(''));
+          page++;
+          more.hidden = data.length <= 20;
+          more.textContent = 'Ver más';
+          status.textContent = rows.length ? '' : 'La papelera está vacía.';
+        } catch {
+          if (!valid()) return;
+          status.textContent = 'No se pudo consultar la papelera.';
+          more.hidden = false;
+          more.textContent = 'Reintentar';
+        } finally {
+          busy = false;
+          more.disabled = false;
+        }
+      }
+      more.onclick = load;
+      list.onclick = async event => {
+        const button = event.target.closest('[data-restore]');
+        if (!button || !valid() || busy) return;
+        const row = rows[Number(button.dataset.restore)];
+        if (!row || !window.confirm('¿Restaurar la reserva de ' + row.lugar + ' del ' + row.fecha + '?')) return;
+        const message = button.parentElement.querySelector('[role="alert"]');
+        message.textContent = '';
+        busy = true;
+        button.disabled = true;
+        let restored = false;
+        try {
+          const {data,error} = await supabaseClient.rpc('restore_reservation',{p_id:row.event_id,p_revision:row.revision});
+          if (error) throw error;
+          if (data !== row.event_id) throw new Error('Sin confirmación');
+          restored = true;
+          if (!isCurrentAgendaSession(uid,session)) return;
+          clearMonthlyReservations();
+          if (valid()) {
+            button.textContent = 'Restaurada';
+            message.className = 'form-help';
+            message.textContent = 'La reserva volvió a la agenda con su historial.';
+          }
+          await refreshAvailableMonths(false);
+          if (!isCurrentAgendaSession(uid,session)) return;
+          if (SHEETS_CONFIG[currentMonth] && monthSelected) await loadMonthData(currentMonth);
+          else if (!monthSelected) await refreshAvailableMonths();
+        } catch (error) {
+          if (!valid()) return;
+          message.textContent = restored ? 'Restaurada. Recarga la agenda para actualizar los datos.'
+            : error.code === 'PT409' ? 'Esta reserva cambió o ya salió de la papelera. Vuelve a abrir la papelera.'
+            : error.code === 'P0001' ? 'El horario está ocupado. Deja al menos 30 minutos entre reservas. La reserva sigue en la papelera.'
+            : 'No se pudo confirmar la restauración. Vuelve a consultar la papelera.';
+        } finally {
+          busy = false;
+          button.disabled = restored;
+        }
+      };
+      await load();
     }
