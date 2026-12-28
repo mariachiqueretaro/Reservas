@@ -418,7 +418,6 @@
     /* Una sola fila por reserva: hora, lugar y encargado. */
     .upcoming-event {
       display: grid;
-      grid-template-columns: max-content minmax(0, 1fr) fit-content(38%);
       align-items: center;
       gap: 6px;
       min-width: 0;
@@ -454,15 +453,6 @@
       justify-content: flex-end;
       gap: 4px;
       min-width: 0;
-    }
-
-    .upcoming-person .badge-person {
-      display: block;
-      min-width: 0;
-      padding: 4px 7px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     /* ===== BADGES UNIFORMES ===== */
@@ -2493,11 +2483,6 @@
         gap: 3px;
       }
 
-      .upcoming-person .badge-person {
-        font-size: 0.72rem;
-        padding: 3px 5px;
-      }
-
       .badge-person {
         min-width: 90px;
         padding: 4px 10px;
@@ -2521,10 +2506,6 @@
         border-left: 0;
         flex-direction: column;
         align-items: stretch;
-      }
-
-      .search-control {
-        gap: 8px;
       }
 
       .tabs-nav {
@@ -3176,12 +3157,6 @@
     }
 
     @media (max-width: 600px) {
-      .tabs-nav {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        overflow: visible;
-      }
-
       .stats-analysis-grid {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -3306,10 +3281,6 @@
     }
 
     @media (max-width: 360px) {
-      .tabs-nav {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
       .search-control {
         flex-direction: column;
         align-items: stretch;
