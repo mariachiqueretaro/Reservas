@@ -40,6 +40,18 @@ async function initializeSupabase(loadSdk = () => import('https://esm.sh/@supaba
 
   try {
     const {createClient} = await loadSdk();
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    if (fragment.get('type') === 'recovery' || fragment.has('error')) {
+      // Keep recovery credentials separate from any existing agenda session.
+      const client = createClient(url, anonKey, {
+        auth: {persistSession: false, autoRefreshToken: false, storageKey: 'reservas-recovery'}
+      });
+      const result = await client.auth.getSession().catch(() => null);
+      window.history.replaceState(null, '', window.location.pathname);
+      mustChangePassword = true;
+      showRecoveryPanel(result?.data?.session && !result.error ? client.auth : null);
+      return;
+    }
     supabaseClient = createClient(url, anonKey);
     const {data, error} = await supabaseClient.auth.getSession();
     if (error) throw error;
@@ -199,6 +211,7 @@ function showLoginForm() {
             <span>Contraseña</span>
             <input name="password" type="password" autocomplete="current-password" required>
           </label>
+          <button type="button" class="modal-btn-secondary" onclick="requestRecovery(this)">Olvidé mi contraseña</button>
           <div class="form-error" id="formError" role="alert"></div>
           <div class="form-actions">
             <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
@@ -418,4 +431,73 @@ async function logout() {
     console.error('Error cerrando sesión:', error);
     showBackendStatus(`No fue posible cerrar sesión: ${error.message}`, 'error');
   }
+}
+
+async function requestRecovery(button) {
+  const form = button.form;
+  const email = form.elements.email;
+  if (!email.reportValidity()) return;
+  const message = form.querySelector('#formError');
+  button.disabled = true;
+  message.textContent = 'Solicitando enlace…';
+  try {
+    const {error} = await supabaseClient.auth.resetPasswordForEmail(email.value.trim(), {
+      redirectTo: new URL('./', window.location.href).href
+    });
+    if (error) throw error;
+    message.textContent = 'Si la cuenta existe, recibirás un enlace. Revisa también el correo no deseado.';
+  } catch {
+    message.textContent = 'No se pudo solicitar el enlace. Espera unos minutos e inténtalo de nuevo.';
+    button.disabled = false;
+  }
+}
+
+function showRecoveryPanel(auth) {
+  const body = openModal('Recuperar contraseña');
+  const finish = message => {
+    body.innerHTML = '<p class="form-help"></p><button type="button" class="modal-btn-primary">Volver a la agenda</button>';
+    body.querySelector('p').textContent = message;
+    body.querySelector('button').onclick = () => window.location.reload();
+  };
+  if (!auth) return finish('El enlace venció o no es válido. En Iniciar sesión, selecciona «Olvidé mi contraseña» para solicitar otro.');
+  body.innerHTML = `
+    <form class="event-form">
+      <p class="form-help">Elige una contraseña de al menos 12 caracteres.</p>
+      <label class="form-field">Nueva contraseña
+        <input type="password" name="first" autocomplete="new-password" minlength="12" maxlength="128" required>
+      </label>
+      <label class="form-field">Confirmar contraseña
+        <input type="password" name="second" autocomplete="new-password" minlength="12" maxlength="128" required>
+      </label>
+      <div class="form-error" role="alert"></div>
+      <div class="form-actions">
+        <button type="button" class="modal-btn-secondary" onclick="location.reload()">Cancelar</button>
+        <button type="submit" class="modal-btn-primary">Guardar contraseña</button>
+      </div>
+    </form>`;
+  const form = body.querySelector('form');
+  form.elements.first.focus();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const password = form.elements.first.value;
+    const message = form.querySelector('[role="alert"]');
+    if (password !== form.elements.second.value) {
+      message.textContent = 'Las contraseñas no coinciden.';
+      return;
+    }
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const {error} = await auth.updateUser({password});
+      if (error) throw error;
+      finish('Contraseña actualizada. Ya puedes iniciar sesión con tu nueva contraseña.');
+      await auth.signOut({scope: 'local'}).catch(() => {});
+    } catch (error) {
+      message.textContent = error.code === 'same_password'
+        ? 'Elige una contraseña diferente de la anterior.'
+        : 'No se pudo guardar. Prueba otra contraseña o solicita un enlace nuevo.';
+      submit.disabled = false;
+    }
+  };
 }
