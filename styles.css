@@ -850,7 +850,6 @@
       white-space: nowrap;
     }
 
-    #eventsTable .badge-person,
     #eventsTable .badge-status {
       display: inline-block;
       min-width: 0;
@@ -893,7 +892,6 @@
         font-size: 0.72rem;
       }
 
-      #eventsTable .badge-person,
       #eventsTable .badge-status {
         font-size: 0.69rem;
         padding: 3px 5px;
@@ -3006,12 +3004,6 @@
         padding: 7px 5px;
       }
 
-      .historico-table .badge-person {
-        min-width: 90px;
-        padding: 4px 8px;
-        font-size: 0.75rem;
-      }
-
       .historico-table .table-money {
         font-size: 0.8rem;
       }
@@ -3026,12 +3018,6 @@
       .historico-table th,
       .historico-table td {
         padding: 6px 4px;
-      }
-
-      .historico-table .badge-person {
-        min-width: 80px;
-        padding: 3px 6px;
-        font-size: 0.7rem;
       }
     }
 
@@ -3357,11 +3343,6 @@
       .serenata-badge,
       .modal-badge {
         white-space: normal;
-      }
-
-      /* La tabla conserva su estructura y todas las columnas. */
-      .table-responsive .badge-person {
-        min-width: 85px;
       }
 
       .modal {
@@ -3721,4 +3702,30 @@
     }
     @media (prefers-reduced-motion: reduce) {
       :is(button, .share-whatsapp-link):not([hidden]) { transition: none; }
+    }
+
+    /* Encargado: el fondo se ajusta al nombre en ambas tablas. */
+    :is(#eventsTable, .historico-table) td .badge-person {
+      display: inline-block;
+      box-sizing: border-box;
+      width: fit-content;
+      min-width: 0;
+      max-width: 100%;
+      vertical-align: middle;
+      padding: 3px 7px;
+      border-radius: 5px;
+      line-height: 1.25;
+      font-size: .8rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: none;
+      transform: none;
+    }
+
+    @media (max-width: 768px) {
+      :is(#eventsTable, .historico-table) td .badge-person {
+        font-size: .74rem;
+        padding: 3px 6px;
+      }
     }
