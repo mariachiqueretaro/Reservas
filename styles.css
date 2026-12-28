@@ -926,20 +926,9 @@
     }
 
     /* ===== HISTÓRICO ===== */
-    .history-section {
-      margin-bottom: 24px;
-    }
 
-    .history-section-title {
-      font-size: 1.3rem;
-      color: var(--text-primary);
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-bottom: 8px;
-      border-bottom: 2px solid var(--border);
-    }
+
+
 
     .month-resume {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -997,156 +986,43 @@
       line-height: 1.3;
     }
 
-    .detalle-serenatas-section {
-      margin-top: 20px;
-    }
 
-    .detalle-serenatas-title {
-      font-size: 1.1rem;
-      color: var(--text-primary);
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 600;
-    }
 
-    .serenata-card {
-      background: white;
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      margin-bottom: 10px;
-      box-shadow: var(--shadow);
-      border-left: 4px solid var(--success);
-      border: 1px solid var(--border-card);
-      transition: var(--transition);
-      cursor: pointer;
-    }
 
-    .serenata-card:hover {
-      transform: translateX(4px);
-      box-shadow: var(--shadow-hover);
-      border-color: var(--border-card-hover);
-    }
 
-    .serenata-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
 
-    .serenata-date-time {
-      font-weight: 600;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.95rem;
-      flex-wrap: wrap;
-    }
 
-    .serenata-date-time .calendar-icon {
-      background: var(--danger);
-      color: white;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      min-width: 24px;
-      text-align: center;
-    }
 
-    .serenata-date-time .clock-icon {
-      color: var(--text-secondary);
-      margin-left: 4px;
-    }
 
-    .serenata-badge {
-      padding: 5px 12px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 0.8rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      min-width: 110px;
-      justify-content: center;
-      text-align: center;
-      white-space: nowrap;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
 
-    .serenata-card-body {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-      font-size: 0.9rem;
-    }
 
-    .serenata-detail {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--text-secondary);
-    }
 
-    .serenata-detail .icon {
-      flex-shrink: 0;
-      width: 18px;
-      text-align: center;
-    }
 
-    .serenata-detail.money-transport {
-      color: var(--orange);
-      font-weight: 600;
-    }
 
-    .serenata-detail.money-payment {
-      color: var(--success);
-      font-weight: 600;
-    }
 
-    .history-month-section {
-      background: var(--bg-card);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 16px;
-      box-shadow: var(--shadow);
-      border-left: 4px solid var(--border-section-accent);
-    }
 
-    .history-month-header {
-      background: var(--success-light);
-      border-left: 4px solid var(--success);
-      padding: 12px;
-      border-radius: 6px;
-      margin-bottom: 12px;
-    }
 
-    .history-month-header h3 {
-      color: var(--success);
-      font-size: 1rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
 
-    .history-month-stats {
-      display: flex;
-      gap: 16px;
-      margin-top: 8px;
-      font-size: 0.85rem;
-      flex-wrap: wrap;
-    }
 
-    .history-month-stats span {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     /* ===== VISTA LISTA ===== */
     .weekly-section {
@@ -1643,16 +1519,12 @@
       font-size: 0.85rem;
     }
 
-    .profile-event-section,
     .profile-history {
       display: grid;
       gap: 10px;
     }
 
-    .profile-event-section h4 {
-      margin: 0;
-      color: var(--text-primary);
-    }
+
 
     .profile-history summary {
       cursor: pointer;
@@ -1700,24 +1572,14 @@
     }
 
     .admin-utility-summary p,
-    .admin-utility-manager small,
-    .admin-utility-total span {
+    .admin-utility-manager small {
       color: var(--text-secondary);
       font-size: 0.85rem;
     }
 
-    .admin-utility-total {
-      display: grid;
-      gap: 3px;
-      padding: 14px;
-      border-radius: var(--radius-sm);
-      background: var(--success-light);
-    }
 
-    .admin-utility-total strong {
-      color: var(--success);
-      font-size: 1.5rem;
-    }
+
+
 
     .admin-utility-managers {
       display: grid;
@@ -1892,18 +1754,14 @@
       color: var(--text-primary);
     }
 
-    .admin-utility-empty {
-      margin: 0;
-    }
+
 
     .profile-empty {
       margin: 0;
       padding: 10px 0;
     }
 
-    .modal-row.admin-event-utility {
-      border-left: 4px solid var(--success);
-    }
+
 
     @keyframes modalContentIn {
       from {
@@ -2140,13 +1998,7 @@
       color: white;
     }
 
-    .modal-footer {
-      padding: 16px 20px;
-      border-top: 1px solid var(--border);
-      background: var(--bg-body);
-      border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-      flex-shrink: 0;
-    }
+
 
     /* ===== UTILIDADES ===== */
     .loading,
@@ -2280,8 +2132,7 @@
         font-size: 0.85rem;
       }
 
-      .badge-person,
-      .serenata-badge {
+      .badge-person {
         min-width: 100px;
         padding: 6px 12px;
         font-size: 0.8rem;
@@ -2380,48 +2231,21 @@
         font-size: 0.75rem;
       }
 
-      .serenata-card {
-        padding: 10px 14px;
-      }
 
-      .serenata-card-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
-      }
 
-      .serenata-date-time {
-        font-size: 0.9rem;
-        gap: 4px;
-      }
 
-      .serenata-date-time .calendar-icon {
-        font-size: 0.65rem;
-        padding: 1px 5px;
-        min-width: 22px;
-      }
 
-      .serenata-badge {
-        align-self: flex-start;
-        min-width: 100px;
-        font-size: 0.75rem;
-        padding: 4px 10px;
-      }
 
-      .serenata-card-body {
-        gap: 5px;
-        font-size: 0.85rem;
-      }
 
-      .serenata-detail {
-        gap: 5px;
-        font-size: 0.85rem;
-      }
 
-      .serenata-detail .icon {
-        width: 16px;
-        font-size: 0.9rem;
-      }
+
+
+
+
+
+
+
+
 
       .modal {
         padding: 10px;
@@ -2486,9 +2310,7 @@
         margin-left: 6px;
       }
 
-      .modal-footer {
-        padding: 14px 18px;
-      }
+
 
       .loading,
       .error,
@@ -2680,8 +2502,7 @@
         padding: 3px 5px;
       }
 
-      .badge-person,
-      .serenata-badge {
+      .badge-person {
         min-width: 90px;
         padding: 4px 10px;
         font-size: 0.75rem;
@@ -2759,30 +2580,15 @@
         font-size: 0.7rem;
       }
 
-      .serenata-card {
-        padding: 9px 12px;
-        margin-bottom: 8px;
-      }
 
-      .serenata-date-time {
-        font-size: 0.85rem;
-      }
 
-      .serenata-badge {
-        min-width: 85px;
-        font-size: 0.7rem;
-        padding: 3px 8px;
-      }
 
-      .serenata-card-body {
-        font-size: 0.8rem;
-        gap: 4px;
-      }
 
-      .serenata-detail {
-        font-size: 0.8rem;
-        gap: 4px;
-      }
+
+
+
+
+
 
       .modal {
         padding: 8px;
@@ -2827,9 +2633,7 @@
         font-size: 0.9rem;
       }
 
-      .modal-footer {
-        padding: 12px 16px;
-      }
+
 
       .calendar-container {
         padding: 10px;
@@ -3329,18 +3133,15 @@
 
       .legend-item,
       .event-detail,
-      .serenata-detail,
       .resume-card-value,
       .modal-badge,
       .badge-person,
-      .serenata-badge,
       .day-event-badge {
         min-width: 0;
         overflow-wrap: anywhere;
       }
 
       .badge-person,
-      .serenata-badge,
       .modal-badge {
         white-space: normal;
       }
@@ -3536,7 +3337,6 @@
       .upcoming-card:hover,
       .badge-person:hover,
       .resume-card:hover,
-      .serenata-card:hover,
       .day-event-item:hover,
       .historico-table tbody tr:hover,
       .months-grid .btn:hover:not(.active) {

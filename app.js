@@ -456,8 +456,6 @@
     }
 
     function getMonthName(n) {return ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][n] || '';}
-    function getShortDayName(d) {return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()];}
-    function getShortMonthName(d) {return ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getMonth()];}
 
     function isPastMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year < n.year || (c.year === n.year && c.month < n.month);}
     function isCurrentMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year === n.year && c.month === n.month;}

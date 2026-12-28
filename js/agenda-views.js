@@ -200,6 +200,3 @@
       container.innerHTML = html;
     }
 
-    function renderAgenda() {
-      document.getElementById('agendaView').innerHTML = '<div class="loading">Vista de agenda en desarrollo...</div>';
-    }
