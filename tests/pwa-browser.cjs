@@ -19,7 +19,11 @@ const server = http.createServer((req, res) => {
     .end(JSON.stringify({method: req.method, live: true}));
   const full = path.resolve(root, file);
   if (!full.startsWith(root + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return res.writeHead(404).end();
-  if (file === 'index.html') navigationCount++;
+  if (file === 'index.html') {
+    navigationCount++;
+    // A real connection failure, including requests initiated by the worker.
+    if (url.searchParams.get('pwa') === 'offline') return req.socket.destroy();
+  }
   const headers = {'Content-Type': type[path.extname(file)] || 'application/octet-stream'};
   // Block external traffic without Playwright routing, which can bypass workers.
   if (file === 'index.html') headers['Content-Security-Policy'] =
@@ -50,7 +54,8 @@ async function run() {
     assert.equal(reg.scope, url);
     assert.equal(reg.updateViaCache, 'none');
     const before = navigationCount;
-    await page.goto(url + '?pwa=controlled');
+    const liveResponse = await page.goto(url + '?pwa=controlled');
+    if (!isWebKit) assert.equal(liveResponse.fromServiceWorker(), true);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     assert.ok(navigationCount > before);
     assert.equal(await page.title(), 'Mariachi - Agenda de Reservas');
@@ -84,12 +89,12 @@ async function run() {
     assert.equal(await page.locator('#pwaInstall').isVisible(), false);
 
     if (!isWebKit) {
-      // Chromium provides reliable context-level network emulation for workers.
-      await context.setOffline(true);
-      await page.goto(url + '?pwa=offline');
+      // Test an actual server-side transport failure rather than page-level offline emulation.
+      const offlineResponse = await page.goto(url + '?pwa=offline');
+      assert.equal(offlineResponse.fromServiceWorker(), true);
+      assert.equal(offlineResponse.status(), 503);
       assert.match(await page.locator('h1').textContent(), /Sin conexión/);
       assert.equal(await page.locator('#tableBody').count(), 0);
-      await context.setOffline(false);
       await page.goto(url + '?pwa=reconnected');
       assert.equal(await page.title(), 'Mariachi - Agenda de Reservas');
       assert.deepEqual(await page.evaluate(() => caches.keys()), []);
