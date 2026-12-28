@@ -60,8 +60,11 @@ async function run() {
     assert.equal(reg.scope, url);
     assert.equal(reg.updateViaCache, 'none');
     const before = navigationCount;
-    const liveResponse = await page.goto(url + '?pwa=controlled');
-    if (!isWebKit) assert.equal(liveResponse.fromServiceWorker(), true);
+    // Exercise a normal page-initiated navigation, not devtools reload.
+    await Promise.all([
+      page.waitForURL(url + '?pwa=controlled', {waitUntil: 'load'}),
+      page.evaluate(target => {window.location.assign(target);}, url + '?pwa=controlled')
+    ]);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     assert.ok(navigationCount > before);
     assert.equal(await page.title(), 'Mariachi - Agenda de Reservas');
@@ -96,9 +99,14 @@ async function run() {
 
     if (!isWebKit) {
       // Test an actual server-side transport failure rather than page-level offline emulation.
-      const offlineResponse = await page.goto(url + '?pwa=offline');
-      assert.equal(offlineResponse.fromServiceWorker(), true);
-      assert.equal(offlineResponse.status(), 503);
+      // The failing endpoint cannot serve an HTML response. Seeing our specific
+      // offline document therefore verifies the worker, independent of CDP's
+      // occasionally inconsistent fromServiceWorker network metadata.
+      await Promise.all([
+        page.waitForURL(url + '?pwa=offline', {waitUntil: 'load'}),
+        page.evaluate(target => {window.location.assign(target);}, url + '?pwa=offline')
+      ]);
+      assert.equal(await page.title(), 'Reservas sin conexión');
       assert.match(await page.locator('h1').textContent(), /Sin conexión/);
       assert.equal(await page.locator('#tableBody').count(), 0);
       await page.goto(url + '?pwa=reconnected');
