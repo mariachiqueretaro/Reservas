@@ -3709,7 +3709,8 @@
       text-align: center;
     }
 
-    :is(#eventsTable, .historico-table) td .badge-person {
+    :is(#eventsTable, .historico-table) td .badge-person,
+    .upcoming-person .badge-person {
       display: inline-block;
       box-sizing: border-box;
       width: 96px;
@@ -3732,10 +3733,30 @@
     }
 
     @media (max-width: 1024px) {
-      :is(#eventsTable, .historico-table) td .badge-person {
+      :is(#eventsTable, .historico-table) td .badge-person,
+    .upcoming-person .badge-person {
         width: 78px;
         min-width: 78px;
         max-width: 78px;
         font-size: .74rem;
+      }
+    }
+
+    /* La última columna de próximas fechas no depende del contenido. */
+    .upcoming-event {
+      grid-template-columns: max-content minmax(0, 1fr) 96px;
+    }
+
+    .upcoming-person .badge-person {
+      flex: 0 0 96px;
+    }
+
+    @media (max-width: 1024px) {
+      .upcoming-event {
+        grid-template-columns: max-content minmax(0, 1fr) 78px;
+      }
+
+      .upcoming-person .badge-person {
+        flex-basis: 78px;
       }
     }
