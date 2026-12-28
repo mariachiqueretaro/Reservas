@@ -65,7 +65,7 @@
         </div>
         <!-- Botón para ver estadísticas completas -->
         <div style="text-align: center; padding-top: 12px; border-top: 1px solid var(--border);">
-          <button onclick="switchTab('estadisticas')" style="background: var(--purple); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem; transition: var(--transition);">
+          <button type="button" class="btn-primary" onclick="switchTab('estadisticas')">
             📊 Ver Estadísticas Completas
           </button>
         </div>

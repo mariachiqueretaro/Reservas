@@ -123,29 +123,6 @@
       font-size: 0.8rem;
     }
 
-    .auth-button {
-      border: 0;
-      border-radius: var(--radius-sm);
-      padding: 9px 13px;
-      background: var(--bg-body);
-      color: var(--text-primary);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .auth-button.primary,
-    .modal-btn-primary {
-      background: var(--primary);
-      color: white;
-    }
-
-    .auth-button:disabled,
-    .modal-btn-primary:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
-    }
-
     .backend-status-panel {
       display: none;
       margin: 0 16px 12px;
@@ -262,35 +239,6 @@
       gap: 4px;
     }
 
-    .year-tab {
-      padding: 6px 14px;
-      border: 2px solid var(--border);
-      border-radius: 20px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.85rem;
-      transition: var(--transition);
-      background: white;
-      color: var(--text-primary);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      min-height: 32px;
-    }
-
-    .year-tab:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-      background: var(--primary-light);
-    }
-
-    .year-tab.active {
-      background: var(--primary);
-      color: white;
-      border-color: var(--primary);
-      box-shadow: 0 2px 6px rgba(25, 118, 210, 0.25);
-    }
-
     .year-tab .month-count {
       background: rgba(255, 255, 255, 0.25);
       padding: 1px 7px;
@@ -310,64 +258,6 @@
       gap: 6px;
     }
 
-    .months-grid .btn {
-      padding: 8px 6px;
-      border: 2px solid var(--border);
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.85rem;
-      transition: var(--transition);
-      background: white;
-      color: var(--text-primary);
-      text-align: center;
-      min-height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-
-    .months-grid .btn .month-name {
-      text-transform: capitalize;
-      font-size: 0.9rem;
-    }
-
-    .months-grid .btn:hover:not(.active) {
-      border-color: var(--primary);
-      color: var(--primary);
-      background: var(--primary-light);
-      transform: translateY(-2px);
-      box-shadow: 0 3px 8px rgba(25, 118, 210, 0.15);
-    }
-
-    .months-grid .btn.active {
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-      color: white;
-      border-color: var(--primary);
-      box-shadow: 0 4px 12px rgba(25, 118, 210, 0.35);
-      transform: translateY(-1px);
-    }
-
-    /* Indicador de mes actual */
-    .months-grid .btn.current-month::before {
-      content: '📍';
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      background: var(--orange);
-      color: white;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      font-size: 0.65rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-      border: 2px solid white;
-    }
-
     /* Estado vacío (año sin meses registrados) */
     .months-grid.empty {
       grid-template-columns: 1fr;
@@ -382,9 +272,7 @@
 
     /* ===== RESPONSIVE ===== */
     @media (max-width: 768px) {
-      .months-grid .btn .month-name {
-        font-size: 0.85rem;
-      }
+
     }
 
     @media (max-width: 480px) {
@@ -396,11 +284,6 @@
         grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
       }
 
-      .year-tab {
-        flex: 1;
-        justify-content: center;
-        padding: 7px 10px;
-      }
     }
 
     /* ===== PRÓXIMOS 3 DÍAS ===== */
@@ -700,42 +583,6 @@
       display: none;
     }
 
-    .tab-btn {
-      padding: 9px 14px;
-      border: 2px solid var(--border);
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.85rem;
-      transition: var(--transition);
-      background: white;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-      flex-shrink: 0;
-      min-height: 38px;
-    }
-
-    .tab-btn:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-      background: var(--primary-light);
-    }
-
-    .tab-btn.active {
-      background: var(--purple);
-      color: white;
-      border-color: var(--purple);
-    }
-
-    .tab-btn.primary {
-      background: var(--primary);
-      color: white;
-      border-color: var(--primary);
-    }
-
     .tab-content {
       display: none;
       animation: fadeIn 0.3s ease;
@@ -783,24 +630,6 @@
       width: 100%;
     }
 
-    .share-button {
-      min-height: 44px;
-      padding: 8px 14px;
-      border: 1px solid var(--primary);
-      border-radius: 6px;
-      background: var(--primary-light);
-      color: var(--primary-dark);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .share-button:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
-    }
-
     .share-status {
       flex-basis: 100%;
       font-size: 0.85rem;
@@ -835,16 +664,6 @@
     .share-actions {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    }
-
-    .share-actions .share-whatsapp-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 42px;
-      padding: 9px 16px;
-      text-decoration: none;
-      text-align: center;
     }
 
     .search-box input {
@@ -1649,26 +1468,6 @@
       gap: 6px;
     }
 
-    .day-panel-close {
-      background: none;
-      border: none;
-      font-size: 1.2rem;
-      color: var(--text-muted);
-      cursor: pointer;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: var(--transition);
-    }
-
-    .day-panel-close:hover {
-      background: var(--border);
-      color: var(--text-primary);
-    }
-
     .day-events-list {
       display: flex;
       flex-direction: column;
@@ -1760,21 +1559,6 @@
     .calendar-empty-state p {
       font-size: 0.95rem;
       margin-bottom: 16px;
-    }
-
-    .calendar-empty-state .btn {
-      background: var(--primary);
-      color: white;
-      border: none;
-      padding: 10px 20px;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: var(--transition);
-    }
-
-    .calendar-empty-state .btn:hover {
-      background: var(--primary-dark);
     }
 
     /* ===== MODAL DETALLE ===== */
@@ -2154,28 +1938,6 @@
       font-weight: 600;
     }
 
-    .modal-close {
-      background: rgba(255, 255, 255, 0.2);
-      border: none;
-      color: white;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      font-size: 1.5rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      line-height: 1;
-      transition: var(--transition);
-      flex-shrink: 0;
-    }
-
-    .modal-close:hover {
-      background: rgba(255, 255, 255, 0.3);
-      transform: rotate(90deg);
-    }
-
     .modal-body {
       padding: 20px;
       min-height: 0;
@@ -2269,39 +2031,9 @@
       margin-top: 4px;
     }
 
-    .form-actions button {
-      min-height: 42px;
-      padding: 9px 16px;
-      border: 0;
-      border-radius: var(--radius-sm);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .modal-btn-secondary {
-      background: var(--bg-body);
-      color: var(--text-primary);
-    }
-
-    .modal-btn-primary {
-      border: 0;
-      border-radius: var(--radius-sm);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
     .event-detail-actions {
       border-top: 1px solid var(--border);
       padding-top: 16px;
-    }
-
-    .event-detail-actions .modal-btn-close {
-      width: auto;
-      margin-left: auto;
-      padding: 9px 16px;
-      min-height: 42px;
     }
 
     .modal-date-section {
@@ -2418,24 +2150,6 @@
       flex-shrink: 0;
     }
 
-    .modal-btn-close {
-      width: 100%;
-      padding: 14px;
-      background: var(--text-muted);
-      color: white;
-      border: none;
-      border-radius: var(--radius-sm);
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: var(--transition);
-      min-height: 48px;
-    }
-
-    .modal-btn-close:hover {
-      background: #607d8b;
-    }
-
     /* ===== UTILIDADES ===== */
     .loading,
     .error,
@@ -2541,12 +2255,6 @@
         gap: 6px;
       }
 
-      .month-nav .btn {
-        padding: 7px 12px;
-        font-size: 0.8rem;
-        min-height: 44px;
-      }
-
       .upcoming-header .date-range {
         font-size: 0.75rem;
         padding: 3px 8px;
@@ -2602,13 +2310,6 @@
 
       .tabs-nav {
         padding: 8px 10px;
-        gap: 5px;
-      }
-
-      .tab-btn {
-        padding: 8px 12px;
-        font-size: 0.8rem;
-        min-height: 44px;
         gap: 5px;
       }
 
@@ -2744,12 +2445,6 @@
         font-size: 1.1rem;
       }
 
-      .modal-close {
-        width: 44px;
-        height: 44px;
-        font-size: 1.4rem;
-      }
-
       .modal-body {
         padding: 16px 18px;
       }
@@ -2795,12 +2490,6 @@
 
       .modal-footer {
         padding: 14px 18px;
-      }
-
-      .modal-btn-close {
-        padding: 12px;
-        font-size: 0.95rem;
-        min-height: 48px;
       }
 
       .loading,
@@ -2887,12 +2576,6 @@
         font-size: 0.9rem;
       }
 
-      .day-panel-close {
-        width: 26px;
-        height: 26px;
-        font-size: 1.1rem;
-      }
-
       .day-event-item {
         padding: 8px;
         gap: 8px;
@@ -2976,18 +2659,6 @@
         display: none;
       }
 
-      .auth-button {
-        min-height: 44px;
-        padding: 8px 10px;
-        font-size: 0.78rem;
-      }
-
-      .month-nav .btn {
-        padding: 6px 10px;
-        font-size: 0.75rem;
-        min-height: 44px;
-      }
-
       .upcoming-card-header {
         padding: 8px 9px;
         font-size: 0.8rem;
@@ -3027,13 +2698,6 @@
         font-size: 0.65rem;
       }
 
-      .tab-btn {
-        padding: 7px 10px;
-        font-size: 0.75rem;
-        min-height: 44px;
-        gap: 4px;
-      }
-
       .search-container {
         padding: 0;
         margin-bottom: 8px;
@@ -3050,12 +2714,6 @@
 
       .search-box {
         min-width: 0;
-      }
-
-      .share-button {
-        min-height: 48px;
-        padding: 8px 10px;
-        font-size: 0.85rem;
       }
 
       .tabs-nav {
@@ -3173,11 +2831,6 @@
 
       .modal-footer {
         padding: 12px 16px;
-      }
-
-      .modal-btn-close {
-        min-height: 48px;
-        font-size: 0.9rem;
       }
 
       .calendar-container {
@@ -3502,12 +3155,7 @@
         z-index: 1;
       }
 
-      .reservation-form-modal .event-form .form-actions button {
-        min-height: 48px;
-        padding: 10px 12px;
-      }
     }
-
 
     /* ===== DISEÑO RESPONSIVO DE VISTAS ===== */
     .mobile-table-hint {
@@ -3659,10 +3307,6 @@
         justify-content: center;
       }
 
-      .auth-button {
-        min-height: 44px;
-      }
-
       .month-picker-summary {
         min-width: 0;
         min-height: 44px;
@@ -3672,10 +3316,6 @@
       .month-picker-current {
         min-width: 0;
         overflow-wrap: anywhere;
-      }
-
-      .year-tab {
-        min-height: 44px;
       }
 
       .search-box input,
@@ -3744,16 +3384,6 @@
         max-height: none;
       }
 
-      .day-panel-close,
-      .form-actions button,
-      .event-detail-actions .modal-btn-close {
-        min-height: 44px;
-      }
-
-      .day-panel-close {
-        min-width: 44px;
-      }
-
       .weekly-earnings-row {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3776,15 +3406,6 @@
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         overflow: visible;
-      }
-
-      .tab-btn {
-        justify-content: center;
-        text-align: center;
-        white-space: normal;
-        min-width: 0;
-        padding: 8px 4px;
-        overflow-wrap: anywhere;
       }
 
       .stats-analysis-grid {
@@ -3826,10 +3447,6 @@
         overflow-wrap: anywhere;
         color: var(--text-secondary);
         font-size: 0.8rem;
-      }
-
-      .auth-button {
-        font-size: 0.85rem;
       }
 
       .header-title h1 {
@@ -3968,3 +3585,140 @@
 .recycle-panel [hidden], .recycle-panel [role="status"]:empty { display:none; }
 .recycle-panel .form-help { line-height:1.5; }
 .event-detail-actions { flex-wrap:wrap; }
+
+    /* Controles de la agenda: una escala, variantes por función. */
+    :root {
+      --control-size: 44px;
+      --control-gap: 8px;
+      --control-blue: #155fb7;
+      --control-ink: #164e8a;
+      --control-line: #b6cbe2;
+      --control-tint: #edf5ff;
+    }
+
+    button[hidden], .share-whatsapp-link[hidden] { display: none; }
+
+    :is(button, .share-whatsapp-link):not([hidden]) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-sizing: border-box;
+      min-height: var(--control-size);
+      min-width: 0;
+      max-width: 100%;
+      padding: 6px 16px;
+      border: 1px solid var(--control-line);
+      border-radius: var(--radius-sm);
+      background: white;
+      color: var(--control-ink);
+      font: 600 .875rem/1.3 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      text-align: center;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+      transition: background-color 140ms, border-color 140ms, color 140ms;
+    }
+
+    :is(button, .share-whatsapp-link):not([hidden]):hover:not(:disabled) {
+      background: var(--control-tint);
+      border-color: var(--control-blue);
+    }
+
+    :is(button, .share-whatsapp-link):is(.modal-btn-primary, .primary, .active, :where(#loginButton), .btn-primary) {
+      color: white;
+      background: var(--control-blue);
+      border-color: var(--control-blue);
+    }
+
+    :is(button, .share-whatsapp-link):is(.modal-btn-primary, .primary, .active, :where(#loginButton), .btn-primary):hover:not(:disabled) {
+      background: #104b94;
+      border-color: #104b94;
+    }
+
+    button[data-action="delete-event"] {
+      color: #ae2424;
+      border-color: #e6aaaa;
+      background: #fff6f5;
+    }
+    button.modal-btn-secondary[data-action="delete-event"]:hover:not(:disabled) {
+      background: #ffe4e2;
+      border-color: #be3030;
+    }
+
+    button:is(.day-panel-close, .modal-close):not([hidden]) {
+      flex: 0 0 var(--control-size);
+      width: var(--control-size);
+      height: var(--control-size);
+      padding: 0;
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+    button.modal-close:not([hidden]) {
+      background: #ffffff24;
+      border-color: #ffffff80;
+      color: white;
+    }
+    button.modal-close:not([hidden]):hover:not(:disabled) {
+      background: #ffffff38;
+      border-color: white;
+    }
+
+    :is(button, .share-whatsapp-link, .month-picker-summary):focus-visible {
+      outline: 3px solid #12549b;
+      outline-offset: 2px;
+    }
+    button.modal-close:focus-visible { outline-color: white; }
+    button:disabled:not([hidden]) {
+      color: #596b7e;
+      background: #edf1f6;
+      border-color: #d7e0e9;
+      cursor: not-allowed;
+    }
+
+    .search-box input, .month-picker-summary { min-height: var(--control-size); border-radius: var(--radius-sm); }
+    .month-picker-hint { color: var(--control-ink); font-weight: 600; }
+    .header-actions, .form-actions, .tabs-nav, .year-selector, .months-grid, .search-control { gap: var(--control-gap); }
+    .share-button { flex-shrink: 0; }
+    .tabs-nav { display: flex; flex-wrap: wrap; overflow: visible; }
+    .tabs-nav .tab-btn { flex: 1 1 108px; padding-inline: 8px; }
+    .months-grid .btn { position: relative; padding-inline: 4px; }
+    .year-tab:not([hidden]) { padding-inline: 12px; }
+    .year-tab:not(.active) .month-count { background: var(--control-tint); }
+    .months-grid .btn .month-name { text-transform: capitalize; }
+    .months-grid .btn.current-month::before {
+      content: ''; position: absolute; right: 4px; top: 4px;
+      width: 6px; height: 6px; background: #e57916; border-radius: 50%;
+    }
+    .months-grid .btn.current-month.active::before { background: white; }
+    .form-actions:not(.share-actions) > button { flex: 1 1 120px; }
+    .form-actions > button:only-child { flex-basis: 100%; }
+    .event-detail-actions > button[data-action="delete-event"] { flex-basis: 165px; }
+    .share-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+    .share-actions > :is(button, a):not([hidden]) { padding-inline: 8px; }
+    .profile-recovery > button { flex: 0 1 auto; }
+    .recycle-panel .profile-event-card button { margin-top: 8px; }
+    @media (max-width: 768px) {
+      .tabs-nav .tab-btn { flex-basis: 30%; }
+      .header-actions .auth-button:not([hidden]) { padding-inline: 8px; }
+      .form-actions > button:not([hidden]) { padding-inline: 8px; }
+      .year-tab:not([hidden]) { flex: 1 1 auto; }
+    }
+    @media (max-width: 480px) {
+      .tabs-nav .tab-btn { flex-basis: 44%; }
+      .form-actions.event-detail-actions > button[data-action="delete-event"] { flex-basis: 100%; }
+      .profile-recovery > button, .recycle-panel button:not([hidden]) { width: 100%; }
+      .share-actions { grid-template-columns: minmax(0, 1fr); }
+      .search-control { flex-direction: column; align-items: stretch; }
+      .search-box, .share-button { width: 100%; }
+      .search-box input { min-height: var(--control-size); }
+    }
+    @media (max-width: 480px) {
+      .header-actions:has(#profileButton:not([hidden])):has(#inviteUserButton[hidden]) #addEventButton { grid-column: 1 / -1; }
+    }
+    @media (max-width: 360px) {
+      .header-actions .auth-button:not([hidden]) { padding-inline: 4px; font-size: .8125rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :is(button, .share-whatsapp-link):not([hidden]) { transition: none; }
+    }

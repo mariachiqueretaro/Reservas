@@ -502,30 +502,31 @@
     function renderTabs() {
       const nav = document.getElementById('tabsNav');
       if (isPastMonth(currentMonth)) {
-        nav.innerHTML = `<button class="tab-btn primary active" onclick="switchTab('historico')">📜 Histórico</button>
-                      <button class="tab-btn" onclick="switchTab('calendario')">📅 Calendario</button>
-                      <button class="tab-btn" onclick="switchTab('estadisticas')">📈 Estadísticas</button>`;
+        nav.innerHTML = `<button class="tab-btn active" onclick="switchTab('historico')">Histórico</button>
+                      <button class="tab-btn" onclick="switchTab('calendario')">Calendario</button>
+                      <button class="tab-btn" onclick="switchTab('estadisticas')">Estadísticas</button>`;
       } else if (isFutureMonth(currentMonth)) {
         // ✅ AHORA INCLUYE ESTADÍSTICAS
-        nav.innerHTML = `<button class="tab-btn primary active" onclick="switchTab('tabla')">📊 Tabla</button>
-                 <button class="tab-btn" onclick="switchTab('lista')">📝 Lista</button>
-                 <button class="tab-btn" onclick="switchTab('calendario')">📅 Calendario</button>
-                 <button class="tab-btn" onclick="switchTab('estadisticas')">📈 Estadísticas</button>`;
+        nav.innerHTML = `<button class="tab-btn active" onclick="switchTab('tabla')">Tabla</button>
+                 <button class="tab-btn" onclick="switchTab('lista')">Lista</button>
+                 <button class="tab-btn" onclick="switchTab('calendario')">Calendario</button>
+                 <button class="tab-btn" onclick="switchTab('estadisticas')">Estadísticas</button>`;
 
       } else {
-        nav.innerHTML = `<button class="tab-btn primary active" onclick="switchTab('tabla')">📊 Tabla</button>
-                 <button class="tab-btn" onclick="switchTab('lista')">📝 Lista</button>
-                 <button class="tab-btn" onclick="switchTab('calendario')">📅 Calendario</button>
-                 <button class="tab-btn" onclick="switchTab('estadisticas')">📈 Estadísticas</button>
-                 <button class="tab-btn" onclick="switchTab('historico')">📜 Histórico</button>`;
+        nav.innerHTML = `<button class="tab-btn active" onclick="switchTab('tabla')">Tabla</button>
+                 <button class="tab-btn" onclick="switchTab('lista')">Lista</button>
+                 <button class="tab-btn" onclick="switchTab('calendario')">Calendario</button>
+                 <button class="tab-btn" onclick="switchTab('estadisticas')">Estadísticas</button>
+                 <button class="tab-btn" onclick="switchTab('historico')">Histórico</button>`;
       }
     }
 
     function switchTab(tabName) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => {
-        if (b.getAttribute('onclick')?.includes(`'${tabName}'`)) b.classList.add('active');
+        const selected = b.getAttribute('onclick')?.includes(`'${tabName}'`) === true;
+        b.classList.toggle('active', selected);
+        b.setAttribute('aria-pressed', String(selected));
       });
       const tabElement = document.getElementById(`tab-${tabName}`);
       if (!tabElement) {
