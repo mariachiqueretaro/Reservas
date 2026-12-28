@@ -15,7 +15,7 @@ function fixture({conflicts = [], rpcError = null, refreshError = null, confirm 
   const ui = [];
   const client = {
     async rpc(name, args) {
-      assert.equal(name, 'save_reservation_atomic');
+      assert.equal(name, 'write_reservation');
       calls.push(['rpc', args]);
       return rpcError ? {data: null, error: rpcError} : {data: args.p_event_id || 'new', error: null};
     },
@@ -40,7 +40,7 @@ function fixture({conflicts = [], rpcError = null, refreshError = null, confirm 
   };
   const ctx = vm.createContext({
     console: {error() {}}, window: {confirm: () => confirm},
-    document: {addEventListener() {}}, client, member, existing, ui, refreshError
+    document: {addEventListener() {}, getElementById: () => ({dataset: {revision: '7'}})}, client, member, existing, ui, refreshError
   });
   for (const file of scripts) {
     vm.runInContext(readFileSync(path.join(root, file), 'utf8'), ctx, {filename: file});
@@ -73,7 +73,7 @@ function form(overrides = {}) {
   const errorBox = {textContent: ''};
   const submit = {disabled: false};
   return {
-    elements, errorBox, submit, reportValidity: () => true,
+    elements, errorBox, submit, dataset: {revision: '7'}, reportValidity: () => true,
     querySelector: selector => selector === '#formError' ? errorBox : submit
   };
 }
@@ -143,6 +143,7 @@ test('a new reservation sends both payloads in exactly one RPC without client-su
   assert.deepEqual(f.calls.map(c => c[0]), ['schedule', 'rpc']);
   const args = f.calls[1][1];
   assert.equal(args.p_event_id, null);
+  assert.equal(args.p_revision, null);
   assert.equal(args.p_event.pago_musico, 70000);
   assert.equal(args.p_event.cliente_contacto, undefined);
   assert.equal(args.p_event.notas, undefined);
@@ -162,6 +163,7 @@ test('administrator edits a reservation with one RPC and without changing its ow
   assert.equal(submitted.errorBox.textContent, '');
   assert.deepEqual(f.calls.map(c => c[0]), ['schedule', 'rpc']);
   assert.equal(f.calls[1][1].p_event_id, existing.id);
+  assert.equal(f.calls[1][1].p_revision, 7);
   assert.equal(f.calls[1][1].p_private.owner_id, undefined);
 });
 
@@ -205,6 +207,15 @@ test('authorized deletion respects confirmation', async () => {
   const confirmed = fixture();
   confirmed.run('currentUser = {id: existing.createdBy}');
   await confirmed.run('deleteEvent(existing.id)');
-  assert.deepEqual(confirmed.calls, [['delete', 'events', 'id', existing.id]]);
-  assert.deepEqual(confirmed.ui, ['close', 'refresh', 'hide']);
+  assert.equal(confirmed.calls.length, 1);
+  assert.equal(confirmed.calls[0][0], 'rpc');
+  const args = confirmed.calls[0][1];
+  assert.equal(args.p_event_id, existing.id);
+  assert.equal(args.p_revision, 7);
+  assert.equal(args.p_delete, true);
+  assert.equal(args.p_event, null);
+  assert.equal(args.p_private, null);
+  assert.equal(confirmed.ui[0], 'close');
+  assert.match(confirmed.ui[1][1], /Papelera de reciclaje/);
+  assert.deepEqual(confirmed.ui.slice(2), ['refresh', 'hide']);
 });
