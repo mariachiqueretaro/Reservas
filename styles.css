@@ -2049,10 +2049,6 @@
         align-items: stretch;
       }
 
-      .search-box {
-        min-width: 0;
-      }
-
       .resume-cards {
         grid-template-columns: repeat(2, 1fr);
       }
@@ -2529,10 +2525,6 @@
 
       .search-control {
         gap: 8px;
-      }
-
-      .search-box {
-        min-width: 0;
       }
 
       .tabs-nav {
