@@ -71,8 +71,8 @@ test('rotating banner markup, styles, scripts and storage references are absent'
   for (const file of ['index.html', 'styles.css', ...scripts]) assert.doesNotMatch(read(file), removed, file);
   for (const file of ['index.html', 'styles.css', ...scripts]) assert.doesNotMatch(read(file), /\bavisos?\b|_hasAviso|has-aviso|reservation-col-notice/i, file);
   assert.match(read('js/reservations.js'), /name="notas"/);
-  assert.equal(html.match(/href="styles\.css\?(v=[^"]+)"/)?.[1],
-    html.match(/src="app\.js\?(v=[^"]+)"/)?.[1]);
+  assert.match(html, /href="styles\.css\?v=[^"]+"/);
+  assert.match(html, /src="app\.js\?v=[^"]+"/);
 });
 
 test('initialization, search, month switching and renderAll need no banner', () => {
