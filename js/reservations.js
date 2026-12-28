@@ -118,6 +118,7 @@
         </form>
       `;
       const eventForm = body.querySelector('#eventForm');
+      eventForm.dataset.revision = event?.revision || '';
       const expensesOutput = eventForm.querySelector('#eventExpenses');
       if (expensesOutput) {
         const updateExpenses = () => {
@@ -155,6 +156,7 @@
       if (!currentUser || !supabaseClient) return;
       const errorBox = form.querySelector('#formError');
       const submit = form.querySelector('[type="submit"]');
+      if (form.dataset.stale || submit.disabled) return;
       errorBox.textContent = '';
       const eventToEdit = activeEventId
         ? allEvents.find(event => event.id === activeEventId)
@@ -212,7 +214,8 @@
 
         // La función PostgreSQL ejecuta las dos escrituras en una sola transacción.
         // No se recurre al guardado independiente si la RPC falla o no está instalada.
-        const {data: savedId, error} = await supabaseClient.rpc('save_reservation_atomic', {
+        const {data: savedId, error} = await supabaseClient.rpc('write_reservation', {
+          p_revision: eventId ? Number(form.dataset.revision) : null,
           p_event_id: eventId,
           p_event: payload,
           p_private: privatePayload
@@ -237,10 +240,15 @@
           switchMonth(savedMonth);
         }
       } catch (error) {
+        if (sameForm() && error.code === 'PT409') {
+          form.dataset.stale = 'true';
+          showVersionConflict(form, eventId, true);
+          return;
+        }
         console.error('Error guardando evento:', error);
         if (sameForm()) errorBox.textContent = `No fue posible guardar el evento: ${error.message}`;
       } finally {
-        submit.disabled = false;
+        submit.disabled = Boolean(form.dataset.stale);
       }
     }
 
@@ -261,9 +269,18 @@
       if (!window.confirm('¿Eliminar este evento? Esta acción no se puede deshacer.')) return;
 
       try {
-        const {error} = await supabaseClient.from('events').delete().eq('id', id).select('id').single();
+        const body = document.getElementById('modalBody');
+        const revision = modalRevision;
+        const {error} = await supabaseClient.rpc('write_reservation', {
+          p_event_id: id, p_revision: Number(body.dataset.revision),
+          p_event: null, p_private: null, p_delete: true
+        });
+        if (error?.code === 'PT409' && revision === modalRevision) {
+          showVersionConflict(body, id, false);
+          return;
+        }
         if (error) throw error;
-        closeModal();
+        if (revision === modalRevision) closeModal();
         await refreshAvailableMonths(false);
         if (SHEETS_CONFIG[currentMonth]) {
           await loadMonthData(currentMonth);
@@ -331,6 +348,8 @@
         : '';
 
       const modalBody = openModal('📅 Detalles del Evento');
+      modalBody.dataset.revision = event.revision;
+      const showHistory = window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin);
       modalBody.innerHTML =
         `<div class="modal-date-section"><div class="modal-date-main"><span style="background:#d32f2f;color:white;padding:2px 10px;border-radius:6px;font-size:0.85rem;font-weight:700;">${d.getDate()}</span> ${dn.charAt(0).toUpperCase() + dn.slice(1)}, ${fd}</div><div class="modal-date-time"><span>🕐</span><span>${event._safe.hora}</span></div></div>` +
         `<div class="modal-row"><div class="modal-icon">📍</div><div class="modal-content-wrapper"><div class="modal-label">LUGAR</div><div class="modal-value">${event._safe.lugar || 'Sin lugar'}</div></div></div>` +
@@ -342,5 +361,112 @@
         expensesRow +
         creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
-        `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
+        (showHistory ? '<section class="reservation-audit"><h4>Historial de modificaciones</h4><div data-history></div></section>' : '') +
+                `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Eliminar</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
+      if (showHistory) loadReservationHistory(modalBody.querySelector('[data-history]'), event.id);
+    }
+
+    const historyLabels = {
+      fecha: 'Fecha', hora: 'Hora', lugar: 'Lugar', encargado: 'Encargado',
+      pago_musico: 'Pago por músico', num_musicos: 'Músicos', trans_pago: 'Transporte',
+      cliente_contacto: 'Contacto', valor_evento: 'Valor del evento', abono_cliente: 'Abono',
+      valor_cobrar_cliente: 'Saldo por cobrar', pago_sonido: 'Sonido', gasto_extra: 'Gasto extra', notas: 'Notas'
+    };
+
+    function historyValue(field, value) {
+      if (value == null || value === '') return 'Sin dato';
+      if (field === 'hora') return window.ReservasDateUtils.formatTimeForDisplay(value);
+      if (field === 'fecha') return String(value).split('-').reverse().join('/');
+      if (typeof value === 'number' && field !== 'num_musicos') return formatMoney(value);
+      return String(value);
+    }
+
+    function historyCard(row) {
+      const date = new Date(row.changed_at).toLocaleString('es-CO', {
+        timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short'
+      });
+      const title = row.revision === 1 ? 'Creación' : 'Edición';
+      const fields = Object.entries(row.changes).map(([key, pair]) => {
+        if (!Object.hasOwn(historyLabels, key)) return '';
+        const [before, after] = pair.map(v => escapeHtml(historyValue(key, v)));
+        return `<div class="audit-field"><strong>${historyLabels[key]}</strong><div>Antes: ${before}</div><div>Ahora: ${after}</div></div>`;
+      }).join('');
+      return `<article class="audit-entry"><b>${title} · ${escapeHtml(date)}</b><div>${escapeHtml(row.actor)}</div>${fields}</article>`;
+    }
+
+    async function loadReservationHistory(host, id, before = null) {
+      const user = currentUser?.id;
+      const session = agendaSessionVersion;
+      const revision = modalRevision;
+      if (!user || mustChangePassword || !host) return;
+      const valid = () => host.isConnected && revision === modalRevision &&
+        isCurrentAgendaSession(user, session) && activeEventId === id;
+      const status = document.createElement('div');
+      status.setAttribute('role', 'status');
+      status.textContent = 'Consultando historial…';
+      host.append(status);
+      const more = (label, cursor) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'modal-btn-secondary';
+        button.textContent = label;
+        button.onclick = () => {
+          if (!valid()) return;
+          status.remove();
+          loadReservationHistory(host, id, cursor);
+        };
+        status.append(button);
+      };
+      try {
+        let query = supabaseClient.from('reservation_history')
+          .select('revision,changed_at,actor,changes').eq('event_id', id);
+        if (before !== null) query = query.lt('revision', before);
+        const {data, error} = await query.order('revision', {ascending:false}).limit(11);
+        if (!valid()) return;
+        if (error) throw error;
+        status.innerHTML = data.slice(0,10).map(historyCard).join('');
+        if (!data.length) status.textContent = 'Sin modificaciones registradas desde la activación del historial.';
+        if (data.length > 10) more('Ver anteriores', data[9].revision);
+      } catch {
+        if (!valid()) return;
+        status.textContent = 'No se pudo cargar el historial. ';
+        more('Reintentar', before);
+      }
+    }
+
+    function showVersionConflict(container, id, editing) {
+      clearMonthlyReservations();
+      const box = document.createElement('section');
+      box.className = 'reservation-audit';
+      box.innerHTML = `<p role="alert">La reserva cambió o ya no está disponible. ${editing
+        ? 'Tu borrador sigue aquí. Copia lo que quieras conservar antes de cargar la versión actual.'
+        : 'No se eliminó la reserva. Revisa los últimos cambios.'}</p>
+        <button type="button" class="modal-btn-secondary">Cargar versión actual</button>
+        <div class="modal-label">ÚLTIMOS CAMBIOS</div><div data-history></div>`;
+      container.querySelector('.reservation-audit')?.remove();
+      container.append(box);
+      const button = box.querySelector('button');
+      button.onclick = async () => {
+        if (editing && !window.confirm('¿Descartar tu borrador y cargar la versión actual?')) return;
+        const revision = modalRevision;
+        const month = currentMonth;
+        button.disabled = true;
+        clearMonthlyReservations();
+        try {
+          await loadMonthData(month);
+          if (!box.isConnected || revision !== modalRevision || activeEventId !== id) return;
+          const latest = allEvents.find(item => item.id === id);
+          if (latest && latest.revision !== container.dataset.revision &&
+              window.ReservasEventData.canManageEvent(latest, currentUser, isEventAdmin)) {
+            if (editing) openEventForm(latest);
+            else renderEventDetails(latest);
+          } else {
+            box.querySelector('p').textContent = 'No se encontró una versión nueva en este mes. Comprueba la conexión o si la reserva fue movida o eliminada.';
+          }
+        } finally {
+          button.disabled = false;
+        }
+      };
+      loadReservationHistory(box.querySelector('[data-history]'), id);
+      box.scrollIntoView({block:'nearest'});
     }

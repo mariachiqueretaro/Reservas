@@ -3954,3 +3954,9 @@
         animation: none;
       }
     }
+
+.reservation-audit { margin: 1rem 0; padding: 1rem; border: 1px solid #94a3b855; border-radius: 12px; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.5; }
+.reservation-audit h4 { margin: 0 0 .65rem; font-size: 1rem; }
+.audit-entry { padding: .75rem 0; border-top: 1px solid #94a3b855; }
+.audit-field { margin-top: .5rem; padding-left: .75rem; border-left: 3px solid #3986ce; white-space: pre-wrap; }
+.reservation-audit button { margin: .5rem 0; }

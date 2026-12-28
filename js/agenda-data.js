@@ -4,7 +4,7 @@
 const PUBLIC_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado,pago,pago_musico,num_musicos,trans_pago';
     const PROFILE_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado';
     const ADMIN_UTILITY_EVENT_COLUMNS = 'fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
-    const PRIVATE_EVENT_COLUMNS = 'created_by,event_private_details(notas,cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
+    const PRIVATE_EVENT_COLUMNS = 'revision,created_by,event_private_details(notas,cliente_contacto,valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)';
 
     // Solo en memoria. Al invalidar, descartar también las consultas pendientes.
     const monthlyReservations = new Map();
@@ -226,6 +226,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado,pago,pago_musico,num
           if (!window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin)) {
             event.notas = '';
           }
+          event.revision = row.revision == null ? null : String(row.revision);
           event.creationMetadataUnavailable = Boolean(creationMetadataError);
           return event;
         }).map(event => {
