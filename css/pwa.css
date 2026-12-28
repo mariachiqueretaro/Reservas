@@ -1,0 +1,21 @@
+/* Instalación opcional, con la misma escala de controles de la agenda. */
+.pwa-install[hidden], .pwa-install p[hidden] {
+  display: none;
+}
+.pwa-install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+.pwa-install p {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
