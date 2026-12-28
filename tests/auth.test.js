@@ -109,7 +109,7 @@ test('script order loads shared auth bindings before app.js', () => {
   const app = readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const file of lazy) {
     assert.ok(!files.includes(file));
-    assert.ok(app.includes(file), file);
+    assert.ok(app.includes("'" + path.basename(file, '.js') + "'"), file);
   }
   const {run} = fixture();
   assert.equal(run('typeof initializeSupabase'), 'function');
