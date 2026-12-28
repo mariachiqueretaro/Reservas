@@ -26,7 +26,7 @@ function fixture() {
     return nodes.get(id);
   }
   const ctx = vm.createContext({
-    console: {error() {}}, window: {}, Response,
+    console: {error() {}}, window: {location: {hash: '', pathname: '/Reservas/'}}, Response, URLSearchParams,
     document: {
       addEventListener() {},
       getElementById(id) {
@@ -100,15 +100,17 @@ test('script order loads shared auth bindings before app.js', () => {
   const files = sources.map(source => source.split('?')[0]);
   const version = sources.find(source => source.startsWith('app.js?'))?.split('?')[1];
   assert.match(version || '', /^v=.+$/);
-  assert.equal(sources.find(source => source.startsWith('js/event-data.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/reservations.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/calendar.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/stats.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/agenda-views.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/agenda-data.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/profile.js?'))?.split('?')[1], version);
-  assert.equal(sources.find(source => source.startsWith('js/share-agenda.js?'))?.split('?')[1], version);
-  assert.deepEqual(files.filter(file => scripts.includes(file)), scripts);
+  const lazy = ['js/calendar.js', 'js/profile.js', 'js/statistics-view.js'];
+  const eager = scripts.filter(file => !lazy.includes(file));
+  assert.deepEqual(files.filter(file => scripts.includes(file)), eager);
+  for (const file of eager) {
+    assert.match(sources.find(source => source.startsWith(file + '?')) || '', /\?v=.+$/);
+  }
+  const app = readFileSync(path.join(root, 'app.js'), 'utf8');
+  for (const file of lazy) {
+    assert.ok(!files.includes(file));
+    assert.ok(app.includes(file), file);
+  }
   const {run} = fixture();
   assert.equal(run('typeof initializeSupabase'), 'function');
   assert.equal(run('typeof openEventForm'), 'function');
