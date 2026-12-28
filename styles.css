@@ -3281,16 +3281,6 @@
     }
 
     @media (max-width: 360px) {
-      .search-control {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .search-box,
-      .share-button {
-        width: 100%;
-      }
-
       .month-picker-hint {
         display: none;
       }
@@ -3333,6 +3323,7 @@
     /* Controles de la agenda: una escala, variantes por función. */
     :root {
       --control-size: 44px;
+      --control-compact-padding: 8px;
       --control-gap: 8px;
       --control-blue: #155fb7;
       --control-ink: #164e8a;
@@ -3425,7 +3416,7 @@
     .header-actions, .form-actions, .tabs-nav, .year-selector, .months-grid, .search-control { gap: var(--control-gap); }
     .share-button { flex-shrink: 0; }
     .tabs-nav { display: flex; flex-wrap: wrap; overflow: visible; }
-    .tabs-nav .tab-btn { flex: 1 1 108px; padding-inline: 8px; }
+    .tabs-nav .tab-btn { flex: 1 1 108px; padding-inline: var(--control-compact-padding); }
     .months-grid .btn { position: relative; padding-inline: 4px; }
     .year-tab:not([hidden]) { padding-inline: 12px; }
     .year-tab:not(.active) .month-count { background: var(--control-tint); }
@@ -3439,13 +3430,13 @@
     .form-actions > button:only-child { flex-basis: 100%; }
     .event-detail-actions > button[data-action="delete-event"] { flex-basis: 165px; }
     .share-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
-    .share-actions > :is(button, a):not([hidden]) { padding-inline: 8px; }
+    .share-actions > :is(button, a):not([hidden]) { padding-inline: var(--control-compact-padding); }
     .profile-recovery > button { flex: 0 1 auto; }
     .recycle-panel .profile-event-card button { margin-top: 8px; }
     @media (max-width: 768px) {
       .tabs-nav .tab-btn { flex-basis: 30%; }
-      .header-actions .auth-button:not([hidden]) { padding-inline: 8px; }
-      .form-actions > button:not([hidden]) { padding-inline: 8px; }
+      .header-actions .auth-button:not([hidden]),
+      .form-actions > button:not([hidden]) { padding-inline: var(--control-compact-padding); }
       .year-tab:not([hidden]) { flex: 1 1 auto; }
     }
     @media (max-width: 480px) {
@@ -3455,9 +3446,6 @@
       .share-actions { grid-template-columns: minmax(0, 1fr); }
       .search-control { flex-direction: column; align-items: stretch; }
       .search-box, .share-button { width: 100%; }
-      .search-box input { min-height: var(--control-size); }
-    }
-    @media (max-width: 480px) {
       .header-actions:has(#profileButton:not([hidden])):has(#inviteUserButton[hidden]) #addEventButton { grid-column: 1 / -1; }
     }
     @media (max-width: 360px) {
