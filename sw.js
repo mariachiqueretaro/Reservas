@@ -19,6 +19,9 @@ const offlinePage = `<!doctype html>
 <p>Cuando recuperes la conexión, recarga la página o vuelve a abrir la aplicación.</p>
 </main></body></html>`;
 
+// Al activarse normalmente puede controlar la pestaña actual sin recargarla.
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+
 self.addEventListener('fetch', event => {
   const {request} = event;
   if (request.method !== 'GET' || request.mode !== 'navigate') return;

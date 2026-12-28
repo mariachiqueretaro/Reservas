@@ -20,7 +20,11 @@ const server = http.createServer((req, res) => {
   const full = path.resolve(root, file);
   if (!full.startsWith(root + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return res.writeHead(404).end();
   if (file === 'index.html') navigationCount++;
-  res.writeHead(200, {'Content-Type': type[path.extname(file)] || 'application/octet-stream'});
+  const headers = {'Content-Type': type[path.extname(file)] || 'application/octet-stream'};
+  // Block external traffic without Playwright routing, which can bypass workers.
+  if (file === 'index.html') headers['Content-Security-Policy'] =
+    "default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:";
+  res.writeHead(200, headers);
   res.end(fs.readFileSync(full));
 });
 
@@ -35,7 +39,6 @@ async function run() {
   try {
     browser = await engine.launch(options);
     const context = await browser.newContext({viewport: {width: 390, height: 844}});
-    await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     await page.goto(url);
@@ -47,7 +50,7 @@ async function run() {
     assert.equal(reg.scope, url);
     assert.equal(reg.updateViaCache, 'none');
     const before = navigationCount;
-    await page.reload();
+    await page.goto(url + '?pwa=controlled');
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     assert.ok(navigationCount > before);
     assert.equal(await page.title(), 'Mariachi - Agenda de Reservas');
@@ -72,8 +75,10 @@ async function run() {
       event.prompt = async () => {window.promptInvocations++;};
       event.userChoice = Promise.resolve({outcome: 'accepted'});
       window.dispatchEvent(event);
+      const button = document.getElementById('pwaInstallButton');
+      if (document.getElementById('pwaInstall').hidden) throw Error('Install button hidden');
+      button.click();
     });
-    await page.getByRole('button', {name: 'Instalar aplicación'}).click();
     assert.equal(await page.evaluate(() => window.promptInvocations), 1);
     await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
     assert.equal(await page.locator('#pwaInstall').isVisible(), false);
@@ -81,11 +86,11 @@ async function run() {
     if (!isWebKit) {
       // Chromium provides reliable context-level network emulation for workers.
       await context.setOffline(true);
-      await page.reload();
+      await page.goto(url + '?pwa=offline');
       assert.match(await page.locator('h1').textContent(), /Sin conexión/);
       assert.equal(await page.locator('#tableBody').count(), 0);
       await context.setOffline(false);
-      await page.reload();
+      await page.goto(url + '?pwa=reconnected');
       assert.equal(await page.title(), 'Mariachi - Agenda de Reservas');
       assert.deepEqual(await page.evaluate(() => caches.keys()), []);
     }
