@@ -211,7 +211,7 @@ function showLoginForm() {
             <span>Contraseña</span>
             <input name="password" type="password" autocomplete="current-password" required>
           </label>
-          <button type="button" class="modal-btn-secondary" onclick="requestRecovery(this)">Olvidé mi contraseña</button>
+          <button type="button" class="modal-btn-secondary" onclick="showRecoveryRequest(this.form.elements.email.value)">Olvidé mi contraseña</button>
           <div class="form-error" id="formError" role="alert"></div>
           <div class="form-actions">
             <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
@@ -433,12 +433,45 @@ async function logout() {
   }
 }
 
-async function requestRecovery(button) {
-  const form = button.form;
+function showRecoveryRequest(address = '') {
+  const body = openModal('Recuperar contraseña');
+  body.innerHTML = `
+    <form class="event-form" novalidate>
+      <p class="form-help">Escribe el correo de tu cuenta para recibir un enlace de recuperación.</p>
+      <label class="form-field">
+        <span>Correo electrónico</span>
+        <input name="email" type="email" autocomplete="email" required>
+      </label>
+      <div class="form-help" role="status" aria-live="polite"></div>
+      <div class="form-actions">
+        <button type="button" class="modal-btn-secondary" onclick="showLoginForm()">Volver al inicio de sesión</button>
+        <button type="submit" class="modal-btn-primary">Enviar enlace</button>
+      </div>
+    </form>`;
+  const form = body.querySelector('form');
   const email = form.elements.email;
-  if (!email.reportValidity()) return;
-  const message = form.querySelector('#formError');
+  email.value = address;
+  form.onsubmit = event => {
+    event.preventDefault();
+    requestRecovery(form);
+  };
+  requestAnimationFrame(() => email.focus());
+}
+
+async function requestRecovery(form) {
+  const email = form.elements.email;
+  const button = form.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  const message = form.querySelector('[role="status"]');
+  message.className = 'form-error';
+  if (!email.checkValidity()) {
+    message.textContent = 'Ingresa un correo electrónico válido.';
+    email.focus();
+    return;
+  }
   button.disabled = true;
+  email.readOnly = true;
+  message.className = 'form-help';
   message.textContent = 'Solicitando enlace…';
   try {
     const {error} = await supabaseClient.auth.resetPasswordForEmail(email.value.trim(), {
@@ -446,9 +479,16 @@ async function requestRecovery(button) {
     });
     if (error) throw error;
     message.textContent = 'Si la cuenta existe, recibirás un enlace. Revisa también el correo no deseado.';
-  } catch {
-    message.textContent = 'No se pudo solicitar el enlace. Espera unos minutos e inténtalo de nuevo.';
+    button.hidden = true;
+  } catch (error) {
+    message.className = 'form-error';
+    message.textContent = error.status === 429
+      ? 'Se alcanzó el límite de solicitudes. Espera unos minutos antes de volver a intentarlo.'
+      : error.code === 'email_address_not_authorized'
+        ? 'El servicio de correo restringe los destinatarios. Contacta al administrador.'
+        : 'No se pudo solicitar el enlace. Inténtalo de nuevo o contacta al administrador.';
     button.disabled = false;
+    email.readOnly = false;
   }
 }
 
