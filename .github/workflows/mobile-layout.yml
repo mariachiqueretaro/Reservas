@@ -2,7 +2,7 @@ name: Responsive layout tests
 
 on:
   push:
-    branches: [mobile-layout-validation-20261224, retirar-avisos-20261224, guardado-atomico-20261225, notas-privadas-20261225, ocultar-notas-publicas-20261225]
+    branches: [mobile-layout-validation-20261224, retirar-avisos-20261224, guardado-atomico-20261225, notas-privadas-20261225, ocultar-notas-publicas-20261225, feature/pwa]
   workflow_dispatch:
   workflow_call:
 
@@ -27,6 +27,11 @@ jobs:
           SYSTEM_CHROME: '1'
           LAYOUT_ENGINE: chromium
         run: node tests/mobile-layout.cjs
+      - name: Verify PWA on Chromium
+        env:
+          SYSTEM_CHROME: '1'
+          LAYOUT_ENGINE: chromium
+        run: node tests/pwa-browser.cjs
   webkit:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -43,6 +48,10 @@ jobs:
         env:
           LAYOUT_ENGINE: webkit
         run: node tests/mobile-layout.cjs
+      - name: Verify PWA on WebKit
+        env:
+          LAYOUT_ENGINE: webkit
+        run: node tests/pwa-browser.cjs
 
   migration:
     runs-on: ubuntu-24.04

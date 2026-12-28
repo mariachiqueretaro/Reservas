@@ -116,7 +116,7 @@ async function run(engine, name) {
   const browser = await engine.launch(name === 'Chromium' && process.env.SYSTEM_CHROME ? {channel: 'chrome'} : {});
   try {
     const page = await browser.newPage({
-      viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
+      viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       deviceScaleFactor: 1, timezoneId: name === 'Chromium' ? 'UTC' : 'America/Bogota', reducedMotion: 'reduce'
     });
     const errors = [];

@@ -5,7 +5,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Mariachi - Agenda de Reservas</title>
-    <link rel="stylesheet" href="styles.css?v=20261228-components-1" />
+  <meta name="theme-color" content="#f5f7fa" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css?v=20261228-pwa-1" />
 
 </head>
 
@@ -29,6 +32,11 @@
         <button id="addEventButton" class="btn auth-button primary" type="button" disabled>＋ Agregar evento</button>
       </div>
     </header>
+
+    <section id="pwaInstall" class="pwa-install" aria-label="Instalación de la aplicación" hidden>
+      <button id="pwaInstallButton" class="btn" type="button">Instalar aplicación</button>
+      <p id="pwaInstallStatus" role="status" aria-live="polite" hidden></p>
+    </section>
 
     <!-- SELECTOR DE MESES -->
     <div class="month-nav" id="monthSelector"></div>
@@ -192,6 +200,7 @@
   <script src="js/agenda-data.js?v=20261227-history-1" defer></script>
   <script src="js/share-agenda.js?v=20261225-hide-notes-1" defer></script>
   <script src="app.js?v=20261227-cleanup-1" defer></script>
+  <script src="js/pwa.js?v=20261228-pwa-1" defer></script>
 </body>
 
 </html>
