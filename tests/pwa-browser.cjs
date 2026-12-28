@@ -46,7 +46,13 @@ async function run() {
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     await page.goto(url);
-    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
+    // The active worker can still be activating. Wait for both completed
+    // activation and clients.claim() to control this document before navigating.
+    await page.waitForFunction(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return registration?.active?.state === 'activated' &&
+        navigator.serviceWorker.controller?.state === 'activated';
+    });
     const reg = await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       return {scope: registration.scope, updateViaCache: registration.updateViaCache};
