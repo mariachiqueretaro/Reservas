@@ -37,7 +37,7 @@ function fixture(responses = [], metadata = []) {
     }
   };
   const ctx = vm.createContext({
-    console: {error() {}, log() {}}, window: {}, client, ui,
+    console: {error() {}, log() {}, warn() {}}, window: {}, client, ui,
     document: {
       addEventListener() {}, getElementById: node,
       createElement() {
@@ -83,10 +83,11 @@ function deferred() {
 }
 
 test('available months are deduplicated and invalid date strings are ignored', async () => {
-  const f = fixture([ok([{fecha:'2030-06-03'},{fecha:'2030-05-10'},{fecha:'2030-05-12'},{fecha:'bad'}])]);
+  const f = fixture([], [ok(['2030-06-03','2030-05-10','2030-05-12','bad'])]);
   await f.run('refreshAvailableMonths(false)');
   assert.deepEqual(json(f.run('Object.keys(SHEETS_CONFIG).sort()')), ['junio-2030','mayo-2030']);
-  assert.deepEqual(f.calls[0].operations,[['select','fecha'],['order','fecha'],['limit',10000]]);
+  assert.equal(f.calls[0].rpc, 'reservation_months');
+  assert.equal(f.calls.length, 1);
   assert.deepEqual(f.ui,['selector']);
 });
 
@@ -95,7 +96,7 @@ test('an empty or failed month lookup does not select a nonexistent month', asyn
   await empty.run('refreshAvailableMonths()');
   assert.equal(empty.run('monthSelected'),false);
   assert.deepEqual(json(empty.ui),['selector','hide',['info','No hay reservas registradas.']]);
-  const failed = fixture([{data:null,error:new Error('offline')}]);
+  const failed = fixture([{data:null,error:new Error('offline')}], [{data:null,error:{code:'PGRST202'}}]);
   await assert.rejects(failed.run('refreshAvailableMonths()'),/offline/);
 });
 
@@ -213,11 +214,11 @@ test('profile requests use the current user filter and reject a mismatched sessi
   const result=await f.run('fetchEventsCreatedBy("member")');
   assert.equal(result.length,1000);
   assert.deepEqual(operation(f.calls[0],'eq'),['eq','created_by','member']);
-  assert.equal(operation(f.calls[0],'select')[1],f.run('PUBLIC_EVENT_COLUMNS'));
+  assert.equal(operation(f.calls[0],'select')[1],'id,fecha,hora,lugar,encargado');
   assert.deepEqual(operation(f.calls[1],'range'),['range',1000,1999]);
   f.run('currentUser={id:"admin"}; isEventAdmin=true');
   await f.run('fetchEventsCreatedBy("admin")');
-  assert.equal(operation(f.calls[2],'select')[1],f.run('PUBLIC_EVENT_COLUMNS'));
+  assert.equal(operation(f.calls[2],'select')[1],'id,fecha,hora,lugar,encargado');
   assert.deepEqual(operation(f.calls[2],'eq'),['eq','created_by','admin']);
 });
 
@@ -233,7 +234,7 @@ test('admin utilities query all reservations with minimal financial fields and s
   const result=await f.run('fetchAdminUtilityEvents("admin",0)');
   assert.equal(result.length,1001);
   assert.equal(operation(f.calls[0],'select')[1],
-    'id,fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)');
+    'fecha,hora,encargado,pago,pago_musico,num_musicos,trans_pago,event_private_details(valor_evento,abono_cliente,valor_cobrar_cliente,pago_sonido,gasto_extra)');
   assert.ok(!operation(f.calls[0],'eq'));
   assert.deepEqual(json(f.calls[0].operations.filter(op=>op[0]==='order')),
     [['order','fecha',{ascending:true}],['order','hora',{ascending:true}],['order','id',{ascending:true}]]);
