@@ -3456,6 +3456,11 @@
     }
 
     /* Etiquetas de encargado: dimensiones fijas, independientes del nombre. */
+    :root {
+      --manager-badge-width: 96px;
+      --manager-badge-height: 24px;
+    }
+
     :is(#eventsTable, .historico-table) :is(td, th):nth-child(5) {
       text-align: center;
     }
@@ -3464,14 +3469,14 @@
     .upcoming-person .badge-person {
       display: inline-block;
       box-sizing: border-box;
-      width: 96px;
-      min-width: 96px;
-      max-width: 96px;
-      height: 24px;
-      min-height: 24px;
-      max-height: 24px;
+      width: var(--manager-badge-width);
+      min-width: var(--manager-badge-width);
+      max-width: var(--manager-badge-width);
+      height: var(--manager-badge-height);
+      min-height: var(--manager-badge-height);
+      max-height: var(--manager-badge-height);
       padding: 0 4px;
-      line-height: 24px;
+      line-height: var(--manager-badge-height);
       vertical-align: middle;
       text-align: center;
       border-radius: 5px;
@@ -3484,30 +3489,18 @@
     }
 
     @media (max-width: 1024px) {
+      :root { --manager-badge-width: 78px; }
       :is(#eventsTable, .historico-table) td .badge-person,
-    .upcoming-person .badge-person {
-        width: 78px;
-        min-width: 78px;
-        max-width: 78px;
+      .upcoming-person .badge-person {
         font-size: .74rem;
       }
     }
 
     /* La última columna de próximas fechas no depende del contenido. */
     .upcoming-event {
-      grid-template-columns: max-content minmax(0, 1fr) 96px;
+      grid-template-columns: max-content minmax(0, 1fr) var(--manager-badge-width);
     }
 
     .upcoming-person .badge-person {
-      flex: 0 0 96px;
-    }
-
-    @media (max-width: 1024px) {
-      .upcoming-event {
-        grid-template-columns: max-content minmax(0, 1fr) 78px;
-      }
-
-      .upcoming-person .badge-person {
-        flex-basis: 78px;
-      }
+      flex: 0 0 var(--manager-badge-width);
     }
