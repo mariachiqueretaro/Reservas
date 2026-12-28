@@ -41,8 +41,8 @@ begin
     or not exists (select 1 from public.event_private_details where event_id='10000000-0000-0000-0000-000000000001' and notas=E'Original\nAviso migrado' and owner_id is null)
     or not exists (select 1 from public.event_private_details where event_id='10000000-0000-0000-0000-000000000002' and notas='Nota anterior' and valor_evento=400000 and pago_sonido=20000)
     or has_table_privilege('anon','public.event_private_details','select')
-    or has_function_privilege('anon','public.save_reservation_atomic(uuid,jsonb,jsonb)','execute')
-    or not has_function_privilege('authenticated','public.save_reservation_atomic(uuid,jsonb,jsonb)','execute') then
+    or has_function_privilege('anon','public.write_reservation(uuid,bigint,jsonb,jsonb,boolean)','execute')
+    or not has_function_privilege('authenticated','public.write_reservation(uuid,bigint,jsonb,jsonb,boolean)','execute') then
     raise exception 'No se conservaron históricos, notas, detalles o permisos';
   end if;
 end;
@@ -79,11 +79,11 @@ begin
     raise exception 'El propietario no puede ver su nota histórica o ve una nota ajena';
   end if;
   begin
-    perform public.save_reservation_atomic(null,e || '{"notas":"cliente antiguo"}',d);
+    perform public.write_reservation(null,null,e || '{"notas":"cliente antiguo"}',d);
     raise exception 'Se aceptó un cliente antiguo';
   exception when invalid_parameter_value then null;
   end;
-  saved := public.save_reservation_atomic(null, e, d);
+  saved := public.write_reservation(null,null, e, d);
   if not exists (select 1 from public.events where id=saved and created_by=auth.uid()
       and num_musicos=6 and pago_musico=70000 and pago=70000 and trans_pago=0)
     or not exists (select 1 from public.event_private_details where event_id=saved and owner_id=auth.uid()
@@ -94,7 +94,7 @@ begin
   -- Fallo real en la segunda escritura: el CHECK de contacto obliga a revertir
   -- el INSERT o UPDATE anterior en public.events.
   begin
-    perform public.save_reservation_atomic(null, e || '{"fecha":"2099-01-11","lugar":"Debe revertirse"}',
+    perform public.write_reservation(null,null, e || '{"fecha":"2099-01-11","lugar":"Debe revertirse"}',
       d || jsonb_build_object('cliente_contacto',repeat('x',181)));
     raise exception 'Se esperaba fallo de datos privados al crear';
   exception when check_violation then null;
@@ -104,7 +104,7 @@ begin
   end if;
 
   begin
-    perform public.save_reservation_atomic(saved, e || '{"lugar":"No debe cambiar","num_musicos":8}',
+    perform public.write_reservation(saved,(select revision from public.events where id=saved), e || '{"lugar":"No debe cambiar","num_musicos":8}',
       d || jsonb_build_object('cliente_contacto',repeat('x',181)));
     raise exception 'Se esperaba fallo de datos privados al editar';
   exception when check_violation then null;
@@ -114,9 +114,15 @@ begin
     raise exception 'Fallo de reversión de una edición';
   end if;
 
+  begin
+    perform public.write_reservation(saved,0,e,d);
+    raise exception 'Se aceptó una revisión obsoleta';
+  exception when sqlstate 'PT409' then null;
+  end;
+
   -- Edición posterior: completar y borrar datos opcionales de forma explícita.
-  perform public.save_reservation_atomic(saved, e, d || '{"valor_evento":650000,"cliente_contacto":"Ficticio"}');
-  perform public.save_reservation_atomic(saved, e, '{"pago_sonido":12000,"cliente_contacto":null}');
+  perform public.write_reservation(saved,(select revision from public.events where id=saved), e, d || '{"valor_evento":650000,"cliente_contacto":"Ficticio"}');
+  perform public.write_reservation(saved,(select revision from public.events where id=saved), e, '{"pago_sonido":12000,"cliente_contacto":null}');
   if not exists (select 1 from public.event_private_details where event_id=saved
       and valor_evento=650000 and cliente_contacto is null and pago_sonido=12000 and notas='Original') then
     raise exception 'No se conservaron los datos opcionales omitidos';
@@ -124,33 +130,33 @@ begin
 
   foreach field in array array['fecha','hora','lugar','encargado','pago_musico','num_musicos','trans_pago'] loop
     begin
-      perform public.save_reservation_atomic(null, e-field, d);
+      perform public.write_reservation(null,null, e-field, d);
       raise exception 'Se aceptó un campo obligatorio ausente: %', field;
     exception when invalid_parameter_value then null;
     end;
   end loop;
   begin
-    perform public.save_reservation_atomic(null, e, '{}');
+    perform public.write_reservation(null,null, e, '{}');
     raise exception 'Se aceptó sonido ausente';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.save_reservation_atomic(null, e || '{"num_musicos":0}', d);
+    perform public.write_reservation(null,null, e || '{"num_musicos":0}', d);
     raise exception 'Se aceptaron cero músicos';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.save_reservation_atomic(null, e || '{"num_musicos":1.5}', d);
+    perform public.write_reservation(null,null, e || '{"num_musicos":1.5}', d);
     raise exception 'Se aceptaron músicos fraccionarios';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.save_reservation_atomic(null, e || '{"trans_pago":-1}', d);
+    perform public.write_reservation(null,null, e || '{"trans_pago":-1}', d);
     raise exception 'Se aceptó transporte negativo';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.save_reservation_atomic(null, e || '{"hora":"19:15"}', d);
+    perform public.write_reservation(null,null, e || '{"hora":"19:15"}', d);
     raise exception 'Se aceptó un conflicto de horario' using errcode='XX000';
   exception when raise_exception then null;
   end;
@@ -168,12 +174,15 @@ begin
     raise exception 'Se vulneró la lectura pública o privada';
   end if;
   begin
-    perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0,"notas":"No autorizado"}');
+    perform public.write_reservation(saved,(select revision from public.events where id=saved),e,'{"pago_sonido":0,"notas":"No autorizado"}');
     raise exception 'Un miembro modificó una reserva ajena';
+  exception when insufficient_privilege or sqlstate 'PT409' then null;
+  end;
+  begin
+    update public.event_private_details set notas='No autorizado' where event_id=saved;
+    raise exception 'Un miembro pudo ejecutar una escritura directa';
   exception when insufficient_privilege then null;
   end;
-  update public.event_private_details set notas='No autorizado' where event_id=saved;
-  if found then raise exception 'Un miembro modificó notas directamente'; end if;
   begin
     insert into public.event_private_details(event_id,owner_id,notas)
     values ('10000000-0000-0000-0000-000000000003',auth.uid(),'No autorizado');
@@ -190,7 +199,7 @@ declare
   saved uuid := (select id from public.events where lugar='Prueba básica');
   e jsonb := '{"fecha":"2099-01-10","hora":"19:00","lugar":"Editada por admin","encargado":"Prueba","pago_musico":70000,"num_musicos":7,"trans_pago":0}';
 begin
-  perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0}');
+  perform public.write_reservation(saved,(select revision from public.events where id=saved),e,'{"pago_sonido":0}');
   if not exists (select 1 from public.events where id=saved and lugar='Editada por admin'
       and created_by='00000000-0000-0000-0000-000000000001')
     or not exists (select 1 from public.event_private_details where event_id=saved
@@ -200,7 +209,7 @@ begin
   if not exists (select 1 from public.event_private_details where notas=E'Original\nAviso migrado') then
     raise exception 'El administrador no puede leer notas sin creador';
   end if;
-  perform public.save_reservation_atomic(saved,e,'{"pago_sonido":0,"notas":"Editada por admin"}');
+  perform public.write_reservation(saved,(select revision from public.events where id=saved),e,'{"pago_sonido":0,"notas":"Editada por admin"}');
   if not exists (select 1 from public.event_private_details where event_id=saved and notas='Editada por admin') then
     raise exception 'El administrador no puede editar notas';
   end if;
@@ -212,7 +221,7 @@ do $$
 begin
   if exists (select 1 from public.event_private_details) then raise exception 'Una contraseña temporal permite leer notas'; end if;
   begin
-    perform public.save_reservation_atomic(null,'{}','{}');
+    perform public.write_reservation(null,null,'{}','{}');
     raise exception 'Una cuenta con contraseña temporal pudo escribir';
   exception when insufficient_privilege then null;
   end;
