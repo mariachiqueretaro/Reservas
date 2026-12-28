@@ -72,7 +72,7 @@ export function createClient() {
       };
       return q;
     },
-    rpc: async () => ({data: [], error: null})
+    rpc: async (name) => ({data: name === 'reservation_months' ? [...new Set(rows.map(row => row.fecha.slice(0, 7) + '-01'))].sort() : [], error: null})
   };
 }
 `;
