@@ -2796,9 +2796,7 @@
       .historico-table td {
         padding: 6px 4px;
       }
-    }
 
-    @media (max-width: 480px) {
       .form-grid {
         grid-template-columns: 1fr;
       }
