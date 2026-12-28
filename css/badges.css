@@ -1,0 +1,52 @@
+    /* ===== BADGES UNIFORMES ===== */
+    .badge-person {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 110px;
+      max-width: 100%;
+      text-align: center;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      transition: var(--transition);
+    }
+
+    .badge-person:hover {
+      transform: scale(1.05);
+    }
+
+    .badge-tatan {
+      background: #2c912c;
+      color: white;
+    }
+
+    .badge-cacho {
+      background: #ce843b;
+      color: white;
+    }
+
+    .badge-default {
+      background: #1976d2;
+      color: white;
+    }
+
+    .badge-andres {
+      background: #44311b;
+      color: white;
+    }
+
+    .badge-alqui {
+      background: #2d4e56;
+      color: white;
+    }
+
+    .badge-ricardo {
+      background: #CDDC39;
+      color: rgba(0, 0, 0, 0.87);
+    }
+

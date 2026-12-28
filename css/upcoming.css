@@ -1,0 +1,169 @@
+    /* ===== PRÓXIMOS 3 DÍAS ===== */
+    .overview-details,
+    .upcoming-section,
+    .reservations-details {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--border-section-accent);
+    }
+
+    .overview-details > summary,
+    .upcoming-section > summary,
+    .reservations-details > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      color: var(--text-primary);
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .overview-details > summary::-webkit-details-marker,
+    .upcoming-section > summary::-webkit-details-marker,
+    .reservations-details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .overview-details > summary::after,
+    .upcoming-section > summary::after,
+    .reservations-details > summary::after {
+      content: '+';
+      color: var(--primary);
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .overview-details[open] > summary::after,
+    .upcoming-section[open] > summary::after,
+    .reservations-details[open] > summary::after {
+      content: '−';
+    }
+
+    .overview-details > summary:focus-visible,
+    .upcoming-section > summary:focus-visible,
+    .reservations-details > summary:focus-visible {
+      outline: 2px solid var(--border-input-focus);
+      outline-offset: -2px;
+    }
+
+    .upcoming-section.hidden {
+      display: none;
+    }
+
+    .upcoming-header {
+      margin-bottom: 0;
+    }
+
+    .upcoming-header .date-range {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      background: var(--bg-body);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .upcoming-section[open] .upcoming-header {
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .upcoming-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      padding: 0 16px 16px;
+    }
+
+    .upcoming-card {
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border-card);
+      transition: var(--transition);
+    }
+
+    .upcoming-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+      border-color: var(--border-card-hover);
+    }
+
+    .upcoming-card.today {
+      border: 2px solid var(--orange);
+    }
+
+    .upcoming-card-header {
+      padding: 10px 12px;
+      color: white;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      background: var(--red);
+    }
+
+    .upcoming-card.today .upcoming-card-header {
+      background: var(--orange);
+    }
+
+    .upcoming-card.saturday .upcoming-card-header {
+      background: var(--warning);
+    }
+
+    .upcoming-card.friday .upcoming-card-header {
+      background: var(--teal);
+    }
+
+    .upcoming-card-body {
+      padding: 12px;
+      background: white;
+    }
+
+    /* Una sola fila por reserva: hora, lugar y encargado. */
+    .upcoming-event {
+      display: grid;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .upcoming-event:last-child {
+      border-bottom: none;
+    }
+
+    .upcoming-time {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 1rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .upcoming-place {
+      color: var(--text-secondary);
+      display: block;
+      font-size: 0.9rem;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .upcoming-person {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      min-width: 0;
+    }
+

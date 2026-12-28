@@ -1,0 +1,228 @@
+    /* ===== TABLA HISTÓRICO ===== */
+    .historico-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: calc(1100px - var(--history-notes-width, 0px));
+      background: var(--bg-card);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border-card);
+    }
+
+    .historico-table[data-notes-visible="false"] { --history-notes-width: 145px; }
+
+    .historico-table thead {
+      background: var(--border-table-header);
+      color: white;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .historico-table th {
+      padding: 12px 8px;
+      text-align: left;
+      font-weight: 600;
+      white-space: nowrap;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .historico-table th:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .historico-table tbody tr {
+      border-bottom: 1px solid var(--border-table-row);
+      transition: var(--transition);
+      background: white;
+    }
+
+    .historico-table tbody tr:hover {
+      background-color: var(--primary-light);
+      transform: translateX(4px);
+      border-left: 3px solid var(--border-card-hover);
+    }
+
+    .historico-table td {
+      padding: 10px 8px;
+      vertical-align: middle;
+      font-size: 0.85rem;
+    }
+
+    /* Colores específicos para histórico */
+    .historico-table .table-money.paid {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .historico-table .badge-confirmed {
+      background: var(--accent-success);
+      color: white;
+      animation: none;
+    }
+
+    /* Responsive para histórico */
+    @media (max-width: 1024px) {
+      .historico-table[data-notes-visible="false"] { --history-notes-width: 110px; }
+      .historico-table {
+        font-size: 0.8rem;
+        min-width: calc(900px - var(--history-notes-width, 0px));
+      }
+
+      .historico-table th,
+      .historico-table td {
+        padding: 8px 6px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .historico-table {
+        font-size: 0.75rem;
+        min-width: calc(750px - var(--history-notes-width, 0px));
+      }
+
+      .historico-table th,
+      .historico-table td {
+        padding: 7px 5px;
+      }
+
+      .historico-table .table-money {
+        font-size: 0.8rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .historico-table {
+        font-size: 0.7rem;
+        min-width: calc(650px - var(--history-notes-width, 0px));
+      }
+
+      .historico-table th,
+      .historico-table td {
+        padding: 6px 4px;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .form-field-wide {
+        grid-column: auto;
+      }
+    }
+
+    .form-field input[aria-invalid="true"],
+    .form-field textarea[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+
+    .form-error:not(:empty) {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-light);
+    }
+
+    @media (max-width: 600px) {
+      .modal.share-preview-modal,
+      .modal.profile-modal {
+        padding: 0;
+        align-items: stretch;
+      }
+
+      .modal.share-preview-modal .modal-content,
+      .modal.profile-modal .modal-content {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        max-height: 100%;
+        max-height: 100dvh;
+        border: 0;
+        border-radius: 0;
+      }
+
+      .modal.share-preview-modal .modal-header,
+      .modal.profile-modal .modal-header {
+        padding-top: max(12px, env(safe-area-inset-top));
+      }
+
+      .modal.share-preview-modal .modal-body,
+      .modal.profile-modal .modal-body {
+        padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+      }
+
+      .share-preview textarea {
+        min-height: 35vh;
+        font-size: 16px;
+      }
+
+      .share-actions > * {
+        min-height: 48px;
+      }
+
+      .modal.reservation-form-modal {
+        padding: 0;
+        align-items: stretch;
+      }
+
+      .modal.reservation-form-modal .modal-content {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        max-height: 100%;
+        max-height: 100dvh;
+        border: 0;
+        border-radius: 0;
+      }
+
+      .modal.reservation-form-modal .modal-header {
+        padding-top: max(12px, env(safe-area-inset-top));
+      }
+
+      .modal.reservation-form-modal .modal-body {
+        padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+      }
+
+      .reservation-form-modal .event-form {
+        gap: 18px;
+      }
+
+      .reservation-form-modal .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+      }
+
+      .reservation-form-modal .form-field-wide {
+        grid-column: auto;
+      }
+
+      .reservation-form-modal .form-field {
+        font-size: 0.9rem;
+        gap: 7px;
+      }
+
+      .reservation-form-modal .form-field input,
+      .reservation-form-modal .form-field textarea {
+        min-height: 48px;
+        padding: 11px 12px;
+        font-size: 16px;
+      }
+
+      .reservation-form-modal .form-field textarea {
+        min-height: 96px;
+      }
+
+      .reservation-form-modal .event-form .form-actions {
+        position: sticky;
+        bottom: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 12px 0 max(8px, env(safe-area-inset-bottom));
+        background: white;
+        z-index: 1;
+      }
+
+    }
+

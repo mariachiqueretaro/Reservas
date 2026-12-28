@@ -68,8 +68,10 @@ function fixture() {
 
 test('rotating banner markup, styles, scripts and storage references are absent', () => {
   const html = read('index.html');
-  for (const file of ['index.html', 'styles.css', ...scripts]) assert.doesNotMatch(read(file), removed, file);
-  for (const file of ['index.html', 'styles.css', ...scripts]) assert.doesNotMatch(read(file), /\bavisos?\b|_hasAviso|has-aviso|reservation-col-notice/i, file);
+  const cssFiles = [...read('styles.css').matchAll(/@import url\("(css\/[^?" ]+)\?v=[^"]+"\);/g)].map(match => match[1]);
+  assert.ok(cssFiles.length > 0);
+  for (const file of ['index.html', 'styles.css', ...cssFiles, ...scripts]) assert.doesNotMatch(read(file), removed, file);
+  for (const file of ['index.html', 'styles.css', ...cssFiles, ...scripts]) assert.doesNotMatch(read(file), /\bavisos?\b|_hasAviso|has-aviso|reservation-col-notice/i, file);
   assert.match(read('js/reservations.js'), /name="notas"/);
   assert.match(html, /href="styles\.css\?v=[^"]+"/);
   assert.match(html, /src="app\.js\?v=[^"]+"/);

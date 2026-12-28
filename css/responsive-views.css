@@ -1,0 +1,400 @@
+    /* ===== DISEÑO RESPONSIVO DE VISTAS ===== */
+    .mobile-table-hint {
+      display: none;
+    }
+
+    .table-responsive {
+      max-width: 100%;
+      overscroll-behavior-x: contain;
+    }
+
+    .profile-panel,
+    .profile-utility,
+    .profile-utility-manager,
+    .profile-summary-card,
+    .profile-event-card,
+    .stats-metrics-grid > *,
+    .stats-analysis-grid > *,
+    .stats-indicators-grid > *,
+    .calendar-event-details > * {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-utility-grid .profile-summary-card strong {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-metrics-grid,
+    .stats-analysis-grid,
+    .stats-indicators-grid {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    }
+
+    .stats-compact-grid {
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stats-analysis-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 16px;
+    }
+
+    .stats-indicators-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 0;
+    }
+
+    .stats-indicators-grid > :last-child {
+      grid-column: 1 / -1;
+    }
+
+    .modal-notes {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .stats-manager-row,
+    .stats-distribution-row {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+      overflow-wrap: anywhere;
+    }
+
+    .stats-distribution-row {
+      align-items: center;
+      font-size: 0.8rem;
+      margin-bottom: 2px;
+    }
+
+    .calendar-event-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      cursor: pointer;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .calendar-event-card:hover {
+      box-shadow: var(--shadow-hover);
+    }
+
+    .calendar-event-heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .calendar-event-details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .calendar-event-place {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    .weekly-earnings-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .weekly-earnings-period,
+    .weekly-earnings-value {
+      min-width: 110px;
+      display: flex;
+      flex-direction: column;
+      overflow-wrap: anywhere;
+    }
+
+    .weekly-earnings-value {
+      min-width: 130px;
+      text-align: right;
+      align-items: flex-end;
+    }
+
+    .weekly-earnings-bar {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-body);
+      border-radius: 8px;
+      height: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+
+    @media (max-width: 768px) {
+      .header-actions {
+        max-width: 100%;
+        justify-content: center;
+      }
+
+      .month-picker-summary {
+        min-width: 0;
+        min-height: 44px;
+        gap: 6px;
+      }
+
+      .month-picker-current {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .search-box input,
+      .form-field input,
+      .form-field textarea,
+      .share-preview textarea {
+        font-size: 16px;
+        min-width: 0;
+      }
+
+      .mobile-table-hint {
+        display: block;
+        color: var(--text-secondary);
+        font-size: 0.78rem;
+        margin: 0 0 8px;
+      }
+
+      .table-responsive::after {
+        display: none;
+      }
+
+      .calendar-day {
+        min-width: 0;
+      }
+
+      .legend-item,
+      .event-detail,
+      .resume-card-value,
+      .modal-badge,
+      .badge-person,
+      .day-event-badge {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .badge-person,
+      .modal-badge {
+        white-space: normal;
+      }
+
+      .modal {
+        height: 100vh;
+        height: 100dvh;
+      }
+
+      .modal-content {
+        max-height: min(90vh, 100%);
+        max-height: min(90dvh, 100%);
+        min-width: 0;
+      }
+
+      .modal-header h3 {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .day-panel.active {
+        max-height: none;
+      }
+
+      .weekly-earnings-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 6px 10px;
+      }
+
+      .weekly-earnings-period,
+      .weekly-earnings-value {
+        min-width: 0;
+      }
+
+      .weekly-earnings-bar {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .stats-analysis-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .calendar-event-details {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .day-event-item {
+        flex-wrap: wrap;
+      }
+
+      .day-event-place {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        flex-basis: 120px;
+      }
+
+      .day-event-badge {
+        max-width: 100%;
+      }
+
+    }
+
+    @media (max-width: 480px) {
+      .header-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      .auth-status {
+        display: block;
+        grid-column: 1 / -1;
+        max-width: none;
+        overflow-wrap: anywhere;
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+      }
+
+      .header-title h1 {
+        flex-wrap: wrap;
+      }
+
+      .header-info {
+        max-width: 128px;
+      }
+
+      .month-picker-hint {
+        white-space: nowrap;
+      }
+
+      .calendar-grid {
+        gap: 3px;
+      }
+
+      .calendar-weekday {
+        padding: 6px 0;
+        letter-spacing: 0;
+      }
+
+      .calendar-day {
+        aspect-ratio: auto;
+        min-height: 52px;
+        padding: 3px 1px;
+        gap: 2px;
+      }
+
+      .calendar-day-number {
+        margin-bottom: 0;
+      }
+
+      .day-events-indicator {
+        gap: 3px;
+        margin-top: 0;
+      }
+
+      .event-dot {
+        width: 6px;
+        height: 6px;
+      }
+
+      .event-count-badge {
+        position: static;
+        order: 3;
+        min-width: 0;
+        line-height: 1.2;
+      }
+
+      .profile-utility-grid,
+      .stats-metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .profile-utility-grid > :last-child {
+        grid-column: 1 / -1;
+        background: var(--primary-light);
+      }
+
+      .profile-summary-card {
+        padding: 10px 8px;
+      }
+
+      .profile-summary-card strong {
+        font-size: 1.1rem;
+      }
+
+      .profile-utility-grid .profile-summary-card strong {
+        font-size: 1rem;
+      }
+
+      .table-responsive th,
+      .table-responsive td {
+        font-size: 0.8rem;
+      }
+
+      .stats-manager-row > span:last-child {
+        text-align: right;
+        margin-left: auto;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .month-picker-hint {
+        display: none;
+      }
+    }
+
+    @media (hover: none) {
+      .upcoming-card:hover,
+      .badge-person:hover,
+      .resume-card:hover,
+      .day-event-item:hover,
+      .historico-table tbody tr:hover,
+      .months-grid .btn:hover:not(.active) {
+        transform: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tab-content,
+      .modal.active,
+      .modal-content,
+      .calendar-day.today {
+        animation: none;
+      }
+    }
+
+.reservation-audit { margin: 1rem 0; padding: 1rem; border: 1px solid #94a3b855; border-radius: 12px; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.5; }
+.reservation-audit h4 { margin: 0 0 .65rem; font-size: 1rem; }
+.audit-entry { padding: .75rem 0; border-top: 1px solid #94a3b855; }
+.audit-field { margin-top: .5rem; padding-left: .75rem; border-left: 3px solid #3986ce; white-space: pre-wrap; }
+.reservation-audit button { margin: .5rem 0; }
+
+.profile-recovery { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.profile-recovery .form-help { margin:0; flex:1 1 200px; }
+.recycle-panel [data-bin-list] { display:grid; gap:14px; overflow-wrap:anywhere; min-width:0; }
+.recycle-panel .profile-event-card { min-width:0; }
+.recycle-panel [hidden], .recycle-panel [role="status"]:empty { display:none; }
+.recycle-panel .form-help { line-height:1.5; }
+.event-detail-actions { flex-wrap:wrap; }
+

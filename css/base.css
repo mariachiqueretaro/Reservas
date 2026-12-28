@@ -1,0 +1,72 @@
+:root {
+      --bg-body: #f5f7fa;
+      --bg-card: #ffffff;
+      --text-primary: #2c3e50;
+      --text-secondary: #546e7a;
+      --text-muted: #90a4ae;
+      --primary: #1976d2;
+      --primary-light: #e3f2fd;
+      --primary-dark: #1565c0;
+      --success: #2e7d32;
+      --success-light: #e8f5e9;
+      --warning: #ed6c02;
+      --warning-light: #fff3e0;
+      --danger: #d32f2f;
+      --danger-light: #ffebee;
+      --purple: #7b1fa2;
+      --purple-light: #f3e5f5;
+      --red: #f13b3b;
+      --orange: #f57c00;
+      --orange-light: #ffe0b2;
+      --teal: #00897b;
+      --teal-light: #e0f2f1;
+      --border: #e0e0e0;
+      --border-light: #f0f0f0;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.12);
+      --shadow-soft: 0 1px 4px rgba(0, 0, 0, 0.05);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-lg: 16px;
+      --modal-header-bg: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+      --modal-date-bg: #e3f2fd;
+      --transition: all 0.25s ease;
+
+      /* ===== NUEVAS VARIABLES PARA UNIFICACIÓN DE BORDES ===== */
+      --border-table-header: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+      --border-table-row: var(--border);
+      --border-section-accent: var(--primary);
+      --border-card: var(--border);
+      --border-card-hover: var(--primary);
+      --border-input-focus: var(--primary);
+      --border-modal: var(--border);
+
+      /* Colores de acento secundarios para estados */
+      --accent-success: var(--success);
+      --accent-warning: var(--warning);
+      --accent-danger: var(--danger);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-primary);
+      line-height: 1.6;
+      font-size: 14px;
+      padding: 0;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+

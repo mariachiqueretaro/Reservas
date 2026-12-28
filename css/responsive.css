@@ -1,0 +1,666 @@
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 1024px) {
+      .container {
+        padding: 12px;
+      }
+
+      .upcoming-cards {
+        grid-template-columns: 1fr;
+      }
+
+      .search-container {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .resume-cards {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .stats-icons {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      table {
+        font-size: 0.8rem;
+      }
+
+      th,
+      td {
+        padding: 8px 6px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      body {
+        font-size: 15px;
+      }
+
+      .container {
+        padding: 8px;
+      }
+
+      header {
+        flex-direction: column;
+        text-align: center;
+        padding: 14px 16px;
+      }
+
+      .header-title h1 {
+        font-size: 1.3rem;
+      }
+
+      .header-title p {
+        font-size: 0.8rem;
+      }
+
+      .header-info {
+        text-align: center;
+        font-size: 0.75rem;
+      }
+
+      .month-nav {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+
+      .upcoming-header .date-range {
+        font-size: 0.75rem;
+        padding: 3px 8px;
+      }
+
+      .upcoming-card-header {
+        padding: 9px 10px;
+        font-size: 0.85rem;
+      }
+
+      .upcoming-card-body {
+        padding: 10px;
+      }
+
+      .upcoming-event {
+        gap: 5px;
+        padding: 7px 0;
+      }
+
+      .upcoming-time {
+        font-size: 0.9rem;
+      }
+
+      .upcoming-place {
+        font-size: 0.85rem;
+      }
+
+      .badge-person {
+        min-width: 100px;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        gap: 4px;
+      }
+
+      .stats-icons {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+
+      .stats-icons span {
+        padding: 7px 10px;
+        justify-content: flex-start;
+      }
+
+      .stats-icons .value {
+        font-size: 0.95rem;
+      }
+
+      .stats-icons .label {
+        font-size: 0.7rem;
+      }
+
+      .tabs-nav {
+        padding: 8px 10px;
+        gap: 5px;
+      }
+
+      .search-container {
+        padding: 10px 14px;
+      }
+
+      .search-box input {
+        padding: 9px 12px;
+        font-size: 0.9rem;
+        min-height: 44px;
+      }
+
+      .table-section {
+        padding: 14px;
+      }
+
+      .table-header h2 {
+        font-size: 1.1rem;
+      }
+
+      table {
+        font-size: 0.78rem;
+        min-width: 750px;
+      }
+
+      th,
+      td {
+        padding: 7px 5px;
+        font-size: 0.78rem;
+      }
+
+      th {
+        font-size: 0.75rem;
+        padding: 9px 6px;
+      }
+
+      .badge-status {
+        padding: 3px 8px;
+        font-size: 0.7rem;
+      }
+
+      .table-money {
+        font-size: 0.8rem;
+      }
+
+      .month-resume {
+        padding: 16px;
+      }
+
+      .month-resume-header {
+        font-size: 1rem;
+        margin-bottom: 14px;
+      }
+
+      .resume-cards {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .resume-card {
+        padding: 14px 10px;
+      }
+
+      .resume-card-value {
+        font-size: 1.6rem;
+      }
+
+      .resume-card-label {
+        font-size: 0.75rem;
+      }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      .modal {
+        padding: 10px;
+        align-items: flex-end;
+      }
+
+      .modal-content {
+        max-height: 90vh;
+        border-radius: 16px 16px 0 0;
+        margin-bottom: 0;
+      }
+
+      .modal-header {
+        padding: 14px 18px;
+        border-radius: 16px 16px 0 0;
+      }
+
+      .modal-header h3 {
+        font-size: 1.1rem;
+      }
+
+      .modal-body {
+        padding: 16px 18px;
+      }
+
+      .modal-date-section {
+        padding: 12px 14px;
+        margin-bottom: 16px;
+      }
+
+      .modal-date-main {
+        font-size: 1rem;
+        gap: 6px;
+      }
+
+      .modal-date-time {
+        font-size: 0.9rem;
+      }
+
+      .modal-row {
+        padding: 12px 0;
+        gap: 12px;
+      }
+
+      .modal-icon {
+        width: 38px;
+        height: 38px;
+        font-size: 1.2rem;
+      }
+
+      .modal-label {
+        font-size: 0.75rem;
+      }
+
+      .modal-value {
+        font-size: 0.95rem;
+      }
+
+      .modal-badge {
+        padding: 4px 10px;
+        font-size: 0.8rem;
+        margin-left: 6px;
+      }
+
+
+
+      .loading,
+      .error,
+      .no-results {
+        padding: 24px 16px;
+        font-size: 0.9rem;
+      }
+
+      .error {
+        padding: 14px;
+        font-size: 0.85rem;
+      }
+
+      .historical-month-notice {
+        padding: 10px 12px;
+        font-size: 0.85rem;
+        gap: 6px;
+      }
+
+      .event-row-body {
+        grid-template-columns: 1fr;
+      }
+
+      .calendar-container {
+        padding: 12px;
+      }
+
+      .calendar-header {
+        padding: 4px 4px 12px;
+      }
+
+      .calendar-title {
+        font-size: 1.1rem;
+      }
+
+      .calendar-weekday {
+        font-size: 0.7rem;
+        padding: 6px 2px;
+      }
+
+      .calendar-day {
+        min-height: 45px;
+        padding: 3px;
+      }
+
+      .calendar-day-number {
+        font-size: 0.8rem;
+      }
+
+      .calendar-day.today .calendar-day-number {
+        width: 22px;
+        height: 22px;
+        font-size: 0.7rem;
+      }
+
+      .event-dot {
+        width: 7px;
+        height: 7px;
+      }
+
+      .event-count-badge {
+        font-size: 0.6rem;
+        padding: 1px 4px;
+        min-width: 16px;
+        top: 2px;
+        right: 2px;
+      }
+
+      .day-panel {
+        margin-top: 10px;
+      }
+
+      .day-panel.active {
+        padding: 10px;
+      }
+
+      .day-panel-header {
+        padding-bottom: 6px;
+        margin-bottom: 6px;
+      }
+
+      .day-panel-title {
+        font-size: 0.9rem;
+      }
+
+      .day-event-item {
+        padding: 8px;
+        gap: 8px;
+      }
+
+      .day-event-time {
+        font-size: 0.85rem;
+        min-width: 50px;
+      }
+
+      .day-event-place {
+        font-size: 0.8rem;
+      }
+
+      .day-event-badge {
+        padding: 3px 8px;
+        font-size: 0.65rem;
+      }
+
+      .calendar-legend {
+        gap: 6px;
+        padding: 6px 0 12px;
+      }
+
+      .legend-item {
+        font-size: 0.7rem;
+        gap: 4px;
+      }
+
+      .legend-dot {
+        width: 10px;
+        height: 10px;
+      }
+
+    }
+
+    @media (max-width: 480px) {
+      body {
+        font-size: 14px;
+      }
+
+      .container {
+        padding: 6px;
+      }
+
+      header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+      }
+
+      .header-title h1 {
+        font-size: 1.1rem;
+        margin-bottom: 0;
+      }
+
+      .header-title p {
+        display: none;
+      }
+
+      .header-info {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        text-align: right;
+        font-size: 0.68rem;
+      }
+
+      .header-actions {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .auth-status {
+        display: none;
+      }
+
+      .upcoming-card-header {
+        padding: 8px 9px;
+        font-size: 0.8rem;
+      }
+
+      .upcoming-event {
+        gap: 4px;
+      }
+
+      .upcoming-time,
+      .upcoming-place {
+        font-size: 0.78rem;
+      }
+
+      .upcoming-person {
+        gap: 3px;
+      }
+
+      .badge-person {
+        min-width: 90px;
+        padding: 4px 10px;
+        font-size: 0.75rem;
+        gap: 3px;
+      }
+
+      .stats-icons .value {
+        font-size: 0.9rem;
+      }
+
+      .stats-icons .label {
+        font-size: 0.65rem;
+      }
+
+      .search-container {
+        padding: 0;
+        margin-bottom: 8px;
+        background: transparent;
+        box-shadow: none;
+        border-left: 0;
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .tabs-nav {
+        margin-bottom: 10px;
+        padding: 6px;
+        box-shadow: none;
+        border-left: 0;
+      }
+
+      .search-box input {
+        padding: 8px 12px;
+        font-size: 0.85rem;
+        min-height: 48px;
+      }
+
+      .table-section {
+        padding: 12px;
+      }
+
+      table {
+        font-size: 0.75rem;
+        min-width: 650px;
+      }
+
+      th,
+      td {
+        padding: 6px 4px;
+        font-size: 0.75rem;
+      }
+
+      th {
+        font-size: 0.7rem;
+        padding: 8px 5px;
+      }
+
+      .month-resume {
+        padding: 14px;
+      }
+
+      .resume-card-value {
+        font-size: 1.4rem;
+      }
+
+      .resume-card-label {
+        font-size: 0.7rem;
+      }
+
+
+
+
+
+
+
+
+
+
+
+      .modal {
+        padding: 8px;
+      }
+
+      .modal-header {
+        padding: 12px 16px;
+      }
+
+      .modal-header h3 {
+        font-size: 1rem;
+      }
+
+      .modal-body {
+        padding: 14px 16px;
+      }
+
+      .modal-date-main {
+        font-size: 0.95rem;
+      }
+
+      .modal-date-time {
+        font-size: 0.85rem;
+      }
+
+      .modal-row {
+        padding: 10px 0;
+        gap: 10px;
+      }
+
+      .modal-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 1.1rem;
+      }
+
+      .modal-label {
+        font-size: 0.7rem;
+      }
+
+      .modal-value {
+        font-size: 0.9rem;
+      }
+
+
+
+      .calendar-container {
+        padding: 10px;
+      }
+
+      .calendar-title {
+        font-size: 1rem;
+      }
+
+      .calendar-day {
+        min-height: 42px;
+      }
+
+      .calendar-day-number {
+        font-size: 0.75rem;
+      }
+
+      .calendar-day.today .calendar-day-number {
+        width: 20px;
+        height: 20px;
+        font-size: 0.65rem;
+      }
+
+      .day-event-item {
+        padding: 7px;
+        gap: 7px;
+      }
+
+      .day-event-time {
+        font-size: 0.8rem;
+        min-width: 48px;
+      }
+
+      .day-event-place {
+        font-size: 0.75rem;
+      }
+
+      .day-event-badge {
+        padding: 2px 7px;
+        font-size: 0.6rem;
+      }
+
+    }
+
+    @media (min-height: 900px) {
+      .modal-content {
+        max-height: 85vh;
+      }
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible,
+    .calendar-day:focus-visible {
+      outline: 2px solid var(--border-input-focus);
+      outline-offset: 2px;
+    }
+
+    @media screen and (-webkit-min-device-pixel-ratio: 0) {
+
+      input,
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    [onclick],
+    button,
+    .tab-btn,
+    .badge-person,
+    .calendar-day,
+    .day-event-item,
+    .modal-close {
+      -webkit-tap-highlight-color: rgba(25, 118, 210, 0.2);
+      touch-action: manipulation;
+    }
+
+    .calendar-container,
+    .modal-body {
+      scroll-behavior: smooth;
+    }
+

@@ -1,0 +1,565 @@
+    /* ===== MODAL DETALLE ===== */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal.active {
+      display: flex;
+      animation: modalIn 0.3s ease;
+    }
+
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: var(--radius-lg);
+      max-width: 560px;
+      width: 100%;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-height: 95vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: modalContentIn 0.3s ease;
+      border: 1px solid var(--border-modal);
+    }
+
+    .modal-content.form-modal {
+      max-width: 700px;
+    }
+
+    .profile-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .profile-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .profile-summary-card {
+      display: grid;
+      gap: 4px;
+      padding: 14px;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      background: var(--bg-body);
+      text-align: center;
+    }
+
+    .profile-summary-card strong {
+      color: var(--primary);
+      font-size: 1.35rem;
+    }
+
+    .profile-summary-card span,
+    .profile-event-contact,
+    .profile-empty {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    .profile-history {
+      display: grid;
+      gap: 10px;
+    }
+
+
+
+    .profile-history summary {
+      cursor: pointer;
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .profile-event-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .profile-event-card {
+      display: grid;
+      gap: 4px;
+      padding: 12px 14px;
+      border: 1px solid var(--border-card);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+    }
+
+    .profile-event-date {
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      text-transform: capitalize;
+    }
+
+    .profile-event-place {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .admin-utility-summary {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 18px;
+      border-left-color: var(--success);
+    }
+
+    .admin-utility-summary h3 {
+      margin: 0 0 4px;
+      color: var(--text-primary);
+    }
+
+    .admin-utility-summary p,
+    .admin-utility-manager small {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+
+
+
+
+    .admin-utility-managers {
+      display: grid;
+      gap: 8px;
+    }
+
+    .admin-utility-manager {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-card);
+    }
+
+    .admin-utility-manager strong {
+      color: var(--text-primary);
+    }
+
+    .profile-utility h4 {
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .profile-utility-year-filter {
+      display: grid;
+      grid-template-columns: auto minmax(0, 180px);
+      align-items: center;
+      gap: 12px;
+    }
+
+    .profile-utility-year-filter label {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .profile-utility-year-filter select {
+      min-width: 0;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      font: inherit;
+      color: var(--text-primary);
+      background: var(--bg-card);
+      cursor: pointer;
+    }
+
+    .profile-utility-year-filter select:focus-visible {
+      outline: 2px solid var(--border-input-focus);
+      outline-offset: 2px;
+    }
+
+    .profile-utility-periods {
+      min-width: 0;
+      display: grid;
+      gap: 14px;
+    }
+
+    .profile-utility-period {
+      min-width: 0;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+    }
+
+    .profile-utility-period > summary {
+      display: grid;
+      grid-template-columns: 8px minmax(0, 1fr) minmax(0, max-content);
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      cursor: pointer;
+      list-style: none;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .profile-utility-period > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .profile-utility-period > summary::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(-45deg);
+    }
+
+    .profile-utility-period[open] > summary::before {
+      transform: rotate(45deg);
+    }
+
+    .profile-utility-period-label {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .profile-utility-period-label small {
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 400;
+    }
+
+    .profile-utility-period-amounts {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      text-align: right;
+    }
+
+    .profile-utility-period-amounts small {
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 400;
+    }
+
+    .profile-utility-period-total,
+    .profile-utility-period-projection {
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .profile-utility-period-body {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+      padding: 0 10px 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-utility-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+      gap: 8px;
+    }
+
+    .profile-utility-manager {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+    }
+
+    .profile-utility-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-utility-heading small {
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+
+    .profile-utility-grid .profile-summary-card {
+      padding: 10px 6px;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-utility-grid .profile-summary-card strong {
+      font-size: clamp(0.95rem, 3vw, 1.2rem);
+      color: var(--text-primary);
+    }
+
+
+
+    .profile-empty {
+      margin: 0;
+      padding: 10px 0;
+    }
+
+
+
+    @keyframes modalContentIn {
+      from {
+        transform: translateY(20px);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .modal-header {
+      background: var(--modal-header-bg);
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .modal-header h3 {
+      font-size: 1.2rem;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      padding: 20px;
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      overflow-wrap: anywhere;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+    }
+
+    .event-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .form-help {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .form-field {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .form-field-wide {
+      grid-column: 1 / -1;
+    }
+
+    .private-fields-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .private-fields-heading span {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 400;
+    }
+
+    .form-field input,
+    .form-field textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: white;
+      color: var(--text-primary);
+      font: inherit;
+      font-weight: 400;
+    }
+
+    .form-field textarea {
+      resize: vertical;
+    }
+
+    .form-field input:focus,
+    .form-field textarea:focus {
+      outline: 2px solid var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    .form-error {
+      color: var(--danger);
+      font-size: 0.86rem;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .event-detail-actions {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .modal-date-section {
+      background: var(--modal-date-bg);
+      border-left: 4px solid var(--primary);
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 20px;
+    }
+
+    .modal-date-main {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .modal-date-time {
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.95rem;
+    }
+
+    .modal-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border-light);
+      gap: 14px;
+    }
+
+    .modal-row:last-of-type {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .modal-icon {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-body);
+      border-radius: 10px;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+      border: 1px solid var(--border-card);
+    }
+
+    .modal-content-wrapper {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .modal-label {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-value {
+      font-weight: 600;
+      color: var(--text-primary);
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    .modal-value.money-transport {
+      color: var(--orange);
+      font-size: 1.05rem;
+    }
+
+    .modal-value.money-event {
+      color: var(--success);
+      font-size: 1.05rem;
+    }
+
+    .modal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .modal-badge-purple {
+      background: var(--purple);
+      color: white;
+    }
+
+    .modal-badge-green {
+      background: var(--success);
+      color: white;
+    }
+
+
+
