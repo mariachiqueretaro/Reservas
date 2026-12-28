@@ -58,6 +58,19 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Install and configure pg_cron in the isolated PostgreSQL service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -u root "$POSTGRES_CONTAINER" sh -ec 'apt-get update && apt-get install -y postgresql-16-cron'
+          docker exec -u postgres "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_cron';"
+          docker exec -u postgres "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET cron.database_name = 'reservas_atomic_test';"
+          docker restart "$POSTGRES_CONTAINER"
+          for i in $(seq 1 30); do
+            if docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -d reservas_test; then exit 0; fi
+            sleep 2
+          done
+          exit 1
       - name: Verify notice migration on an isolated PostgreSQL database
         env:
           PGPASSWORD: test-only-password
