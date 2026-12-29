@@ -32,6 +32,16 @@ const server = http.createServer((req, res) => {
   res.end(fs.readFileSync(full));
 });
 
+// Poll from Node instead of injecting waitForFunction's eval-based predicate into the CSP page.
+async function waitForWorker(page, predicate, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  do {
+    if (await page.evaluate(predicate)) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  } while (Date.now() < deadline);
+  throw new Error('Service worker did not reach the expected state within the timeout.');
+}
+
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = 'http://127.0.0.1:' + server.address().port + '/Reservas/';
@@ -48,7 +58,7 @@ async function run() {
     await page.goto(url);
     // The active worker can still be activating. Wait for both completed
     // activation and clients.claim() to control this document before navigating.
-    await page.waitForFunction(async () => {
+    await waitForWorker(page, async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       return registration?.active?.state === 'activated' &&
         navigator.serviceWorker.controller?.state === 'activated';
@@ -65,7 +75,7 @@ async function run() {
       page.waitForURL(url + '?pwa=controlled', {waitUntil: 'load'}),
       page.evaluate(target => {window.location.assign(target);}, url + '?pwa=controlled')
     ]);
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await waitForWorker(page, () => navigator.serviceWorker.controller !== null);
     assert.ok(navigationCount > before);
     assert.equal(await page.title(), 'Mariachi - Agenda de Reservas');
     const manifest = await page.evaluate(async () => {
