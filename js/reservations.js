@@ -343,6 +343,13 @@
       const expensesRow = isEventAdmin
         ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">GASTOS DEL EVENTO</div><div class="modal-value">${expenses === null ? 'Revisa la cantidad de músicos y los gastos' : formatMoney(expenses)}</div></div></div>`
         : '';
+      // Mismos importes y criterios de inclusión que el análisis administrativo por encargado.
+      const utility = currentUser && isEventAdmin && !mustChangePassword && String(event.encargado || '').trim()
+        ? window.ReservasEventData.calculateEventUtilityForEvent(event)
+        : null;
+      const utilityRow = utility !== null
+        ? `<div class="modal-row event-utility-row"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">${event._isPast ? 'UTILIDAD DEL EVENTO' : 'UTILIDAD PROYECTADA DEL EVENTO'}</div><div class="modal-value${utility > 0 ? ' money-event' : ''}">${formatMoney(utility)}</div></div></div>`
+        : '';
 
       const creationMetadataSection = isEventAdmin
         ? `<div class="modal-row admin-event-metadata"><div class="modal-icon">🛡️</div><div class="modal-content-wrapper"><div class="modal-label">DATOS DE CREACIÓN</div><div class="modal-value">${event.creationMetadataUnavailable ? 'No disponibles; actualiza el esquema de Supabase.' : `Cuenta creadora: ${event.creatorEmail ? escapeHtml(event.creatorEmail) : 'Sin cuenta registrada'}<br>Creada: ${formatAuditTimestamp(event.createdAt)}<br>Última actualización: ${formatAuditTimestamp(event.updatedAt)}`}</div></div></div>`
@@ -360,6 +367,7 @@
         `<div class="modal-row"><div class="modal-icon">💰</div><div class="modal-content-wrapper"><div class="modal-label">PAGO POR MÚSICO</div><div class="modal-value money-event">${formatMoney(individualMusicianPay(event))}</div></div></div>` +
         privateRows +
         expensesRow +
+        utilityRow +
         creationMetadataSection +
         `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         (showHistory ? '<section class="reservation-audit"><h4>Historial de modificaciones</h4><div data-history></div></section>' : '') +

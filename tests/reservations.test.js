@@ -84,6 +84,59 @@ async function save(f, values = {}) {
   return f.ctx.form;
 }
 
+function renderUtilityDetail(f, overrides = {}) {
+  f.ctx.detailOverrides = overrides;
+  return f.run(`
+    (() => {
+      const body = {dataset: {}, innerHTML: '', querySelector: () => null};
+      openModal = () => body;
+      loadReservationHistory = async () => {};
+      escapeHtml = value => String(value ?? '');
+      const event = {
+        id: 'utility-event', createdBy: 'member', encargado: 'Tatan',
+        _dateObj: new Date(2030, 4, 15), _isPast: true,
+        _safe: {hora: '7:00 PM', lugar: 'Lugar de prueba', encargado: 'Tatan', notas: ''},
+        numMusicos: '6', pagoMusico: '70000', transPago: '50000',
+        valorEvento: '800000', abonoCliente: '', valorCobrarCliente: '',
+        pagoSonido: '20000', gastoExtra: '10000', ...detailOverrides
+      };
+      renderEventDetails(event);
+      return body.innerHTML.match(/<div class="modal-row event-utility-row">.*?<div class="modal-value[^"]*">([^<]*)<\\/div>/)?.[0] || '';
+    })()
+  `);
+}
+
+test('admin detail shows the same individual utility as the manager analysis, including projections and losses', () => {
+  const f = fixture();
+  f.run('isEventAdmin = true');
+  const realized = renderUtilityDetail(f);
+  assert.match(realized, /UTILIDAD DEL EVENTO/);
+  assert.ok(realized.includes(f.run('formatMoney(300000)')));
+  const projected = renderUtilityDetail(f, {
+    _isPast: false, valorEvento: '', abonoCliente: '200000', valorCobrarCliente: '600000'
+  });
+  assert.match(projected, /UTILIDAD PROYECTADA DEL EVENTO/);
+  assert.ok(projected.includes(f.run('formatMoney(300000)')));
+  assert.ok(renderUtilityDetail(f, {valorEvento: '400000'}).includes(f.run('formatMoney(-100000)')));
+  assert.ok(renderUtilityDetail(f, {valorEvento: '500000'}).includes(f.run('formatMoney(0)')));
+});
+
+test('individual utility is hidden for reservations excluded from the analysis and non-admin sessions', () => {
+  const f = fixture();
+  f.run('isEventAdmin = true');
+  for (const overrides of [{valorEvento: ''}, {numMusicos: '0'}, {gastoExtra: '-1'}, {encargado: '  '}]) {
+    assert.equal(renderUtilityDetail(f, overrides), '');
+  }
+  f.run('isEventAdmin = false');
+  assert.equal(renderUtilityDetail(f), '');
+  f.run('currentUser = {id: "other"}');
+  assert.equal(renderUtilityDetail(f), '');
+  f.run('currentUser = null');
+  assert.equal(renderUtilityDetail(f), '');
+  f.run('currentUser = member; isEventAdmin = true; mustChangePassword = true');
+  assert.equal(renderUtilityDetail(f), '');
+});
+
 test('anonymous and temporary-password sessions cannot create or delete reservations', async () => {
   const f = fixture();
   f.run('currentUser = null; openEventForm()');

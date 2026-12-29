@@ -218,6 +218,10 @@ async function run(engine, name) {
       assert((await page.locator('#modalBody').innerText()).includes(longName));
       assert((await page.locator('#modalBody').innerText()).includes(example.lugar));
       assert.match(await page.locator('.modal-date-time').innerText(), /1:00 PM/);
+      const utilityRow = page.locator('.event-utility-row');
+      assert.equal(await utilityRow.locator('.modal-label').innerText(), 'UTILIDAD PROYECTADA DEL EVENTO');
+      assert.equal(await utilityRow.locator('.modal-value').innerText(),
+        await page.evaluate(() => formatMoney(270000)));
       if (width === 390) {
         await page.locator('[data-action="edit-event"]').click();
         await page.locator('#eventForm').waitFor();
