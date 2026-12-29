@@ -34,7 +34,7 @@ Antes de crear usuarios desde la aplicación, ejecuta el `schema.sql` actualizad
 
 ## 4. Crear usuarios con contraseña temporal
 
-El botón **Crear usuario** solo aparece para el administrador. Ingresa el correo y asigna una contraseña temporal de al menos 12 caracteres. La cuenta queda confirmada, obtiene permisos normales y debe cambiar esa contraseña en su primer inicio de sesión. Comparte la contraseña temporal por un canal seguro; la aplicación no la envía por correo.
+El botón **Usuarios** solo aparece para el administrador; dentro del panel está **Crear usuario**. Ingresa el correo y asigna una contraseña temporal de al menos 12 caracteres. La cuenta queda confirmada, obtiene permisos normales y debe cambiar esa contraseña en su primer inicio de sesión. Comparte la contraseña temporal por un canal seguro; la aplicación no la envía por correo.
 
 La creación y el cambio obligatorio usan Edge Functions protegidas: la primera confirma que quien crea la cuenta está en `public.event_admins`; la segunda verifica la contraseña temporal y solo permite cambiar la contraseña de la propia cuenta. Despliega ambas desde la raíz del proyecto con Supabase CLI:
 
@@ -47,6 +47,21 @@ supabase functions deploy complete-password-change --project-ref onudkvulykvjhav
 Si no tienes Supabase CLI instalado, sigue la [guía oficial de instalación](https://supabase.com/docs/guides/local-development/cli/getting-started).
 
 Si `admin-invite-user` se había desplegado antes, elimínala con `supabase functions delete admin-invite-user --project-ref onudkvulykvjhavogpnm`. No se requiere configurar SMTP ni la URL de invitación de Auth, porque este flujo no envía correos. El despliegue de GitHub Pages tampoco despliega las Edge Functions: actualiza la web y las funciones por separado. Nunca copies una clave `secret` o `service_role` al navegador.
+
+### Panel de usuarios y restablecimiento de contraseña
+
+El panel **Usuarios** consulta cuentas de Auth por páginas, con correo, rol, fecha de creación, último acceso y estado del cambio obligatorio. Permite crear cuentas y restablecer la contraseña de usuarios normales mediante una contraseña temporal (12–128 caracteres). No muestra contraseñas existentes, no permite restablecer la propia cuenta ni otras cuentas administradoras; para estas se conserva el flujo de recuperación de contraseña. No se envían correos automáticamente.
+
+Para habilitar el panel completo en una instalación existente:
+
+1. Ejecuta exclusivamente [supabase/maintenance/07-admin-usuarios.sql](./supabase/maintenance/07-admin-usuarios.sql) en SQL Editor. Esta migración idempotente refuerza el cambio obligatorio frente a JWT antiguos, sin tocar las reservas ni las cuentas.
+2. Despliega la nueva función desde la raíz del repositorio:
+
+```sh
+supabase functions deploy admin-manage-users --project-ref onudkvulykvjhavogpnm
+```
+
+Mantén activa la verificación JWT. La función comprueba el rol administrativo en el servidor, lista solo datos necesarios y usa Auth Admin para sustituir la contraseña y exigir su cambio. El código de frontend es compatible con la instalación anterior: **Crear usuario** sigue disponible incluso antes de desplegar la nueva función. No es necesario volver a desplegar las funciones de creación ni de cambio obligatorio existentes.
 
 ## 5. Organización del código de autenticación
 
@@ -61,7 +76,7 @@ Se mantienen los scripts clásicos y sus interfaces compartidas. En
 `js/agenda-views.js`, `js/agenda-data.js`, `js/profile.js`,
 `js/share-agenda.js` y `app.js`. El despliegue de GitHub Pages ya copia toda la carpeta `js/`.
 
-Para ejecutar las pruebas locales (Node.js 20 o posterior):
+Para ejecutar las pruebas locales (Node.js 22.13 o posterior):
 
 ```sh
 node --test tests/*.test.js

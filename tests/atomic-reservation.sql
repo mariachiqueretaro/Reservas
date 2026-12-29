@@ -2,8 +2,9 @@
 \set ON_ERROR_STOP on
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin;
 create schema auth;
-create table auth.users (id uuid primary key, email text not null, deleted_at timestamptz);
+create table auth.users (id uuid primary key, email text not null, deleted_at timestamptz, raw_app_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable
@@ -32,6 +33,8 @@ insert into public.event_private_details (event_id,owner_id,valor_evento,pago_so
 \ir ../supabase/maintenance/03-guardado-atomico.sql
 \ir ../supabase/maintenance/04-notas-privadas.sql
 \ir ../supabase/maintenance/04-notas-privadas.sql
+\ir ../supabase/maintenance/07-admin-usuarios.sql
+\ir ../supabase/maintenance/07-admin-usuarios.sql
 
 do $$
 begin
@@ -42,7 +45,9 @@ begin
     or not exists (select 1 from public.event_private_details where event_id='10000000-0000-0000-0000-000000000002' and notas='Nota anterior' and valor_evento=400000 and pago_sonido=20000)
     or has_table_privilege('anon','public.event_private_details','select')
     or has_function_privilege('anon','public.write_reservation(uuid,bigint,jsonb,jsonb,boolean)','execute')
-    or not has_function_privilege('authenticated','public.write_reservation(uuid,bigint,jsonb,jsonb,boolean)','execute') then
+    or not has_function_privilege('authenticated','public.write_reservation(uuid,bigint,jsonb,jsonb,boolean)','execute')
+    or has_function_privilege('authenticated','public.admin_password_reset_ready()','execute')
+    or not has_function_privilege('service_role','public.admin_password_reset_ready()','execute') then
     raise exception 'No se conservaron históricos, notas, detalles o permisos';
   end if;
 end;
@@ -227,6 +232,35 @@ begin
   end;
 end;
 $$;
+reset role;
+
+-- Un token emitido antes del reset no recupera acceso al cambiar la contraseña.
+update auth.users set raw_app_meta_data = '{"must_change_password":true,"reservas_password_reset_at":200}'
+  where id = '00000000-0000-0000-0000-000000000001';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set request.jwt.claims = '{"iat":201}';
+do $$ begin
+  if not public.must_change_password() or exists (select 1 from public.event_private_details) then
+    raise exception 'El estado de Auth no bloqueó el acceso durante el reset';
+  end if;
+end $$;
+reset role;
+update auth.users set raw_app_meta_data = '{"must_change_password":false,"reservas_password_reset_at":200}'
+  where id = '00000000-0000-0000-0000-000000000001';
+set role authenticated;
+set request.jwt.claims = '{"iat":100}';
+do $$ begin
+  if not public.must_change_password() or exists (select 1 from public.event_private_details) then
+    raise exception 'Un JWT anterior al reset recuperó acceso';
+  end if;
+end $$;
+set request.jwt.claims = '{"iat":201}';
+do $$ begin
+  if public.must_change_password() or not exists (select 1 from public.event_private_details where owner_id=auth.uid()) then
+    raise exception 'La nueva sesión no recuperó el acceso autorizado';
+  end if;
+end $$;
 reset role;
 
 do $$

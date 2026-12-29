@@ -149,8 +149,8 @@ function updateAuthControls() {
   inviteUserButton.hidden = !isEventAdmin || mustChangePassword;
   inviteUserButton.disabled = !isEventAdmin || !supabaseClient || mustChangePassword;
   inviteUserButton.title = isEventAdmin
-    ? 'Crear una cuenta de usuario'
-    : 'Solo el administrador puede crear usuarios';
+    ? 'Consultar y gestionar usuarios'
+    : 'Solo el administrador puede gestionar usuarios';
   addEventButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
   addEventButton.title = mustChangePassword
     ? 'Cambia tu contraseña para continuar'
@@ -222,8 +222,119 @@ function showLoginForm() {
   body.querySelector('input')?.focus();
 }
 
+// Panel de administración: las operaciones privilegiadas se validan en la Edge Function.
+function canManageUsers() {
+  return Boolean(currentUser?.id && isEventAdmin && supabaseClient && !mustChangePassword);
+}
+
+function adminUsersViewGuard() {
+  const id = currentUser?.id, session = agendaSessionVersion, revision = modalRevision;
+  return () => canManageUsers() && isCurrentAgendaSession(id, session) && modalRevision === revision;
+}
+
+function renderAdminUserCard(user, index) {
+  const role = user.isAdmin ? 'Administrador' : 'Usuario';
+  const state = user.mustChangePassword ? 'Cambio de contraseña pendiente' : 'Sin cambio de contraseña pendiente';
+  return `<article class="profile-event-card admin-user-card">
+    <div class="profile-event-place">${escapeHtml(user.email || 'Sin correo electrónico')}</div>
+    <div class="profile-event-contact">${role}${user.isSelf ? ' · Tu cuenta' : ''} · ${state}</div>
+    <div class="profile-event-date">Creada: ${escapeHtml(formatAuditTimestamp(user.createdAt))}</div>
+    <div class="profile-event-date">Último acceso: ${user.lastSignInAt ? escapeHtml(formatAuditTimestamp(user.lastSignInAt)) : 'Sin acceso registrado'}</div>
+    ${user.canReset && !user.isAdmin && !user.isSelf ? `<div class="form-actions"><button type="button" class="modal-btn-secondary" data-admin-reset="${index}">Restablecer contraseña</button></div>` : ''}
+  </article>`;
+}
+
+async function openAdminUsersPanel(page = 1, notice = '') {
+  if (!canManageUsers()) {
+    showBackendStatus('Solo el administrador puede gestionar usuarios.', 'warning');
+    return;
+  }
+  const body = openModal('Usuarios');
+  const isCurrent = adminUsersViewGuard();
+  body.innerHTML = `<section class="profile-panel admin-users-panel" aria-label="Administración de usuarios">
+    <div class="form-actions"><button type="button" class="modal-btn-primary" onclick="showCreateUserForm()">Crear usuario</button>
+    <button type="button" class="modal-btn-secondary" id="refreshAdminUsers">Actualizar</button></div>
+    <p class="form-help" role="status">${escapeHtml(notice)}</p>
+    <div id="adminUsersResults" role="region" aria-label="Usuarios registrados" aria-live="polite">Consultando usuarios…</div>
+  </section>`;
+  body.querySelector('#refreshAdminUsers')?.addEventListener('click', () => openAdminUsersPanel(page));
+  const host = body.querySelector('#adminUsersResults');
+  try {
+    const {data, error} = await supabaseClient.functions.invoke('admin-manage-users', {body: {action: 'list', page}});
+    if (!isCurrent()) return;
+    if (error) throw await getFunctionInvocationError(error);
+    if (!isCurrent()) return;
+    if (!Array.isArray(data?.users)) throw new Error('La respuesta de usuarios no es válida.');
+    host.innerHTML = `<div class="profile-event-list">${data.users.length ? data.users.map(renderAdminUserCard).join('') : '<p class="profile-empty">No hay usuarios en esta página.</p>'}</div>
+      <div class="form-actions"><button type="button" id="adminUsersPrev" class="modal-btn-secondary" ${page <= 1 ? 'disabled' : ''}>Anterior</button>
+      <button type="button" id="adminUsersNext" class="modal-btn-secondary" ${data.hasNext ? '' : 'disabled'}>Siguiente</button></div>
+      <p class="form-help">Página ${page}</p>`;
+    host.querySelector('#adminUsersPrev')?.addEventListener('click', () => openAdminUsersPanel(page - 1));
+    host.querySelector('#adminUsersNext')?.addEventListener('click', () => openAdminUsersPanel(page + 1));
+    host.querySelectorAll('[data-admin-reset]').forEach(button => button.addEventListener('click', () => {
+      if (isCurrent()) showResetUserForm(data.users[Number(button.dataset.adminReset)], page);
+    }));
+  } catch {
+    if (isCurrent()) host.textContent = 'No fue posible consultar los usuarios. Verifica la conexión y que la función admin-manage-users esté desplegada en Supabase.';
+  }
+}
+
+function showResetUserForm(user, page = 1) {
+  if (!canManageUsers() || !user?.canReset || user.isAdmin || user.isSelf || user.id === currentUser.id) return;
+  const body = openModal('Restablecer contraseña');
+  body.innerHTML = `<form id="resetUserForm" class="event-form" data-user-id="${escapeHtml(user.id)}" data-page="${page}">
+    <p class="form-help admin-user-email"><strong>${escapeHtml(user.email)}</strong></p>
+    <p class="form-help">La contraseña anterior dejará de funcionar. Asigna una contraseña temporal que el usuario deberá cambiar al iniciar sesión. Compártela por un canal seguro.</p>
+    <label class="form-field"><span>Nueva contraseña temporal (mínimo 12 caracteres)</span>
+      <input name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+    <label class="form-field"><span>Confirmar contraseña temporal</span>
+      <input name="confirmTemporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+    <div class="form-error" id="resetUserError" role="alert" aria-live="polite"></div>
+    <div class="form-actions"><button type="button" class="modal-btn-secondary" id="cancelUserReset">Cancelar</button>
+      <button type="submit" class="modal-btn-primary">Restablecer contraseña</button></div>
+  </form>`;
+  body.querySelector('#cancelUserReset')?.addEventListener('click', () => openAdminUsersPanel(page));
+  body.querySelector('input')?.focus();
+}
+
+async function resetUserPassword(form) {
+  if (!canManageUsers()) return;
+  const isCurrent = adminUsersViewGuard();
+  const errorBox = form.querySelector('#resetUserError');
+  const submit = form.querySelector('[type="submit"]');
+  if (submit.disabled) return;
+  errorBox.textContent = '';
+  if (!form.reportValidity()) return;
+  const temporaryPassword = form.elements.temporaryPassword.value;
+  if (temporaryPassword.length < 12 || temporaryPassword.length > 128) {
+    errorBox.textContent = 'La contraseña debe tener entre 12 y 128 caracteres.';
+    return;
+  }
+  if (temporaryPassword !== form.elements.confirmTemporaryPassword.value) {
+    errorBox.textContent = 'Las contraseñas temporales no coinciden.';
+    return;
+  }
+  submit.disabled = true;
+  try {
+    const {data, error} = await supabaseClient.functions.invoke('admin-manage-users', {
+      body: {action: 'reset', userId: form.dataset.userId, temporaryPassword}
+    });
+    if (!isCurrent()) return;
+    if (error) throw await getFunctionInvocationError(error);
+    if (!isCurrent()) return;
+    if (data?.reset !== true) throw new Error('No se confirmó el restablecimiento.');
+    form.reset();
+    // Do not show or store the temporary password in the page after the request.
+    await openAdminUsersPanel(Number(form.dataset.page) || 1, 'Contraseña restablecida. Comparte la contraseña temporal por un canal seguro.');
+  } catch (error) {
+    if (isCurrent()) errorBox.textContent = 'No fue posible restablecer la contraseña. ' + (error.message || 'Inténtalo de nuevo.');
+  } finally {
+    submit.disabled = false;
+  }
+}
+
 function showCreateUserForm() {
-  if (!currentUser || !isEventAdmin) {
+  if (!canManageUsers()) {
     showBackendStatus('Solo el administrador puede crear usuarios.', 'warning');
     return;
   }
@@ -247,7 +358,7 @@ function showCreateUserForm() {
           <div class="form-error" id="createUserError" role="alert" aria-live="polite"></div>
           <div class="form-help" id="createUserSuccess" role="status" aria-live="polite"></div>
           <div class="form-actions">
-            <button type="button" class="modal-btn-secondary" onclick="closeModal()">Cancelar</button>
+            <button type="button" class="modal-btn-secondary" onclick="openAdminUsersPanel()">Volver a usuarios</button>
             <button type="submit" class="modal-btn-primary">Crear cuenta</button>
           </div>
         </form>
@@ -266,7 +377,7 @@ async function getFunctionInvocationError(error) {
 }
 
 async function createUser(form) {
-  if (!currentUser || !isEventAdmin || !supabaseClient) {
+  if (!canManageUsers()) {
     showBackendStatus('Solo el administrador puede crear usuarios.', 'warning');
     return;
   }

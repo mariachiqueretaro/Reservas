@@ -32,7 +32,7 @@ const rows = [
 const mock = `
 export function createClient() {
   const rows = ${JSON.stringify(rows)};
-  let session = null, listener = () => {};
+  let session = null, listener = () => {}, passwordReset = false;
   return {
     auth: {
       getSession: async () => ({data: {session}, error: null}),
@@ -44,6 +44,15 @@ export function createClient() {
       },
       async signOut() {session = null; listener('SIGNED_OUT', null); return {error: null};}
     },
+    functions: {async invoke(name, {body}) {
+      if (name !== 'admin-manage-users' || session?.user.id !== 'admin') return {error: new Error('No autorizado')};
+      if (body.action === 'list') return {data: {users: [
+        {id:'admin', email:'admin@example.test', isAdmin:true, isSelf:true, canReset:false},
+        {id:'member', email:'usuario-con-correo-extraordinariamente-largo@example.test', isAdmin:false, isSelf:false, canReset:true, mustChangePassword:passwordReset}
+      ], hasNext:false}};
+      if (body.action === 'reset' && body.userId === 'member') {passwordReset = true; return {data:{reset:true}};}
+      return {error: new Error('Solicitud inválida')};
+    }},
     from(table) {
       let selection = '', selected = rows, start = 0, end = rows.length;
       const q = {
@@ -85,7 +94,7 @@ async function assertLayout(page, label) {
     const selectors = [
       '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
       '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.profile-utility-period-amounts', '.profile-utility-year-filter', '#profileUtilityYear',
-      '.form-grid', '.modal-body', '.table-responsive'
+      '.form-grid', '.modal-body', '.table-responsive', '.admin-users-panel', '.admin-user-card'
     ];
     const outside = [];
     for (const element of document.querySelectorAll(selectors.join(','))) {
@@ -343,6 +352,23 @@ async function run(engine, name) {
       await selector.selectOption('2030');
       assert(await currentPeriod.evaluate(period => period.open));
       await close();
+      await page.locator('#inviteUserButton').click();
+      const userCards = page.locator('.admin-user-card');
+      await userCards.first().waitFor();
+      assert.equal(await userCards.count(), 2);
+      assert.equal(await userCards.first().locator('[data-admin-reset]').count(), 0);
+      await check('usuarios');
+      await userCards.nth(1).locator('[data-admin-reset]').click();
+      await page.locator('#resetUserForm').waitFor();
+      await check('restablecer contraseña');
+      if (width === 390) {
+        await page.locator('#resetUserForm [name="temporaryPassword"]').fill('temporary-test-password');
+        await page.locator('#resetUserForm [name="confirmTemporaryPassword"]').fill('temporary-test-password');
+        await page.locator('#resetUserForm [type="submit"]').click();
+        await userCards.nth(1).getByText('Cambio de contraseña pendiente').waitFor();
+        assert.equal(await page.locator('#resetUserForm').count(), 0);
+      }
+      await close();
       await page.locator('#addEventButton').click();
       await page.locator('#eventForm').waitFor();
       for (const name of ['fecha','hora','lugar','encargado','pagoMusico','numMusicos','transPago','pagoSonido']) {
@@ -363,6 +389,7 @@ async function run(engine, name) {
     // Closing the session must also remove both note columns and private text.
     await page.locator('#logoutButton').click();
     await auth('Solo lectura');
+    assert.equal(await page.locator('#inviteUserButton').isVisible(), false);
     await tab(/Tabla/);
     await row.waitFor();
     await assertPublicColumns();

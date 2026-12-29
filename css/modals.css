@@ -563,3 +563,13 @@
 
 
 
+
+    /* Administración de usuarios: los correos largos no desbordan el modal. */
+    .admin-user-card, .admin-user-email {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .admin-user-card .profile-event-place {
+      overflow-wrap: anywhere;
+    }

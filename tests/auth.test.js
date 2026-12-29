@@ -261,3 +261,21 @@ test('missing Supabase config preserves the setup warning without importing the 
   assert.match(node('tableBody').innerHTML, /Configura Supabase/);
   assert.equal(node('addEventButton').disabled, true);
 });
+
+test('reset form validates matching passwords and authorizes only an active admin', async () => {
+  const {ctx, run, client, calls} = fixture();
+  ctx.form = form({temporaryPassword:'temporary-pass-123', confirmTemporaryPassword:'mismatch'});
+  ctx.form.dataset = {userId: 'member', page: '1'};
+  run('currentUser = user; openAdminUsersPanel = async () => {}');
+  await run('resetUserPassword(form)');
+  assert.equal(calls.length, 0);
+  run('currentUser = admin; isEventAdmin = true');
+  await run('resetUserPassword(form)');
+  assert.match(ctx.form.querySelector('#resetUserError').textContent, /no coinciden/);
+  assert.equal(calls.length, 0);
+  ctx.form.elements.confirmTemporaryPassword.value = 'temporary-pass-123';
+  client.functions.invoke = async (name, {body}) => {calls.push([name, body]); return {data: {reset: true}};};
+  await run('resetUserPassword(form)');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['admin-manage-users', {action:'reset',userId:'member',temporaryPassword:'temporary-pass-123'}]]);
+  assert.equal(ctx.form.resetCalled, true);
+});

@@ -86,7 +86,7 @@
         loadMonthData(currentMonth);
       }
       const profileBody = document.getElementById('modalBody');
-      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .recycle-panel')) {
+      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .recycle-panel, .admin-users-panel, #resetUserForm, #createUserForm')) {
         closeModal(true);
         profileBody.replaceChildren();
       }
@@ -645,7 +645,7 @@
       document.getElementById('loginButton')?.addEventListener('click', showLoginForm);
       document.getElementById('profileButton')?.addEventListener('click', openProfileOnDemand);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
-      document.getElementById('inviteUserButton')?.addEventListener('click', showCreateUserForm);
+      document.getElementById('inviteUserButton')?.addEventListener('click', () => openAdminUsersPanel());
       document.getElementById('addEventButton')?.addEventListener('click', () => openEventForm());
       document.getElementById('modalBody')?.addEventListener('submit', (event) => {
         if (event.target.id === 'loginForm') {
@@ -657,6 +657,9 @@
         } else if (event.target.id === 'createUserForm') {
           event.preventDefault();
           createUser(event.target);
+        } else if (event.target.id === 'resetUserForm') {
+          event.preventDefault();
+          resetUserPassword(event.target);
         } else if (event.target.id === 'passwordChangeForm') {
           event.preventDefault();
           changePassword(event.target);
@@ -694,6 +697,8 @@
       document.getElementById('eventModal')?.classList.remove(
         'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal', 'profile-modal'
       );
+      const modalBody = document.getElementById('modalBody');
+      if (modalBody?.querySelector?.('.admin-users-panel, #resetUserForm, #createUserForm')) modalBody.replaceChildren();
       document.body.style.overflow = '';
       activeEventId = null;
       preparedAgendaText = '';
