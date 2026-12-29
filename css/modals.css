@@ -573,3 +573,6 @@
     .admin-user-card .profile-event-place {
       overflow-wrap: anywhere;
     }
+
+    button.admin-delete-button { color: #a61c25; border-color: #a61c25; }
+    button.admin-delete-button:hover:not(:disabled) { color: #fff; background: #a61c25; border-color: #a61c25; }

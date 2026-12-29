@@ -34,3 +34,5 @@ rollback;
 Antes de recuperar datos desde una copia, preparar una base aislada con el esquema compatible. Reconstruir cada tabla con jsonb_populate_recordset usando su nombre como clave. Validar las referencias de usuarios y el horario, contrastar revisiones y recuperar solo las filas necesarias en una transacción. No restaurar permisos de administrador automáticamente. No publicar datos ni volcados en GitHub.
 
 Las copias están en el mismo proyecto. No sustituyen una copia externa cifrada ni sobreviven a la pérdida del proyecto. Revisar el consumo de disco y el estado de las tareas. Si el proyecto está pausado, las tareas no se ejecutan.
+
+Las copias de versión 2 incluyen `admin_user_audit`; al recuperar, conservar los identificadores técnicos de Auth y verificar la atribución de cuentas eliminadas. Las versiones anteriores no contienen esa tabla.

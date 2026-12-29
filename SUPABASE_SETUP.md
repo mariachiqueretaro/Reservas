@@ -293,3 +293,14 @@ no muestran encabezado, celdas ni espacio reservado para notas. La búsqueda
 pública no incluye notas. Con sesión activa se muestran las diez columnas;
 solo aparecen los textos que permiten las políticas RLS. No se requieren
 cambios adicionales en Supabase.
+
+
+## 16. Desactivar, reactivar y eliminar cuentas
+
+En una instalación existente, aplicar únicamente [08-ciclo-usuarios.sql](./supabase/maintenance/08-ciclo-usuarios.sql) después de las migraciones 06 y 07. No cambia ninguna cuenta ni reserva al instalarse. Después, desplegar la función actualizada `admin-manage-users` y publicar la web.
+
+- Desactivar usa el bloqueo de Auth y la política consultada en tiempo real para impedir el acceso con JWT previos. Reactivar restaura el inicio de sesión; se exige una sesión nueva respecto a la suspensión.
+- Eliminar exige desactivar primero y confirmar escribiendo el correo. Usa la eliminación irreversible de Auth (soft deletion), que mantiene el UUID técnico necesario para las referencias de reservas y notas; no es una desactivación reversible. Solo elimina el acceso de la cuenta, no sus reservas ni su atribución histórica.
+- La cuenta propia y las cuentas administradoras están protegidas en el servidor. El navegador nunca recibe una clave de servicio.
+- `public.admin_user_audit` conserva el actor, objetivo, acción, fecha y resultado de las operaciones; solo es accesible desde el servidor o SQL Editor autorizado. Las copias diarias posteriores incluyen esa auditoría. Un registro pendiente impide operaciones simultáneas sobre la cuenta: si hay una interrupción, verificar su estado real en Authentication y conciliar el registro pendiente en SQL Editor antes de reintentar. No borrar el registro.
+- El panel no ofrece las acciones si la migración 08 aún no está instalada. No es necesario volver a ejecutar las migraciones anteriores.

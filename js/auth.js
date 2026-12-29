@@ -234,13 +234,18 @@ function adminUsersViewGuard() {
 
 function renderAdminUserCard(user, index) {
   const role = user.isAdmin ? 'Administrador' : 'Usuario';
-  const state = user.mustChangePassword ? 'Cambio de contraseña pendiente' : 'Sin cambio de contraseña pendiente';
+  const state = user.isDisabled ? 'Desactivado' : user.mustChangePassword ? 'Cambio de contraseña pendiente' : 'Activo';
+  const lifecycle = user.canManageLifecycle && !user.isAdmin && !user.isSelf;
   return `<article class="profile-event-card admin-user-card">
     <div class="profile-event-place">${escapeHtml(user.email || 'Sin correo electrónico')}</div>
     <div class="profile-event-contact">${role}${user.isSelf ? ' · Tu cuenta' : ''} · ${state}</div>
     <div class="profile-event-date">Creada: ${escapeHtml(formatAuditTimestamp(user.createdAt))}</div>
     <div class="profile-event-date">Último acceso: ${user.lastSignInAt ? escapeHtml(formatAuditTimestamp(user.lastSignInAt)) : 'Sin acceso registrado'}</div>
-    ${user.canReset && !user.isAdmin && !user.isSelf ? `<div class="form-actions"><button type="button" class="modal-btn-secondary" data-admin-reset="${index}">Restablecer contraseña</button></div>` : ''}
+    ${(user.canReset || lifecycle) && !user.isAdmin && !user.isSelf ? `<div class="form-actions">
+      ${user.canReset && !user.isDisabled ? `<button type="button" class="modal-btn-secondary" data-admin-reset="${index}">Restablecer contraseña</button>` : ''}
+      ${lifecycle ? `<button type="button" class="modal-btn-secondary" data-admin-lifecycle="${index}" data-lifecycle-action="${user.isDisabled ? 'enable' : 'disable'}">${user.isDisabled ? 'Reactivar' : 'Desactivar'}</button>` : ''}
+      ${lifecycle && user.isDisabled ? `<button type="button" class="modal-btn-secondary admin-delete-button" data-admin-lifecycle="${index}" data-lifecycle-action="delete">Eliminar</button>` : ''}
+    </div>` : ''}
   </article>`;
 }
 
@@ -274,8 +279,63 @@ async function openAdminUsersPanel(page = 1, notice = '') {
     host.querySelectorAll('[data-admin-reset]').forEach(button => button.addEventListener('click', () => {
       if (isCurrent()) showResetUserForm(data.users[Number(button.dataset.adminReset)], page);
     }));
+    host.querySelectorAll('[data-admin-lifecycle]').forEach(button => button.addEventListener('click', () => {
+      if (isCurrent()) showLifecycleUserForm(data.users[Number(button.dataset.adminLifecycle)], button.dataset.lifecycleAction, page);
+    }));
   } catch {
     if (isCurrent()) host.textContent = 'No fue posible consultar los usuarios. Verifica la conexión y que la función admin-manage-users esté desplegada en Supabase.';
+  }
+}
+
+const USER_LIFECYCLE_LABELS = {
+  disable: ['Desactivar usuario', 'Desactivar', 'Se bloqueará su acceso, incluso con sesiones anteriores. Podrás reactivarlo más adelante.'],
+  enable: ['Reactivar usuario', 'Reactivar', 'La persona podrá volver a iniciar sesión.'],
+  delete: ['Eliminar usuario', 'Eliminar definitivamente', 'La cuenta no podrá recuperarse. Sus reservas, notas e historial se conservarán.']
+};
+
+function showLifecycleUserForm(user, action, page = 1) {
+  if (!canManageUsers() || !user?.canManageLifecycle || user.isAdmin || user.isSelf || user.id === currentUser.id ||
+      !Object.hasOwn(USER_LIFECYCLE_LABELS, action) ||
+      (action === 'disable' ? user.isDisabled : !user.isDisabled)) return;
+  const [title, label, explanation] = USER_LIFECYCLE_LABELS[action];
+  const body = openModal(title);
+  body.innerHTML = `<form id="lifecycleUserForm" class="event-form" data-user-id="${escapeHtml(user.id)}" data-page="${page}" data-action-name="${action}">
+    <p class="form-help admin-user-email"><strong>${escapeHtml(user.email)}</strong></p>
+    <p class="form-help">${explanation}</p>
+    ${action === 'delete' ? '<label class="form-field"><span>Escribe el correo del usuario para confirmar</span><input name="confirmation" type="email" required autocomplete="off" maxlength="254"></label>' : ''}
+    <div class="form-error" id="lifecycleUserError" role="alert" aria-live="polite"></div>
+    <div class="form-actions"><button type="button" class="modal-btn-secondary" id="cancelUserLifecycle">Cancelar</button>
+      <button type="submit" class="${action === 'delete' ? 'modal-btn-secondary admin-delete-button' : 'modal-btn-primary'}">${label}</button></div>
+  </form>`;
+  body.querySelector('#cancelUserLifecycle')?.addEventListener('click', () => openAdminUsersPanel(page));
+  body.querySelector('input')?.focus();
+}
+
+async function changeUserLifecycle(form) {
+  if (!canManageUsers()) return;
+  const action = form.dataset.actionName;
+  if (!Object.hasOwn(USER_LIFECYCLE_LABELS, action) || form.dataset.userId === currentUser.id) return;
+  const isCurrent = adminUsersViewGuard();
+  const errorBox = form.querySelector('#lifecycleUserError');
+  const submit = form.querySelector('[type="submit"]');
+  if (submit.disabled || !form.reportValidity()) return;
+  errorBox.textContent = '';
+  submit.disabled = true;
+  try {
+    const {data, error} = await supabaseClient.functions.invoke('admin-manage-users', {
+      body: {action, userId: form.dataset.userId, ...(action === 'delete' ? {confirmation: form.elements.confirmation.value} : {})}
+    });
+    if (!isCurrent()) return;
+    if (error) throw await getFunctionInvocationError(error);
+    if (!isCurrent()) return;
+    if (data?.changed !== true || data.action !== action) throw new Error('No se confirmó la operación.');
+    const notice = action === 'delete' ? 'Usuario eliminado. Se conservaron sus reservas e historial.' :
+      action === 'disable' ? 'Usuario desactivado.' : 'Usuario reactivado.';
+    await openAdminUsersPanel(action === 'delete' ? 1 : Number(form.dataset.page) || 1, notice);
+  } catch (error) {
+    if (isCurrent()) errorBox.textContent = 'No fue posible completar la operación. ' + (error.message || 'Inténtalo de nuevo.');
+  } finally {
+    submit.disabled = false;
   }
 }
 

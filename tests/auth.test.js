@@ -279,3 +279,30 @@ test('reset form validates matching passwords and authorizes only an active admi
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['admin-manage-users', {action:'reset',userId:'member',temporaryPassword:'temporary-pass-123'}]]);
   assert.equal(ctx.form.resetCalled, true);
 });
+
+
+test('only non-admin user cards get lifecycle buttons; deletion requires prior suspension', () => {
+  const {ctx, run} = fixture();
+  run('escapeHtml = value => String(value)');
+  ctx.cardUser = {id:'member', email:'member@example.test', canManageLifecycle:true, canReset:true};
+  assert.match(run('renderAdminUserCard(cardUser, 0)'), /Desactivar/);
+  assert.doesNotMatch(run('renderAdminUserCard(cardUser, 0)'), />Eliminar</);
+  ctx.cardUser.isDisabled=true;
+  assert.match(run('renderAdminUserCard(cardUser, 0)'), /Reactivar/);
+  assert.match(run('renderAdminUserCard(cardUser, 0)'), />Eliminar</);
+  ctx.cardUser.isAdmin=true;
+  assert.doesNotMatch(run('renderAdminUserCard(cardUser, 0)'), /Restablecer contraseña|Reactivar|>Eliminar</);
+});
+
+test('lifecycle requests are authorized and deletion sends the typed confirmation', async () => {
+  const {ctx, run, client, calls} = fixture();
+  ctx.form = form({confirmation:'member@example.test'});
+  ctx.form.dataset = {userId:'member',page:'1',actionName:'delete'};
+  run('currentUser = user; openAdminUsersPanel = async () => {}');
+  await run('changeUserLifecycle(form)');
+  assert.equal(calls.length,0);
+  run('currentUser = admin; isEventAdmin = true');
+  client.functions.invoke = async (name,{body})=>{calls.push([name,body]);return {data:{changed:true,action:'delete'}};};
+  await run('changeUserLifecycle(form)');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['admin-manage-users',{action:'delete',userId:'member',confirmation:'member@example.test'}]]);
+});

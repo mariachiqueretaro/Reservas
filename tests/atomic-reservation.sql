@@ -4,7 +4,7 @@ create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin;
 create schema auth;
-create table auth.users (id uuid primary key, email text not null, deleted_at timestamptz, raw_app_meta_data jsonb default '{}');
+create table auth.users (id uuid primary key, email text not null, deleted_at timestamptz, banned_until timestamptz, raw_app_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable
@@ -35,6 +35,8 @@ insert into public.event_private_details (event_id,owner_id,valor_evento,pago_so
 \ir ../supabase/maintenance/04-notas-privadas.sql
 \ir ../supabase/maintenance/07-admin-usuarios.sql
 \ir ../supabase/maintenance/07-admin-usuarios.sql
+\ir ../supabase/maintenance/08-ciclo-usuarios.sql
+\ir ../supabase/maintenance/08-ciclo-usuarios.sql
 
 do $$
 begin
@@ -271,3 +273,46 @@ begin
   end if;
 end;
 $$;
+
+-- Reproducir la suspensión y la eliminación irreversible de Auth sin quitar el UUID.
+begin;
+update auth.users set banned_until=now()+interval '100 years'
+where id='00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"iat":201}';
+do $$ begin
+  if not public.must_change_password() or exists(select 1 from public.event_private_details) then
+    raise exception 'Una cuenta suspendida conserva acceso';
+  end if;
+  begin
+    perform public.write_reservation(null,null,'{}','{}');
+    raise exception 'Una cuenta suspendida pudo escribir';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+insert into public.admin_user_audit(id,action,target_id,target_email,actor_id,actor_email,status)
+values ('10000000-0000-0000-0000-000000000090','delete','00000000-0000-0000-0000-000000000001','creator-fixture',
+'00000000-0000-0000-0000-000000000003','admin-fixture','success');
+update auth.users set deleted_at=now(),email='deleted-fixture',banned_until=null
+where id='00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$ begin
+  if not public.must_change_password() or exists(select 1 from public.event_private_details)
+    or has_table_privilege('authenticated','public.admin_user_audit','SELECT')
+    or has_table_privilege('anon','public.admin_user_audit','SELECT') then
+    raise exception 'Una cuenta eliminada conserva acceso o la auditoría se expone';
+  end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
+do $$ declare eid uuid; begin
+  select id into eid from public.events where lugar='Editada por admin';
+  if eid is null or not exists(select 1 from public.get_event_creation_metadata(array[eid]) where creator_email='creator-fixture')
+    or not exists(select 1 from public.event_private_details where event_id=eid and notas='Editada por admin')
+    or not exists(select 1 from public.reservation_history where event_id=eid)
+    or not exists(select 1 from public.events where id=eid and created_by='00000000-0000-0000-0000-000000000001') then
+    raise exception 'Se perdió la atribución, la nota, la reserva o su historial';
+  end if;
+end $$;
+reset role;
+rollback;

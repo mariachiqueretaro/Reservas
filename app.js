@@ -86,7 +86,7 @@
         loadMonthData(currentMonth);
       }
       const profileBody = document.getElementById('modalBody');
-      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .recycle-panel, .admin-users-panel, #resetUserForm, #createUserForm')) {
+      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .recycle-panel, .admin-users-panel, #resetUserForm, #lifecycleUserForm, #createUserForm')) {
         closeModal(true);
         profileBody.replaceChildren();
       }
@@ -660,6 +660,9 @@
         } else if (event.target.id === 'resetUserForm') {
           event.preventDefault();
           resetUserPassword(event.target);
+        } else if (event.target.id === 'lifecycleUserForm') {
+          event.preventDefault();
+          changeUserLifecycle(event.target);
         } else if (event.target.id === 'passwordChangeForm') {
           event.preventDefault();
           changePassword(event.target);
@@ -698,7 +701,7 @@
         'active', 'form-modal-active', 'reservation-form-modal', 'share-preview-modal', 'profile-modal'
       );
       const modalBody = document.getElementById('modalBody');
-      if (modalBody?.querySelector?.('.admin-users-panel, #resetUserForm, #createUserForm')) modalBody.replaceChildren();
+      if (modalBody?.querySelector?.('.admin-users-panel, #resetUserForm, #lifecycleUserForm, #createUserForm')) modalBody.replaceChildren();
       document.body.style.overflow = '';
       activeEventId = null;
       preparedAgendaText = '';
