@@ -21,7 +21,7 @@ function fixture(responses = [], metadata = []) {
       const q = {table, operations: []};
       calls.push(q);
       const chain = {};
-      for (const method of ['select','order','limit','eq','gte','lt','range']) {
+      for (const method of ['select','order','limit','eq','gte','lt','range','or','gt']) {
         chain[method] = (...args) => {q.operations.push([method,...args]); return chain;};
       }
       chain.then = (resolve, reject) => {
@@ -279,4 +279,64 @@ test('month loading and period selection use Bogota time even at UTC New Year', 
   assert.equal(f.run('isPastMonth("noviembre-2026")'), true);
   assert.equal(f.run('isFutureMonth("enero-2027")'), true);
   assert.equal(f.run('getCurrentColombiaMonth()'), 'diciembre-2026');
+});
+
+test('deposits use the server aggregate when available and never fall back on permission errors',async()=>{
+  const serverRows=[{encargado:'Tatan',total_pendiente:120000,total_aplazado:100000}];
+  const f=fixture([], [ok(serverRows),{data:null,error:{code:'42501',message:'No autorizado'}}]);
+  f.run('currentUser={id:"member"}; isEventAdmin=false;');
+  assert.deepEqual(json(await f.run('fetchPendingDepositsByManager("member",0,false)')),serverRows);
+  await assert.rejects(f.run('fetchPendingDepositsByManager("member",0,false)'),error=>error.code==='42501');
+  assert.deepEqual(f.calls.map(call=>call.rpc),['pending_deposits_by_manager','pending_deposits_by_manager']);
+});
+
+test('compatibility query groups pending amounts by manager with RLS and explicit scope',async()=>{
+  const date='2030-05-10';
+  const deposit=(id,encargado,amount,fecha,hora,created_by='member',aplazado=false)=>({
+    id,encargado,fecha,hora,created_by,aplazado,event_private_details:{abono_cliente:amount}
+  });
+  const rows=[
+    deposit('a','Tatán',120000,null,null,'member',true),
+    deposit('b',' tatan  ',35000,date,'20:00'),
+    deposit('c','Cacho',45000,date,'19:01'),
+    deposit('d','Cacho',900000,'2030-05-09','19:00'),
+    deposit('e','Cacho',900000,date,'19:00:00'),
+    deposit('f','Sin abonos',0,date,'20:30'),
+    deposit('g','Tatán',85000,null,null,'other',true),
+    deposit('h','Peña',60000,null,null,'other',true),
+    deposit('i','Pena',50000,null,null,'other',true)
+  ];
+  const missing={data:null,error:{code:'PGRST202',message:'RPC no instalada'}};
+  const f=fixture([ok(rows),ok(rows)],[missing,missing]);
+  f.run('currentUser={id:"member"}; isEventAdmin=false; window.ReservasDateUtils.currentDateTimeInBogota=()=>({date:"2030-05-10",time:"19:00"})');
+  const member=json(await f.run('fetchPendingDepositsByManager("member",0,false)'));
+  assert.deepEqual(member,[
+    {encargado:'Cacho',total_pendiente:'45000.00',total_aplazado:'0.00',cantidad_aplazados:0},
+    {encargado:'Tatán',total_pendiente:'155000.00',total_aplazado:'120000.00',cantidad_aplazados:1}
+  ]);
+  assert.deepEqual(operation(f.calls[1],'eq'),['eq','created_by','member']);
+  assert.deepEqual(operation(f.calls[1],'or'),['or','aplazado.eq.true,fecha.gte.2030-05-10']);
+  assert.deepEqual(operation(f.calls[1],'gt'),['gt','event_private_details.abono_cliente',0]);
+  f.run('isEventAdmin=true;');
+  const admin=json(await f.run('fetchPendingDepositsByManager("member",0,true)'));
+  assert.equal(admin.length,4);
+  assert.deepEqual(admin.find(row=>row.encargado==='Tatán'),{encargado:'Tatán',total_pendiente:'240000.00',total_aplazado:'205000.00',cantidad_aplazados:2});
+  assert.ok(admin.some(row=>row.encargado==='Peña')&&admin.some(row=>row.encargado==='Pena'));
+  assert.ok(!operation(f.calls[3],'eq'));
+});
+
+test('compatibility query paginates and rejects a changed session',async()=>{
+  const page=Array.from({length:1000},(_,i)=>({id:String(i),encargado:'Ana',aplazado:true,created_by:'member',event_private_details:{abono_cliente:'0.01'}}));
+  const slow=deferred();
+  const f=fixture([ok(page),ok([page[0]]),slow.promise],Array.from({length:2},()=>({data:null,error:{code:'42883'}})));
+  f.run('currentUser={id:"member"}; isEventAdmin=false;');
+  const result=json(await f.run('fetchPendingDepositsByManager("member",0,false)'));
+  assert.equal(result[0].total_pendiente,'10.01');
+  assert.deepEqual(operation(f.calls[2],'range'),['range',1000,1999]);
+  const pending=f.run('fetchPendingDepositsByManager("member",0,false)');
+  await Promise.resolve();
+  await Promise.resolve();
+  f.run('agendaSessionVersion++');
+  slow.resolve(ok(page));
+  await assert.rejects(pending,/sesión cambió/);
 });

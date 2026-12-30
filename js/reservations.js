@@ -568,9 +568,8 @@
       await Promise.all([
         (async () => {
           try {
-            const {data, error} = await supabaseClient.rpc('pending_deposits_by_manager');
+            const data = await fetchPendingDepositsByManager(userId, sessionVersion, admin);
             if (!valid()) return;
-            if (error || !Array.isArray(data)) throw error || new Error('Respuesta inválida');
             summary.innerHTML = renderDepositsByManager(data);
           } catch {
             if (valid()) retry(summary, 'No fue posible consultar los abonos.');

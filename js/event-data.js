@@ -165,6 +165,42 @@
       .replace(/[\u0300\u0301\u0308]/g, '').normalize('NFC');
   }
 
+  // Equivalente a pending_deposits_by_manager; se usa si aún no se ha instalado
+  // la RPC. Agrupa únicamente filas ya autorizadas por RLS sin datos comerciales adicionales.
+  function summarizePendingDepositsByManager(rows, now) {
+    const managers = new Map();
+    for (const row of rows) {
+      const time = String(row.hora ?? '');
+      const canonicalTime = /^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/.test(time);
+      const pending = row.aplazado === true || row.fecha > now.date ||
+        (row.fecha === now.date && (!canonicalTime || (time.length === 5 ? time + ':00' : time) > now.time + ':00'));
+      if (!pending) continue;
+      const details = Array.isArray(row.event_private_details)
+        ? row.event_private_details[0] : row.event_private_details;
+      const value = Number(details?.abono_cliente);
+      if (!Number.isFinite(value) || value <= 0) continue;
+      const cents = BigInt(Math.round(value * 100));
+      const name = String(row.encargado || '').replace(/\s+/g, ' ').trim();
+      const key = profileManagerKey(name);
+      if (!managers.has(key)) managers.set(key, {encargado: name || null, pending: 0n, postponed: 0n, count: 0});
+      const manager = managers.get(key);
+      manager.pending += cents;
+      if (row.aplazado === true) {
+        manager.postponed += cents;
+        manager.count++;
+      }
+    }
+    const money = cents => String(cents / 100n) + '.' + String(cents % 100n).padStart(2,'0');
+    return [...managers.values()]
+      .sort((a,b) => String(a.encargado || '').localeCompare(String(b.encargado || ''), 'es'))
+      .map(manager => ({
+        encargado: manager.encargado,
+        total_pendiente: money(manager.pending),
+        total_aplazado: money(manager.postponed),
+        cantidad_aplazados: manager.count
+      }));
+  }
+
   // Resumen de un período: la utilidad pertenece al encargado, no al creador.
   function summarizeProfileUtilityPeriod(events, now, managerNames = new Map()) {
     const empty = () => ({pastTotal: 0, futureTotal: 0, pastCount: 0, futureCount: 0});
@@ -428,6 +464,7 @@
     calculateEventUtilityForEvent,
     summarizeEventUtilities,
     summarizeProfileUtilities,
+    summarizePendingDepositsByManager,
     canManageEvent,
     findSchedulingConflict,
     requiresPasswordChange,

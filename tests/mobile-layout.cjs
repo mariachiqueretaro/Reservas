@@ -229,7 +229,7 @@ async function run(engine, name) {
       assert((await page.locator('#modalBody').innerText()).includes(example.lugar));
       assert.match(await page.locator('.modal-date-time').innerText(), /1:00 PM/);
       const utilityRow = page.locator('.event-utility-row');
-      assert.equal(await utilityRow.locator('.modal-label').innerText(), 'UTILIDAD PROYECTADA DEL ENCARGADO · ' + longName);
+      assert.equal(await utilityRow.locator('.modal-label').innerText(), 'UTILIDAD PROYECTADA DEL ENCARGADO · ' + longName.toUpperCase());
       assert.equal(await utilityRow.locator('.modal-value').innerText(),
         await page.evaluate(() => formatMoney(270000)));
       if (width === 390) {

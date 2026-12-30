@@ -149,6 +149,43 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado,pago,pago_musico,num
       return events;
     }
 
+    async function fetchPendingDepositsByManager(userId, sessionVersion, admin) {
+      const check = () => {
+        if (!supabaseClient || admin !== isEventAdmin || !isCurrentAgendaSession(userId, sessionVersion)) {
+          throw new Error('La sesión cambió antes de completar la consulta.');
+        }
+      };
+      check();
+      const result = await supabaseClient.rpc('pending_deposits_by_manager');
+      check();
+      if (!result.error) {
+        if (!Array.isArray(result.data)) throw new Error('Respuesta de abonos inválida.');
+        return result.data;
+      }
+      // Compatibilidad solamente si la RPC no existe (instalación anterior).
+      // Los errores de permisos, red y validación se muestran; no se ocultan.
+      if (!['PGRST202','42883'].includes(result.error.code)) throw result.error;
+      const now = window.ReservasDateUtils.currentDateTimeInBogota();
+      const rows = [];
+      for (let offset = 0; ; offset += 1000) {
+        check();
+        let query = supabaseClient.from('events')
+          .select('id,fecha,hora,aplazado,encargado,created_by,event_private_details!inner(abono_cliente)')
+          .or(`aplazado.eq.true,fecha.gte.${now.date}`)
+          .gt('event_private_details.abono_cliente', 0)
+          .order('id')
+          .range(offset, offset + 999);
+        if (!admin) query = query.eq('created_by', userId);
+        const {data,error} = await query;
+        check();
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error('Respuesta de abonos inválida.');
+        rows.push(...data.filter(row => admin || row.created_by === userId));
+        if (data.length < 1000) break;
+      }
+      return window.ReservasEventData.summarizePendingDepositsByManager(rows, now);
+    }
+
     // ========================================
     // CARGA DE DATOS
     // ========================================
