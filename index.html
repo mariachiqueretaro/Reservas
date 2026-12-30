@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f5f7fa" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261230-menu-1" />
+  <link rel="stylesheet" href="styles.css?v=20261230-menu-2" />
 
 </head>
 
@@ -25,8 +25,8 @@
       </div>
       <div class="header-actions">
         <span id="authStatus" class="auth-status">Conectando...</span>
-        <button id="loginButton" class="btn auth-button" type="button">Iniciar sesión</button>
-        <button id="addEventButton" class="btn auth-button primary" type="button" disabled>＋ Agregar evento</button>
+        <button id="loginButton" class="btn auth-button" type="button" hidden>Iniciar sesión</button>
+        <button id="addEventButton" class="btn auth-button primary" type="button" hidden disabled>＋ Agregar evento</button>
         <details class="account-menu" id="accountMenu" hidden>
           <summary><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menú</summary>
           <nav aria-label="Opciones de cuenta">
@@ -54,7 +54,7 @@
           <input type="text" id="searchInput" placeholder="Buscar reservas..."
             aria-label="Buscar por fecha, lugar o encargado" autocomplete="off">
         </div>
-        <button id="shareAgendaButton" class="share-button" type="button" disabled
+        <button id="shareAgendaButton" class="share-button" type="button" hidden disabled
           aria-label="Preparar para compartir la agenda futura">Compartir agenda</button>
       </div>
       <div id="shareStatus" class="share-status" role="status" aria-live="polite"></div>
@@ -199,7 +199,7 @@
   <script src="supabase-config.js"></script>
   <script src="js/date-utils.js?v=20261225-hide-notes-1"></script>
   <script src="js/event-data.js?v=20261230-utilidades-encargado-1"></script>
-  <script src="js/auth.js?v=20261230-menu-1" defer></script>
+  <script src="js/auth.js?v=20261230-menu-2" defer></script>
   <script src="js/reservations.js?v=20261230-utilidades-encargado-1" defer></script>
   <script src="js/stats.js?v=20261227-controls-1" defer></script>
   <script src="js/agenda-views.js?v=20261227-cleanup-1" defer></script>

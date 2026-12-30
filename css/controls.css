@@ -208,6 +208,9 @@
     }
     @media (max-width: 480px) {
       .header-actions:has(.account-menu:not([hidden])) { grid-template-columns: 1fr auto; }
+      .header-actions > #loginButton:not([hidden]) { grid-column: 1 / -1; }
       .account-menu summary { padding-inline: 12px; }
       .account-menu nav { width: 100%; }
     }
+
+    #shareAgendaButton:disabled { display: none; }

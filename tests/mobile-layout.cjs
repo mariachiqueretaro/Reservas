@@ -165,6 +165,9 @@ async function run(engine, name) {
     const close = () => page.locator('#modalClose').click();
     const row = page.locator('#tableBody tr[onclick]').first();
     await auth('Solo lectura');
+    for (const id of ['addEventButton', 'shareAgendaButton', 'shareStatus']) {
+      assert.equal(await page.locator('#' + id).isVisible(), false, id);
+    }
     assert.equal(await page.locator('#accountMenu').isVisible(), false);
     await row.waitFor();
     assert(await page.locator('#addEventButton').isDisabled());
@@ -193,6 +196,9 @@ async function run(engine, name) {
     await page.locator('#loginForm [name="password"]').fill('test-password');
     await page.locator('#loginForm [type="submit"]').click();
     await auth('Administrador');
+    for (const id of ['addEventButton', 'shareAgendaButton']) {
+      assert.equal(await page.locator('#' + id).isVisible(), true, id);
+    }
     await row.waitFor();
 
     const toggle = page.locator('#accountMenu summary');
@@ -434,6 +440,9 @@ async function run(engine, name) {
     // Closing the session must also remove both note columns and private text.
     await chooseAccountAction('#logoutButton');
     await auth('Solo lectura');
+    for (const id of ['addEventButton', 'shareAgendaButton', 'shareStatus']) {
+      assert.equal(await page.locator('#' + id).isVisible(), false, id);
+    }
     assert.equal(await page.locator('#accountMenu').isVisible(), false);
     assert.equal(await page.locator('#inviteUserButton').isVisible(), false);
     assert.equal(await page.locator('#postponedButton').isVisible(), false);

@@ -148,53 +148,22 @@ function updateAuthControls() {
     menu.hidden = !currentUser;
     if (!currentUser || mustChangePassword) menu.open = false;
   }
-  loginButton.hidden = Boolean(currentUser);
-  profileButton.hidden = !currentUser || mustChangePassword;
-  profileButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
+  loginButton.hidden = Boolean(currentUser) || !supabaseClient;
   logoutButton.hidden = !currentUser;
-  inviteUserButton.hidden = !isEventAdmin || mustChangePassword;
-  inviteUserButton.disabled = !isEventAdmin || !supabaseClient || mustChangePassword;
-  inviteUserButton.title = isEventAdmin
-    ? 'Consultar y gestionar usuarios'
-    : 'Solo el administrador puede gestionar usuarios';
-  if (postponedButton) {
-    postponedButton.hidden = !currentUser || mustChangePassword;
-    postponedButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
-  }
-  addEventButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
-  addEventButton.title = mustChangePassword
-    ? 'Cambia tu contraseña para continuar'
-    : currentUser
-      ? 'Agregar un evento'
-      : 'Inicia sesión para agregar eventos';
-  if (shareAgendaButton) {
-    const canShareAgenda = Boolean(currentUser && supabaseClient && !mustChangePassword);
-    shareAgendaButton.disabled = !canShareAgenda;
-    shareAgendaButton.title = canShareAgenda
-      ? 'Compartir la agenda futura'
-      : mustChangePassword
-        ? 'Cambia tu contraseña para continuar'
-        : supabaseClient
-          ? 'Inicia sesión para compartir la agenda'
-          : 'Conecta Supabase para compartir la agenda';
-    shareAgendaButton.setAttribute('aria-label', shareAgendaButton.title);
-
-    const shareStatus = document.getElementById('shareStatus');
-    if (!canShareAgenda && supabaseClient) {
-      setShareStatus(
-        mustChangePassword
-          ? 'Cambia tu contraseña para continuar.'
-          : 'Inicia sesión para compartir la agenda.',
-        'info'
-      );
-      if (shareStatus) shareStatus.dataset.authPrompt = 'true';
-    } else if (shareStatus?.dataset.authPrompt) {
-      delete shareStatus.dataset.authPrompt;
-      setShareStatus('');
-    }
-
-    if (!canShareAgenda &&
-        document.getElementById('eventModal')?.classList.contains('share-preview-modal')) {
+  const canUseAgenda = Boolean(currentUser && supabaseClient && !mustChangePassword);
+  const setAvailable = (button, available) => {
+    if (!button) return;
+    button.hidden = !available;
+    button.disabled = !available;
+  };
+  setAvailable(profileButton, canUseAgenda);
+  setAvailable(postponedButton, canUseAgenda);
+  setAvailable(inviteUserButton, canUseAgenda && isEventAdmin);
+  setAvailable(addEventButton, canUseAgenda);
+  setAvailable(shareAgendaButton, canUseAgenda);
+  if (!canUseAgenda) {
+    setShareStatus('');
+    if (document.getElementById('eventModal')?.classList.contains('share-preview-modal')) {
       closeModal();
     }
   }
@@ -281,9 +250,10 @@ async function openAdminUsersPanel(page = 1, notice = '') {
     if (!isCurrent()) return;
     if (!Array.isArray(data?.users)) throw new Error('La respuesta de usuarios no es válida.');
     host.innerHTML = `<div class="profile-event-list">${data.users.length ? data.users.map(renderAdminUserCard).join('') : '<p class="profile-empty">No hay usuarios en esta página.</p>'}</div>
-      <div class="form-actions"><button type="button" id="adminUsersPrev" class="modal-btn-secondary" ${page <= 1 ? 'disabled' : ''}>Anterior</button>
-      <button type="button" id="adminUsersNext" class="modal-btn-secondary" ${data.hasNext ? '' : 'disabled'}>Siguiente</button></div>
-      <p class="form-help">Página ${page}</p>`;
+      ${page > 1 || data.hasNext ? `<div class="form-actions">
+        ${page > 1 ? '<button type="button" id="adminUsersPrev" class="modal-btn-secondary">Anterior</button>' : ''}
+        ${data.hasNext ? '<button type="button" id="adminUsersNext" class="modal-btn-secondary">Siguiente</button>' : ''}
+      </div><p class="form-help">Página ${page}</p>` : ''}`;
     host.querySelector('#adminUsersPrev')?.addEventListener('click', () => openAdminUsersPanel(page - 1));
     host.querySelector('#adminUsersNext')?.addEventListener('click', () => openAdminUsersPanel(page + 1));
     host.querySelectorAll('[data-admin-reset]').forEach(button => button.addEventListener('click', () => {

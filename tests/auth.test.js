@@ -122,11 +122,15 @@ test('anonymous, member, admin and temporary-password controls remain distinct',
   assert.equal(node('authStatus').textContent, 'Solo lectura');
   assert.equal(node('loginButton').hidden, false);
   assert.equal(node('addEventButton').disabled, true);
+  assert.equal(node('addEventButton').hidden, true);
+  assert.equal(node('shareAgendaButton').hidden, true);
   assert.equal(node('inviteUserButton').hidden, true);
 
   run('currentUser = user; updateAuthControls()');
   assert.equal(node('profileButton').hidden, false);
   assert.equal(node('addEventButton').disabled, false);
+  assert.equal(node('addEventButton').hidden, false);
+  assert.equal(node('shareAgendaButton').hidden, false);
   assert.equal(node('inviteUserButton').hidden, true);
 
   run('currentUser = admin');
@@ -137,6 +141,8 @@ test('anonymous, member, admin and temporary-password controls remain distinct',
   run('currentUser = temporaryUser; mustChangePassword = true; isEventAdmin = false; updateAuthControls()');
   assert.equal(node('profileButton').hidden, true);
   assert.equal(node('addEventButton').disabled, true);
+  assert.equal(node('addEventButton').hidden, true);
+  assert.equal(node('shareAgendaButton').hidden, true);
   assert.equal(node('shareAgendaButton').disabled, true);
   assert.match(node('authStatus').textContent, /Cambio de contraseña requerido/);
 });
@@ -183,6 +189,8 @@ test('mandatory password change invokes Edge Function and signs in with the new 
   ]);
   assert.equal(run('mustChangePassword'), false);
   assert.equal(node('addEventButton').disabled, false);
+  assert.equal(node('addEventButton').hidden, false);
+  assert.equal(node('shareAgendaButton').hidden, false);
 });
 
 test('logout and user changes clear private data and pending agenda requests', async () => {
@@ -198,6 +206,8 @@ test('logout and user changes clear private data and pending agenda requests', a
   assert.equal(run('allEvents[0]._safe.notas'), '');
   assert.equal(run('monthLoadRequestId'), 1);
   assert.equal(node('addEventButton').disabled, true);
+  assert.equal(node('addEventButton').hidden, true);
+  assert.equal(node('shareAgendaButton').hidden, true);
 
   run("handleAuthStateChange('SIGNED_IN', {user})");
   assert.equal(run('currentUser.id'), user.id);
@@ -260,6 +270,8 @@ test('missing Supabase config preserves the setup warning without importing the 
   assert.match(node('backendStatusPanel').textContent, /Configura la URL/);
   assert.match(node('tableBody').innerHTML, /Configura Supabase/);
   assert.equal(node('addEventButton').disabled, true);
+  assert.equal(node('addEventButton').hidden, true);
+  assert.equal(node('shareAgendaButton').hidden, true);
 });
 
 test('reset form validates matching passwords and authorizes only an active admin', async () => {
