@@ -93,7 +93,7 @@ async function assertLayout(page, label) {
   const result = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const selectors = [
-      '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
+      '.account-menu nav', '.header-actions', '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
       '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.deposit-manager', '.profile-utility-year-filter', '#profileUtilityYear',
       '.form-grid', '.modal-body', '.table-responsive', '.admin-users-panel', '.admin-user-card'
     ];
@@ -165,6 +165,7 @@ async function run(engine, name) {
     const close = () => page.locator('#modalClose').click();
     const row = page.locator('#tableBody tr[onclick]').first();
     await auth('Solo lectura');
+    assert.equal(await page.locator('#accountMenu').isVisible(), false);
     await row.waitFor();
     assert(await page.locator('#addEventButton').isDisabled());
     const assertPublicColumns = async () => {
@@ -194,12 +195,26 @@ async function run(engine, name) {
     await auth('Administrador');
     await row.waitFor();
 
+    const toggle = page.locator('#accountMenu summary');
+    const panel = page.locator('#accountMenu nav');
+    const chooseAccountAction = async id => {
+      await toggle.click();
+      await page.locator(id).click();
+      assert.equal(await panel.isVisible(), false);
+    };
     for (const width of [320, 360, 390, 430, 600, 768, 1024, 1280]) {
       await page.setViewportSize({width, height: 844});
       const check = view => assertLayout(page, name + ' ' + width + 'px ' + view);
       await tab(/Tabla/);
       await row.waitFor();
       await check('tabla');
+      await toggle.click();
+      await check('menú de cuenta');
+      await page.keyboard.press('Escape');
+      assert.equal(await panel.isVisible(), false);
+      await toggle.click();
+      await page.locator('h1').click();
+      assert.equal(await panel.isVisible(), false);
       assert.equal(await page.locator('#eventsTable thead th').count(), 10);
       const tableRows = page.locator('#tableBody tr[onclick]');
       const invalidTableRows = await tableRows.evaluateAll(rows => rows.flatMap(row => {
@@ -293,7 +308,7 @@ async function run(engine, name) {
           await details.locator('summary').click();
         }
       }
-      await page.locator('#profileButton').click();
+      await chooseAccountAction('#profileButton');
       const currentPeriod = page.locator('[data-utility-period="2030-05"]');
       await currentPeriod.locator('.profile-utility-manager').first().waitFor();
       const selector = page.locator('#profileUtilityYear');
@@ -355,7 +370,7 @@ async function run(engine, name) {
       await selector.selectOption('2030');
       assert(await currentPeriod.evaluate(period => period.open));
       await close();
-      await page.locator('#inviteUserButton').click();
+      await chooseAccountAction('#inviteUserButton');
       const userCards = page.locator('.admin-user-card');
       await userCards.first().waitFor();
       assert.equal(await userCards.count(), 2);
@@ -390,7 +405,7 @@ async function run(engine, name) {
       await page.locator('[name=aplazado]').uncheck();
       assert.equal(await page.locator('[name=fecha]').isVisible(),true);
       await close();
-      await page.locator('#postponedButton').click();
+      await chooseAccountAction('#postponedButton');
       await page.locator('.postponed-card').waitFor();
       assert.equal(await page.locator('.deposit-manager').count(),2);
       assert.equal(await page.locator('.deposit-summary .profile-summary-card').count(),4);
@@ -417,8 +432,9 @@ async function run(engine, name) {
       console.log(name + ' ' + width + 'px: views and dialogs checked');
     }
     // Closing the session must also remove both note columns and private text.
-    await page.locator('#logoutButton').click();
+    await chooseAccountAction('#logoutButton');
     await auth('Solo lectura');
+    assert.equal(await page.locator('#accountMenu').isVisible(), false);
     assert.equal(await page.locator('#inviteUserButton').isVisible(), false);
     assert.equal(await page.locator('#postponedButton').isVisible(), false);
     await tab(/Tabla/);

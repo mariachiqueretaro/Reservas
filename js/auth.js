@@ -143,6 +143,11 @@ function updateAuthControls() {
             ? ' · Administrador'
             : ''}`
     : 'Solo lectura';
+  const menu = document.getElementById('accountMenu');
+  if (menu) {
+    menu.hidden = !currentUser;
+    if (!currentUser || mustChangePassword) menu.open = false;
+  }
   loginButton.hidden = Boolean(currentUser);
   profileButton.hidden = !currentUser || mustChangePassword;
   profileButton.disabled = !currentUser || !supabaseClient || mustChangePassword;

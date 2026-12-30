@@ -656,6 +656,26 @@
       modal?.addEventListener('click', (e) => {if (e.target === modal) closeModal();});
       document.getElementById('shareAgendaButton')?.addEventListener('click', prepareAgendaShare);
       document.getElementById('loginButton')?.addEventListener('click', showLoginForm);
+      const accountMenu = document.getElementById('accountMenu');
+      if (accountMenu) {
+        const dismiss = () => {
+          accountMenu.open = false;
+          accountMenu.querySelector('summary').focus({preventScroll: true});
+        };
+        document.addEventListener('keydown', event => {
+          if (event.key !== 'Escape' || !accountMenu.open) return;
+          event.stopImmediatePropagation();
+          dismiss();
+        });
+        accountMenu.addEventListener('click', event => {
+          if (event.target.closest('button')) dismiss();
+        }, true);
+        const closeOutside = event => {
+          if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
+        };
+        document.addEventListener('click', closeOutside, true);
+        document.addEventListener('focusin', closeOutside);
+      }
       document.getElementById('profileButton')?.addEventListener('click', openProfileOnDemand);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
       document.getElementById('inviteUserButton')?.addEventListener('click', () => openAdminUsersPanel());

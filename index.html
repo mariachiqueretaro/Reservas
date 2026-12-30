@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f5f7fa" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261230-utilidades-encargado-1" />
+  <link rel="stylesheet" href="styles.css?v=20261230-menu-1" />
 
 </head>
 
@@ -26,11 +26,16 @@
       <div class="header-actions">
         <span id="authStatus" class="auth-status">Conectando...</span>
         <button id="loginButton" class="btn auth-button" type="button">Iniciar sesión</button>
-        <button id="profileButton" class="btn auth-button" type="button" hidden>Mi perfil</button>
-        <button id="logoutButton" class="btn auth-button" type="button" hidden>Cerrar sesión</button>
-        <button id="inviteUserButton" class="btn auth-button" type="button" hidden>Usuarios</button>
-        <button id="postponedButton" class="btn auth-button" type="button" hidden>Aplazados y abonos</button>
         <button id="addEventButton" class="btn auth-button primary" type="button" disabled>＋ Agregar evento</button>
+        <details class="account-menu" id="accountMenu" hidden>
+          <summary><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menú</summary>
+          <nav aria-label="Opciones de cuenta">
+            <button id="profileButton" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>Mi perfil</button>
+            <button id="postponedButton" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v4m10-4v4M3 10h18m-11 11H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4m1 6a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-5-2v2l2 1"/></svg>Aplazados y abonos</button>
+            <button id="inviteUserButton" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 4a4 4 0 0 1 0 8m1 3a5 5 0 0 1 4 5v1"/></svg>Usuarios</button>
+            <button id="logoutButton" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-5-5 5 5-5 5"/></svg>Cerrar sesión</button>
+          </nav>
+        </details>
       </div>
     </header>
 
@@ -194,13 +199,13 @@
   <script src="supabase-config.js"></script>
   <script src="js/date-utils.js?v=20261225-hide-notes-1"></script>
   <script src="js/event-data.js?v=20261230-utilidades-encargado-1"></script>
-  <script src="js/auth.js?v=20261229-aplazados-1" defer></script>
+  <script src="js/auth.js?v=20261230-menu-1" defer></script>
   <script src="js/reservations.js?v=20261230-utilidades-encargado-1" defer></script>
   <script src="js/stats.js?v=20261227-controls-1" defer></script>
   <script src="js/agenda-views.js?v=20261227-cleanup-1" defer></script>
   <script src="js/agenda-data.js?v=20261230-utilidades-encargado-1" defer></script>
   <script src="js/share-agenda.js?v=20261225-hide-notes-1" defer></script>
-  <script src="app.js?v=20261230-utilidades-encargado-1" defer></script>
+  <script src="app.js?v=20261230-menu-1" defer></script>
   <script src="js/pwa.js?v=20261228-pwa-1" defer></script>
 </body>
 
