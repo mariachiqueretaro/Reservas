@@ -14,6 +14,10 @@
     // ========================================
     let currentMonth = getCurrentColombiaMonth();
     let allEvents = [];
+    const managedReservations = new Map();
+    function getReservationById(id) {
+      return managedReservations.get(id) || allEvents.find(event => event.id === id);
+    }
     let filteredEvents = [];
     let monthLoadRequestId = 0;
     let activeEventId = null;
@@ -39,6 +43,7 @@
 
     function resetAgendaAfterAuthUserChange() {
       agendaSessionVersion++;
+      managedReservations.clear();
       window.clearMonthlyReservations?.();
       monthLoadRequestId++;
       allEvents.forEach(event => {
@@ -68,8 +73,16 @@
     }
 
     function refreshAgendaAfterAdminCheck(roleChanged) {
-      if (roleChanged) window.clearMonthlyReservations?.();
+      if (roleChanged) {
+        managedReservations.clear();
+        window.clearMonthlyReservations?.();
+      }
       if (roleChanged && !isEventAdmin) {
+        const privateModal = document.getElementById('modalBody');
+        if (privateModal?.querySelector?.('.postponed-panel, [name=aplazado]:checked, .postponed-date')) {
+          closeModal(true);
+          privateModal.replaceChildren();
+        }
         for (const event of allEvents) {
           if (!window.ReservasEventData.canManageEvent(event, currentUser, false)) {
             event.notas = '';
@@ -86,7 +99,7 @@
         loadMonthData(currentMonth);
       }
       const profileBody = document.getElementById('modalBody');
-      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .recycle-panel, .admin-users-panel, #resetUserForm, #lifecycleUserForm, #createUserForm')) {
+      if (roleChanged && !isEventAdmin && profileBody?.querySelector?.('.profile-utility, .postponed-panel, .recycle-panel, .admin-users-panel, #resetUserForm, #lifecycleUserForm, #createUserForm')) {
         closeModal(true);
         profileBody.replaceChildren();
       }
@@ -545,7 +558,7 @@
       if (pendingViews.has(file)) return pendingViews.get(file);
       const task = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'js/' + file + '.js?v=20261227-bin-1';
+        script.src = 'js/' + file + '.js?v=20261229-aplazados-1';
         const fail = () => {
           script.remove();
           reject(new Error('No se pudo cargar la vista. Vuelve a abrirla para reintentar.'));
@@ -646,6 +659,7 @@
       document.getElementById('profileButton')?.addEventListener('click', openProfileOnDemand);
       document.getElementById('logoutButton')?.addEventListener('click', logout);
       document.getElementById('inviteUserButton')?.addEventListener('click', () => openAdminUsersPanel());
+      document.getElementById('postponedButton')?.addEventListener('click', openPostponedPanel);
       document.getElementById('addEventButton')?.addEventListener('click', () => openEventForm());
       document.getElementById('modalBody')?.addEventListener('submit', (event) => {
         if (event.target.id === 'loginForm') {
@@ -670,7 +684,13 @@
       });
       document.getElementById('modalBody')?.addEventListener('click', (event) => {
         const action = event.target.closest('[data-action]')?.dataset.action;
-        if (action === 'edit-event') openEventForm(allEvents.find(item => item.id === activeEventId));
+        if (action === 'edit-event') openEventForm(getReservationById(activeEventId));
+        if (action === 'postpone-new') openEventForm(null, true);
+        if (action === 'postponed-list') openPostponedPanel();
+        if (action === 'reschedule-event') {
+          const reservation = getReservationById(activeEventId);
+          if (reservation) openEventForm(reservation, false);
+        }
         if (action === 'delete-event') deleteEvent(activeEventId);
         if (action === 'copy-agenda-text') copyPreparedAgenda();
         if (action === 'native-share-agenda') sharePreparedAgenda();

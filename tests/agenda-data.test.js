@@ -95,7 +95,7 @@ test('an empty or failed month lookup does not select a nonexistent month', asyn
   const empty = fixture([ok([])]);
   await empty.run('refreshAvailableMonths()');
   assert.equal(empty.run('monthSelected'),false);
-  assert.deepEqual(json(empty.ui),['selector','hide',['info','No hay reservas registradas.']]);
+  assert.deepEqual(json(empty.ui),['selector','hide',['info','No hay eventos con fecha programada.']]);
   const failed = fixture([{data:null,error:new Error('offline')}], [{data:null,error:{code:'PGRST202'}}]);
   await assert.rejects(failed.run('refreshAvailableMonths()'),/offline/);
 });

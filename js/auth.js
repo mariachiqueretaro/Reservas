@@ -131,6 +131,7 @@ function updateAuthControls() {
   const profileButton = document.getElementById('profileButton');
   const logoutButton = document.getElementById('logoutButton');
   const inviteUserButton = document.getElementById('inviteUserButton');
+  const postponedButton = document.getElementById('postponedButton');
   const addEventButton = document.getElementById('addEventButton');
   const shareAgendaButton = document.getElementById('shareAgendaButton');
   if (!authStatus) return;
@@ -151,6 +152,10 @@ function updateAuthControls() {
   inviteUserButton.title = isEventAdmin
     ? 'Consultar y gestionar usuarios'
     : 'Solo el administrador puede gestionar usuarios';
+  if (postponedButton) {
+    postponedButton.hidden = !currentUser || mustChangePassword;
+    postponedButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
+  }
   addEventButton.disabled = !currentUser || !supabaseClient || mustChangePassword;
   addEventButton.title = mustChangePassword
     ? 'Cambia tu contraseña para continuar'

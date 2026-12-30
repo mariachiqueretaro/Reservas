@@ -304,3 +304,10 @@ En una instalación existente, aplicar únicamente [08-ciclo-usuarios.sql](./sup
 - La cuenta propia y las cuentas administradoras están protegidas en el servidor. El navegador nunca recibe una clave de servicio.
 - `public.admin_user_audit` conserva el actor, objetivo, acción, fecha y resultado de las operaciones; solo es accesible desde el servidor o SQL Editor autorizado. Las copias diarias posteriores incluyen esa auditoría. Un registro pendiente impide operaciones simultáneas sobre la cuenta: si hay una interrupción, verificar su estado real en Authentication y conciliar el registro pendiente en SQL Editor antes de reintentar. No borrar el registro.
 - El panel no ofrece las acciones si la migración 08 aún no está instalada. No es necesario volver a ejecutar las migraciones anteriores.
+
+### Eventos aplazados y abonos pendientes
+
+En instalaciones existentes aplica [09-eventos-aplazados.sql](./supabase/maintenance/09-eventos-aplazados.sql) después de las migraciones anteriores. En nuevas instalaciones ya está incluido en `schema.sql`.
+Esta migración no elimina ni modifica datos de las reservas previas: permite fechas y horas nulas únicamente con el estado `aplazado` y conserva los abonos privados.
+El guardado transaccional exige un abono positivo para aplazar, y registra los cambios de estado en el historial. Al reprogramar, se vuelve a validar la disponibilidad del horario.
+El panel **Aplazados y abonos** usa `pending_deposits()`: total de abonos de eventos futuros más aplazados y subtotal de aplazados. Los eventos pasados y en papelera no cuentan. Para horarios antiguos sin formato reconocido, un evento del día permanece pendiente hasta terminar el día. Los administradores ven el total global y los usuarios únicamente el de las reservas que crearon. Las cantidades son abonos registrados, no un saldo bancario.

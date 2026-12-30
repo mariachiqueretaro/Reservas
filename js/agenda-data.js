@@ -51,7 +51,7 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado,pago,pago_musico,num
       if (availableKeys.length === 0) {
         monthSelected = false;
         hideDataSections();
-        showBackendStatus('No hay reservas registradas.', 'info');
+        showBackendStatus('No hay eventos con fecha programada.', 'info');
         return;
       }
 
@@ -272,4 +272,50 @@ const PUBLIC_EVENT_COLUMNS = 'id,fecha,hora,lugar,encargado,pago,pago_musico,num
           `<tr><td colspan="${reservationColumnCount()}" class="error">⚠️ Error: ${escapeHtml(error.message)}</td></tr>`;
         showBackendStatus(`No fue posible cargar los eventos: ${error.message}`, 'error');
       }
+    }
+
+    // Consulta independiente de los meses. Los aplazados no llegan a allEvents.
+    async function fetchPostponedReservations(userId, sessionVersion) {
+      const rows = [];
+      for (let offset = 0; ; offset += 1000) {
+        if (!isCurrentAgendaSession(userId, sessionVersion)) throw new Error('La sesión cambió.');
+        const {data, error} = await supabaseClient.from('events')
+          .select(`${PUBLIC_EVENT_COLUMNS},aplazado,${PRIVATE_EVENT_COLUMNS}`)
+          .eq('aplazado', true).order('id').range(offset, offset + 999);
+        if (error) throw error;
+        if (!isCurrentAgendaSession(userId, sessionVersion)) throw new Error('La sesión cambió.');
+        rows.push(...data);
+        if (data.length < 1000) break;
+      }
+      return rows.filter(row => isEventAdmin || row.created_by === userId);
+    }
+
+    function managedReservationFromRow(row) {
+      const event = databaseRowToEvent(row);
+      event.revision = row.revision == null ? null : String(row.revision);
+      event._dateObj = event.aplazado ? null : parseEventDateObjectCached(event._dateValue, event._timeValue, `${event.id}|${event._dateValue}|${event._timeValue}`);
+      event._isPast = !event.aplazado && !window.ReservasEventData.isFutureReservation(event, window.ReservasDateUtils.currentDateTimeInBogota());
+      event._safe = Object.fromEntries(['fecha','dia','hora','lugar','encargado','notas'].map(key => [key, escapeHtml(event[key])]));
+      return event;
+    }
+
+    async function fetchManagedReservation(id) {
+      const userId = currentUser?.id;
+      const sessionVersion = agendaSessionVersion;
+      const {data, error} = await supabaseClient.from('events')
+        .select(`${PUBLIC_EVENT_COLUMNS},aplazado,${PRIVATE_EVENT_COLUMNS}`).eq('id', id).maybeSingle();
+      if (error) throw error;
+      if (!data || !isCurrentAgendaSession(userId, sessionVersion) ||
+          (!isEventAdmin && data.created_by !== userId)) return null;
+      let row = data;
+      let metadataUnavailable = false;
+      if (isEventAdmin) {
+        const {data: metadata, error: metadataError} = await supabaseClient.rpc('get_event_creation_metadata', {p_event_ids: [id]});
+        if (!isCurrentAgendaSession(userId, sessionVersion) || (!isEventAdmin && data.created_by !== userId)) return null;
+        metadataUnavailable = Boolean(metadataError);
+        if (metadata?.length && isEventAdmin) row = {...data, ...metadata[0]};
+      }
+      const event = managedReservationFromRow(row);
+      event.creationMetadataUnavailable = metadataUnavailable;
+      return event;
     }

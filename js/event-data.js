@@ -2,7 +2,8 @@
   const dateUtils = global.ReservasDateUtils;
 
   function databaseRowToEvent(row) {
-    const date = new Date(`${row.fecha}T12:00:00`);
+    const postponed = row.aplazado === true || row.fecha === null;
+    const date = postponed ? null : new Date(`${row.fecha}T12:00:00`);
     // Durante la transición, pago podía contener el importe del grupo.
     const pagoMusico = String(row.pago_musico ?? row.pago ?? 0);
     const numMusicos = String(row.num_musicos ?? 0);
@@ -15,9 +16,10 @@
       creatorEmail: row.creator_email || null,
       createdAt: row.created_at || null,
       updatedAt: row.updated_at || null,
-      fecha: date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
-      dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
-      hora: dateUtils.formatTimeForDisplay(row.hora),
+      aplazado: postponed,
+      fecha: postponed ? 'Sin fecha' : date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
+      dia: postponed ? '' : date.toLocaleDateString('es-CO', {weekday: 'long'}),
+      hora: postponed ? 'Sin hora' : dateUtils.formatTimeForDisplay(row.hora),
       _dateValue: row.fecha,
       _timeValue: row.hora,
       notas: privateDetails.notas || '',
@@ -37,15 +39,17 @@
   }
 
   function eventFormToDatabase(form) {
+    const postponed = form.elements.aplazado?.checked === true;
     const dateValue = form.elements.fecha.value;
     const date = new Date(`${dateValue}T12:00:00`);
     const musicianPayValue = form.elements.pagoMusico.value.trim();
     const musicianPay = musicianPayValue === '' ? null : Number(musicianPayValue);
     const musicianCount = Number(form.elements.numMusicos.value || 0);
     return {
-      fecha: dateValue,
-      dia: date.toLocaleDateString('es-CO', {weekday: 'long'}),
-      hora: form.elements.hora.value,
+      ...(postponed ? {aplazado: true} : {}),
+      fecha: postponed ? null : dateValue,
+      dia: postponed ? null : date.toLocaleDateString('es-CO', {weekday: 'long'}),
+      hora: postponed ? null : form.elements.hora.value,
       lugar: form.elements.lugar.value.trim(),
       encargado: form.elements.encargado.value.trim(),
       pago: musicianPay ?? 0,
@@ -208,6 +212,7 @@
   }
 
   function summarizeProfileUtilities(events, now) {
+    events = events.filter(event => !event.aplazado && event.fecha !== null);
     const currentMonth = now.date.slice(0, 7);
     const currentYear = currentMonth.slice(0, 4);
     const months = new Map([[currentMonth, []]]);
@@ -266,33 +271,36 @@
   function validateEventForm(form) {
     const fields = form.elements;
     const errors = [];
+    const postponed = fields.aplazado?.checked === true;
     const dateValue = fields.fecha.value.trim();
     const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
 
-    if (!dateMatch) {
-      errors.push({field: 'fecha', message: 'Selecciona una fecha válida.'});
-    } else {
-      const [, year, month, day] = dateMatch.map(Number);
-      const date = new Date(Date.UTC(year, month - 1, day));
-      const isRealDate = date.getUTCFullYear() === year &&
-        date.getUTCMonth() === month - 1 &&
-        date.getUTCDate() === day;
-      if (!isRealDate) {
-        errors.push({field: 'fecha', message: 'La fecha seleccionada no existe.'});
-      } else if (fields.fecha.min && dateValue < fields.fecha.min) {
-        errors.push({
-          field: 'fecha',
-          message: fields.fecha.max
-            ? 'La fecha debe estar dentro del mes seleccionado.'
-            : 'La fecha debe ser hoy o una fecha futura.'
-        });
-      } else if (fields.fecha.max && dateValue > fields.fecha.max) {
-        errors.push({field: 'fecha', message: 'La fecha debe estar dentro del mes seleccionado.'});
+    if (!postponed) {
+      if (!dateMatch) {
+        errors.push({field: 'fecha', message: 'Selecciona una fecha válida.'});
+      } else {
+        const [, year, month, day] = dateMatch.map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        const isRealDate = date.getUTCFullYear() === year &&
+          date.getUTCMonth() === month - 1 &&
+          date.getUTCDate() === day;
+        if (!isRealDate) {
+          errors.push({field: 'fecha', message: 'La fecha seleccionada no existe.'});
+        } else if (fields.fecha.min && dateValue < fields.fecha.min) {
+          errors.push({
+            field: 'fecha',
+            message: fields.fecha.max
+              ? 'La fecha debe estar dentro del mes seleccionado.'
+              : 'La fecha debe ser hoy o una fecha futura.'
+          });
+        } else if (fields.fecha.max && dateValue > fields.fecha.max) {
+          errors.push({field: 'fecha', message: 'La fecha debe estar dentro del mes seleccionado.'});
+        }
       }
-    }
 
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.hora.value)) {
-      errors.push({field: 'hora', message: 'Ingresa una hora válida.'});
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.hora.value)) {
+        errors.push({field: 'hora', message: 'Ingresa una hora válida.'});
+      }
     }
     if (!fields.lugar.value.trim()) {
       errors.push({field: 'lugar', message: 'El lugar es obligatorio.'});
@@ -324,6 +332,9 @@
       }
     });
 
+    if (postponed && !(Number(fields.abonoCliente?.value) > 0)) {
+      errors.push({field: 'abonoCliente', message: 'Registra un abono mayor que cero para aplazar el evento.'});
+    }
     const musiciansValue = fields.numMusicos.value.trim();
     const musicians = Number(musiciansValue);
     if (!/^\d+$/.test(musiciansValue) || !Number.isInteger(musicians) ||
@@ -339,6 +350,7 @@
   }
 
   function isFutureReservation(event, now) {
+    if (event.aplazado || event.fecha === null || event._dateValue === null) return false;
     const date = event._dateValue ?? event.fecha;
     const time = dateUtils.timeToInput(event._timeValue ?? event.hora);
     return date > now.date || (date === now.date && time > now.time);

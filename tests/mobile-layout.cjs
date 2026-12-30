@@ -32,6 +32,7 @@ const rows = [
 const mock = `
 export function createClient() {
   const rows = ${JSON.stringify(rows)};
+  const postponed = {...rows[0], id:'postponed-fixture', revision:1, fecha:null, dia:null, hora:null, aplazado:true, lugar:'Reserva aplazada de prueba'};
   let session = null, listener = () => {}, passwordReset = false;
   return {
     auth: {
@@ -57,13 +58,13 @@ export function createClient() {
       let selection = '', selected = rows, start = 0, end = rows.length;
       const q = {
         select(s) {selection = s; return q;},
-        eq(key, value) {selected = selected.filter(row => row[key] === value); return q;},
+        eq(key, value) {if (table === 'events' && (key === 'aplazado' && value === true || key === 'id' && value === postponed.id)) selected = [postponed]; else selected = selected.filter(row => row[key] === value); return q;},
         gte(key, value) {selected = selected.filter(row => row[key] >= value); return q;},
         lt(key, value) {selected = selected.filter(row => row[key] < value); return q;},
         order() {return q;},
         limit(n) {end = n; return q;},
         range(from, to) {start = from; end = to + 1; return q;},
-        maybeSingle: async () => ({data: {user_id: 'admin'}, error: null}),
+        maybeSingle: async () => ({data: table === 'events' ? selected[0] : {user_id: 'admin'}, error: null}),
         then(resolve, reject) {
           const privateColumns = selection.split('event_private_details(')[1]?.split(')')[0].split(',') || [];
           const data = selected.slice(start, end).map(row => Object.fromEntries(
@@ -81,7 +82,7 @@ export function createClient() {
       };
       return q;
     },
-    rpc: async (name) => ({data: name === 'reservation_months' ? [...new Set(rows.map(row => row.fecha.slice(0, 7) + '-01'))].sort() : [], error: null})
+    rpc: async (name) => ({data: name === 'pending_deposits' ? [{total_pendiente:650000,total_aplazado:100000,cantidad_aplazados:1}] : name === 'reservation_months' ? [...new Set(rows.map(row => row.fecha.slice(0, 7) + '-01'))].sort() : [], error: null})
   };
 }
 `;
@@ -379,6 +380,27 @@ async function run(engine, name) {
       }
       assert.equal(await page.locator('#eventForm [name="numMusicos"]').getAttribute('min'), '1');
       await check('formulario');
+      await page.locator('[name=aplazado]').check();
+      assert.equal(await page.locator('[name=fecha]').isVisible(),false);
+      assert.equal(await page.locator('[name=hora]').isVisible(),false);
+      assert.equal(await page.locator('[name=abonoCliente]').evaluate(el => el.required),true);
+      await check('formulario de aplazados');
+      await page.locator('[name=aplazado]').uncheck();
+      assert.equal(await page.locator('[name=fecha]').isVisible(),true);
+      await close();
+      await page.locator('#postponedButton').click();
+      await page.locator('.postponed-card').waitFor();
+      assert.equal(await page.locator('.deposit-summary .profile-summary-card').count(),2);
+      await check('aplazados y abonos');
+      await page.locator('[data-postponed-index]').click();
+      await page.locator('.postponed-date').waitFor();
+      await check('detalle aplazado');
+      await page.locator('[data-action=reschedule-event]').click();
+      await page.locator('#eventForm').waitFor();
+      assert.equal(await page.locator('[name=aplazado]').isChecked(),false);
+      assert.equal(await page.locator('[name=abonoCliente]').inputValue(),'100000');
+      assert.equal(await page.locator('[name=fecha]').isVisible(),true);
+      await check('reprogramación');
       await close();
       await page.locator('#shareAgendaButton').click();
       await page.locator('#shareMessage').waitFor();
@@ -390,6 +412,7 @@ async function run(engine, name) {
     await page.locator('#logoutButton').click();
     await auth('Solo lectura');
     assert.equal(await page.locator('#inviteUserButton').isVisible(), false);
+    assert.equal(await page.locator('#postponedButton').isVisible(), false);
     await tab(/Tabla/);
     await row.waitFor();
     await assertPublicColumns();

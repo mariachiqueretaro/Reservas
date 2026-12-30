@@ -37,6 +37,8 @@ insert into public.event_private_details (event_id,owner_id,valor_evento,pago_so
 \ir ../supabase/maintenance/07-admin-usuarios.sql
 \ir ../supabase/maintenance/08-ciclo-usuarios.sql
 \ir ../supabase/maintenance/08-ciclo-usuarios.sql
+\ir ../supabase/maintenance/09-eventos-aplazados.sql
+\ir ../supabase/maintenance/09-eventos-aplazados.sql
 
 do $$
 begin
@@ -312,6 +314,73 @@ do $$ declare eid uuid; begin
     or not exists(select 1 from public.reservation_history where event_id=eid)
     or not exists(select 1 from public.events where id=eid and created_by='00000000-0000-0000-0000-000000000001') then
     raise exception 'Se perdió la atribución, la nota, la reserva o su historial';
+  end if;
+end $$;
+reset role;
+rollback;
+
+-- Aplazamientos: sin horario, depósito positivo, privacidad, restauración y reprogramación.
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"iat":201}';
+do $$
+declare
+  e jsonb := '{"aplazado":true,"fecha":null,"dia":null,"hora":null,"lugar":"Aplazado fixture","encargado":"Prueba","pago_musico":70000,"num_musicos":6,"trans_pago":0}';
+  d jsonb := '{"pago_sonido":0,"abono_cliente":120000}';
+  eid uuid; baseline numeric; total numeric; postponed numeric;
+begin
+  select total_pendiente into baseline from public.pending_deposits();
+  begin
+    perform public.write_reservation(null,null,e,'{"pago_sonido":0,"abono_cliente":0}');
+    raise exception 'Se aceptó aplazamiento sin abono';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.write_reservation(null,null,e || '{"fecha":"2099-02-10"}',d);
+    raise exception 'Se aceptó estado contradictorio';
+  exception when invalid_parameter_value then null; end;
+  eid := public.write_reservation(null,null,e,d);
+  if not exists(select 1 from public.events where id=eid and aplazado and fecha is null and hora is null and dia is null) then
+    raise exception 'No se guardó la reserva sin fecha';
+  end if;
+  select total_pendiente,total_aplazado into total,postponed from public.pending_deposits();
+  if total <> baseline+120000 or postponed <> 120000 then raise exception 'Totales incorrectos'; end if;
+  perform public.write_reservation(eid,1,null,null,true);
+  if (select total_aplazado from public.pending_deposits()) <> 0 then raise exception 'Papelera incluida en abonos'; end if;
+  perform public.restore_reservation(eid,2);
+  if (select total_aplazado from public.pending_deposits()) <> 120000 then raise exception 'Restauración incorrecta'; end if;
+  perform public.write_reservation(eid,3,(e-'aplazado'-'dia') || '{"fecha":"2099-02-10","hora":"19:00"}','{"pago_sonido":0}');
+  select total_pendiente,total_aplazado into total,postponed from public.pending_deposits();
+  if total <> baseline+120000 or postponed <> 0 or not exists (
+    select 1 from public.events where id=eid and not aplazado and fecha='2099-02-10'
+  ) or not exists (select 1 from public.reservation_history where event_id=eid and changes->'aplazado'='[true,false]'::jsonb) then
+    raise exception 'Reprogramación no conservó el abono o historial';
+  end if;
+  perform public.write_reservation(eid,4,e,'{"pago_sonido":0}');
+  if (select total_aplazado from public.pending_deposits()) <> 120000 then raise exception 'Aplazamiento de evento existente incorrecto'; end if;
+  perform public.write_reservation(null,null,(e-'aplazado'-'dia') || '{"fecha":"2000-01-01","hora":"19:00","lugar":"Realizado fixture"}','{"pago_sonido":0,"abono_cliente":900000}');
+  if (select total_pendiente from public.pending_deposits()) <> baseline+120000 then raise exception 'Se incluyó un evento pasado'; end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+do $$
+begin
+  if exists(select 1 from public.events where lugar='Aplazado fixture') or (select total_aplazado from public.pending_deposits()) <> 0 then
+    raise exception 'Se expusieron abonos o aplazados ajenos';
+  end if;
+  perform public.write_reservation(null,null,'{"aplazado":true,"fecha":null,"hora":null,"dia":null,"lugar":"Otro aplazado","encargado":"Prueba","pago_musico":70000,"num_musicos":6,"trans_pago":0}','{"pago_sonido":0,"abono_cliente":85000}');
+  if (select total_aplazado from public.pending_deposits()) <> 85000 then raise exception 'Total propio incorrecto'; end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
+do $$ begin
+  if (select total_aplazado from public.pending_deposits()) <> 205000 or (select cantidad_aplazados from public.pending_deposits()) <> 2 then
+    raise exception 'Total administrativo incorrecto';
+  end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  if exists(select id from public.events where lugar in ('Aplazado fixture','Otro aplazado')) or has_function_privilege('anon','public.pending_deposits()','EXECUTE') then
+    raise exception 'Se expusieron aplazados o totales a visitantes';
   end if;
 end $$;
 reset role;

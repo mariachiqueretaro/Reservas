@@ -1,7 +1,7 @@
 // Formulario, persistencia y detalle de las reservas.
 // Comparte la sesión de auth.js y el estado de la agenda de app.js.
 
-    function openEventForm(event = null) {
+    function openEventForm(event = null, postponed = event?.aplazado === true) {
       if (mustChangePassword) {
         showPasswordChangeForm();
         return;
@@ -16,15 +16,16 @@
       }
 
       activeEventId = event?.id || null;
-      const config = SHEETS_CONFIG[currentMonth];
+      const today = window.ReservasDateUtils.currentDateInBogota();
+      const config = SHEETS_CONFIG[currentMonth] || currentBogotaMonthParts();
       const monthStart = monthDateString(config.year, config.month, 1);
       const monthEnd = monthDateString(config.year, config.month + 1, 0);
-      const today = window.ReservasDateUtils.currentDateInBogota();
-      const minDate = event ? monthStart : today;
-      const maxDate = event ? monthEnd : '';
+      const fixedMonth = event && !event.aplazado;
+      const minDate = fixedMonth ? monthStart : today;
+      const maxDate = fixedMonth ? monthEnd : '';
       const eventDate = event?._dateObj
         ? monthDateString(event._dateObj.getFullYear(), event._dateObj.getMonth(), event._dateObj.getDate())
-        : monthStart;
+        : today;
       const defaultDate = event ? eventDate : today;
       const musicianPayValue = event ? individualMusicianPay(event) : 70000;
       const privateFieldsSection = !event ||
@@ -65,13 +66,17 @@
       body.innerHTML = `
         <form id="eventForm" class="event-form">
           <div class="form-grid">
+            <label class="postponed-toggle form-field-wide">
+              <input type="checkbox" name="aplazado" ${postponed ? 'checked' : ''}>
+              <span><strong>Evento aplazado</strong><small>Sin fecha ni hora. Conserva el abono hasta reprogramarlo.</small></span>
+            </label>
             <label class="form-field">
               <span>Fecha *</span>
               <input name="fecha" type="date" min="${minDate}" ${maxDate ? `max="${maxDate}"` : ''} value="${defaultDate}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Hora *</span>
-              <input name="hora" type="time" value="${escapeHtml(event ? timeToInput(event._timeValue ?? event.hora) : '19:00')}" required aria-required="true">
+              <input name="hora" type="time" value="${escapeHtml(event ? timeToInput(event._timeValue ?? event.hora) || '19:00' : '19:00')}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Lugar *</span>
@@ -119,6 +124,22 @@
       `;
       const eventForm = body.querySelector('#eventForm');
       eventForm.dataset.revision = event?.revision || '';
+      const fields = eventForm.elements;
+      const updatePostponed = () => {
+        const checked = fields.aplazado.checked;
+        for (const field of [fields.fecha, fields.hora]) {
+          field.disabled = checked;
+          field.required = !checked;
+          field.setAttribute('aria-required', String(!checked));
+          field.closest('label').hidden = checked;
+        }
+        fields.abonoCliente.required = checked;
+        fields.abonoCliente.min = checked ? '0.01' : '0';
+        fields.abonoCliente.setAttribute('aria-required', String(checked));
+        fields.abonoCliente.closest('label').querySelector('span').textContent = 'Abono del cliente (COP)' + (checked ? ' *' : '');
+      };
+      fields.aplazado.addEventListener('change', updatePostponed);
+      updatePostponed();
       const expensesOutput = eventForm.querySelector('#eventExpenses');
       if (expensesOutput) {
         const updateExpenses = () => {
@@ -159,7 +180,7 @@
       if (form.dataset.stale || submit.disabled) return;
       errorBox.textContent = '';
       const eventToEdit = activeEventId
-        ? allEvents.find(event => event.id === activeEventId)
+        ? getReservationById(activeEventId)
         : null;
       if (activeEventId &&
           !window.ReservasEventData.canManageEvent(eventToEdit, currentUser, isEventAdmin)) {
@@ -191,25 +212,27 @@
       submit.disabled = true;
       errorBox.textContent = '';
       try {
-        const {data: reservationsOnDate, error: scheduleError} = await supabaseClient
-          .from('events')
-          .select('id,fecha,hora,lugar,encargado')
-          .eq('fecha', payload.fecha);
-        if (!sameForm()) return;
-        if (scheduleError) throw scheduleError;
-        const conflict = window.ReservasEventData.findSchedulingConflict(
-          reservationsOnDate || [],
-          payload.fecha,
-          payload.hora,
-          eventId
-        );
-        if (conflict) {
-          const conflictTime = window.ReservasDateUtils.formatTimeForDisplay(conflict.hora);
-          const conflictPlace = String(conflict.lugar || '').trim();
-          throw new Error(
-            `Ya existe una reserva a las ${conflictTime}${conflictPlace ? ` en ${conflictPlace}` : ''}. ` +
-            'Debe haber al menos 30 minutos de diferencia.'
+        if (!payload.aplazado) {
+          const {data: reservationsOnDate, error: scheduleError} = await supabaseClient
+            .from('events')
+            .select('id,fecha,hora,lugar,encargado')
+            .eq('fecha', payload.fecha);
+          if (!sameForm()) return;
+          if (scheduleError) throw scheduleError;
+          const conflict = window.ReservasEventData.findSchedulingConflict(
+            reservationsOnDate || [],
+            payload.fecha,
+            payload.hora,
+            eventId
           );
+          if (conflict) {
+            const conflictTime = window.ReservasDateUtils.formatTimeForDisplay(conflict.hora);
+            const conflictPlace = String(conflict.lugar || '').trim();
+            throw new Error(
+              `Ya existe una reserva a las ${conflictTime}${conflictPlace ? ` en ${conflictPlace}` : ''}. ` +
+              'Debe haber al menos 30 minutos de diferencia.'
+            );
+          }
         }
 
         // La función PostgreSQL ejecuta las dos escrituras en una sola transacción.
@@ -223,6 +246,8 @@
         if (error) throw error;
         if (!savedId) throw new Error('Supabase no confirmó el identificador de la reserva.');
         if (!sameSession()) return;
+        const reopenPostponed = payload.aplazado && sameForm();
+        managedReservations.delete(savedId);
         if (sameForm()) closeModal();
         try {
           await refreshAvailableMonths(false);
@@ -232,10 +257,20 @@
           return;
         }
         if (!sameSession()) return;
+        if (payload.aplazado) {
+          if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
+          else if (Object.keys(SHEETS_CONFIG).length) {
+            const next = Object.keys(SHEETS_CONFIG)[0];
+            switchMonth(next);
+          } else hideDataSections();
+          if (reopenPostponed && sameSession() && modalRevision === revision + 1) openPostponedPanel();
+          return;
+        }
         const [year, month] = payload.fecha.split('-').map(Number);
         const savedMonth = `${getMonthName(month - 1).toLowerCase()}-${year}`;
         if (SHEETS_CONFIG[savedMonth]) {
-          currentMonth = savedMonth;
+          // Fuerza una nueva lectura incluso si se reprogramó en el mes seleccionado.
+          monthSelected = false;
           filterMonthsByYear(year);
           switchMonth(savedMonth);
         }
@@ -259,7 +294,7 @@
       }
       if (!currentUser || !supabaseClient || !id) return;
       if (!window.ReservasEventData.canManageEvent(
-        allEvents.find(event => event.id === id),
+        getReservationById(id),
         currentUser,
         isEventAdmin
       )) {
@@ -280,6 +315,8 @@
           return;
         }
         if (error) throw error;
+        const wasPostponed = getReservationById(id)?.aplazado;
+        managedReservations.delete(id);
         if (revision === modalRevision) closeModal();
         showBackendStatus('Enviada a Mi perfil → Papelera de reciclaje. Disponible durante 30 días.', 'info');
         await refreshAvailableMonths(false);
@@ -289,6 +326,7 @@
           monthSelected = false;
           hideDataSections();
         }
+        if (wasPostponed && currentUser && modalRevision === revision + 1) openPostponedPanel();
       } catch (error) {
         console.error('Error eliminando evento:', error);
         showBackendStatus(`No fue posible completar la operación de papelera: ${error.message}`, 'error');
@@ -304,15 +342,15 @@
     };
 
     window.showModalEventById = function (id) {
-      const event = allEvents.find(item => item.id === id);
+      const event = getReservationById(id);
       if (event) renderEventDetails(event);
     };
 
     function renderEventDetails(event) {
       activeEventId = event.id;
       const d = event._dateObj;
-      const dn = d.toLocaleDateString('es-CO', {weekday: 'long'});
-      const fd = d.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'});
+      const dn = d?.toLocaleDateString('es-CO', {weekday: 'long'}) || '';
+      const fd = d?.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}) || '';
 
       const privateRows = window.ReservasEventData.canManageEvent(
         event,
@@ -344,7 +382,7 @@
         ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">GASTOS DEL EVENTO</div><div class="modal-value">${expenses === null ? 'Revisa la cantidad de músicos y los gastos' : formatMoney(expenses)}</div></div></div>`
         : '';
       // Mismos importes y criterios de inclusión que el análisis administrativo por encargado.
-      const utility = currentUser && isEventAdmin && !mustChangePassword && String(event.encargado || '').trim()
+      const utility = !event.aplazado && currentUser && isEventAdmin && !mustChangePassword && String(event.encargado || '').trim()
         ? window.ReservasEventData.calculateEventUtilityForEvent(event)
         : null;
       const utilityRow = utility !== null
@@ -359,7 +397,8 @@
       modalBody.dataset.revision = event.revision;
       const showHistory = window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin);
       modalBody.innerHTML =
-        `<div class="modal-date-section"><div class="modal-date-main"><span style="background:#d32f2f;color:white;padding:2px 10px;border-radius:6px;font-size:0.85rem;font-weight:700;">${d.getDate()}</span> ${dn.charAt(0).toUpperCase() + dn.slice(1)}, ${fd}</div><div class="modal-date-time"><span>🕐</span><span>${event._safe.hora}</span></div></div>` +
+        (event.aplazado ? '<div class="modal-date-section postponed-date"><span class="postponed-badge">APLAZADO</span><div class="modal-date-main">Sin fecha ni hora</div></div>' :
+          `<div class="modal-date-section"><div class="modal-date-main"><span style="background:#d32f2f;color:white;padding:2px 10px;border-radius:6px;font-size:0.85rem;font-weight:700;">${d.getDate()}</span> ${dn.charAt(0).toUpperCase() + dn.slice(1)}, ${fd}</div><div class="modal-date-time"><span>🕐</span><span>${event._safe.hora}</span></div></div>`) +
         `<div class="modal-row"><div class="modal-icon">📍</div><div class="modal-content-wrapper"><div class="modal-label">LUGAR</div><div class="modal-value">${event._safe.lugar || 'Sin lugar'}</div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">🎹</div><div class="modal-content-wrapper"><div class="modal-label">ENCARGADO</div><div class="modal-value">${event._safe.encargado || '-'} <span class="modal-badge modal-badge-purple">🎹 ${event._safe.encargado || '-'}</span></div></div></div>` +
         `<div class="modal-row"><div class="modal-icon">👥</div><div class="modal-content-wrapper"><div class="modal-label">MÚSICOS</div><div class="modal-value">${event.numMusicos || '0'} integrantes</div></div></div>` +
@@ -369,14 +408,14 @@
         expensesRow +
         utilityRow +
         creationMetadataSection +
-        `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge modal-badge-green">${event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
+        `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge ${event.aplazado ? 'postponed-badge' : 'modal-badge-green'}">${event.aplazado ? 'APLAZADO' : event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
         (showHistory ? '<section class="reservation-audit"><h4>Historial de modificaciones</h4><div data-history></div></section>' : '') +
-                `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Mover a papelera</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>` : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
+                `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Mover a papelera</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>${event.aplazado ? '<button type="button" class="modal-btn-primary" data-action="reschedule-event">Reprogramar</button>' : ''}` : ''}${event.aplazado ? '<button type="button" class="modal-btn-secondary" data-action="postponed-list">Volver a aplazados</button>' : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
       if (showHistory) loadReservationHistory(modalBody.querySelector('[data-history]'), event.id);
     }
 
     const historyLabels = {
-      fecha: 'Fecha', hora: 'Hora', lugar: 'Lugar', encargado: 'Encargado',
+      aplazado: 'Estado', fecha: 'Fecha', hora: 'Hora', lugar: 'Lugar', encargado: 'Encargado',
       pago_musico: 'Pago por músico', num_musicos: 'Músicos', trans_pago: 'Transporte',
       cliente_contacto: 'Contacto', valor_evento: 'Valor del evento', abono_cliente: 'Abono',
       valor_cobrar_cliente: 'Saldo por cobrar', pago_sonido: 'Sonido', gasto_extra: 'Gasto extra', notas: 'Notas'
@@ -384,6 +423,7 @@
 
     function historyValue(field, value) {
       if (value == null || value === '') return 'Sin dato';
+      if (field === 'aplazado') return value ? 'Aplazado' : 'Programado';
       if (field === 'hora') return window.ReservasDateUtils.formatTimeForDisplay(value);
       if (field === 'fecha') return String(value).split('-').reverse().join('/');
       if (typeof value === 'number' && field !== 'num_musicos') return formatMoney(value);
@@ -459,24 +499,108 @@
       button.onclick = async () => {
         if (editing && !window.confirm('¿Descartar tu borrador y cargar la versión actual?')) return;
         const revision = modalRevision;
-        const month = currentMonth;
         button.disabled = true;
         clearMonthlyReservations();
         try {
-          await loadMonthData(month);
+          const latest = await fetchManagedReservation(id);
           if (!box.isConnected || revision !== modalRevision || activeEventId !== id) return;
-          const latest = allEvents.find(item => item.id === id);
+          if (latest) managedReservations.set(id, latest);
           if (latest && latest.revision !== container.dataset.revision &&
               window.ReservasEventData.canManageEvent(latest, currentUser, isEventAdmin)) {
             if (editing) openEventForm(latest);
             else renderEventDetails(latest);
           } else {
-            box.querySelector('p').textContent = 'No se encontró una versión nueva en este mes. Comprueba la conexión o si la reserva fue movida o eliminada.';
+            box.querySelector('p').textContent = 'No se encontró una versión nueva accesible. Comprueba la conexión o si la reserva fue eliminada.';
           }
+        } catch (error) {
+          if (box.isConnected) box.querySelector('p').textContent = 'No fue posible consultar la versión actual. Reintenta.';
         } finally {
           button.disabled = false;
         }
       };
       loadReservationHistory(box.querySelector('[data-history]'), id);
       box.scrollIntoView({block:'nearest'});
+    }
+
+    // Panel accesible aun cuando no haya meses con eventos programados.
+    async function openPostponedPanel() {
+      if (mustChangePassword) return showPasswordChangeForm();
+      if (!currentUser || !supabaseClient) return showLoginForm();
+      activeEventId = null;
+      managedReservations.clear();
+      const userId = currentUser.id;
+      const sessionVersion = agendaSessionVersion;
+      const admin = isEventAdmin;
+      const body = openModal('Aplazados y abonos');
+      const revision = modalRevision;
+      const valid = () => revision === modalRevision && admin === isEventAdmin &&
+        isCurrentAgendaSession(userId, sessionVersion);
+      body.innerHTML = `<section class="profile-panel postponed-panel">
+        <p class="form-help">${admin ? 'Todas las reservas del mariachi.' : 'Solo las reservas que creaste.'}</p>
+        <div data-deposit-summary role="status">Consultando abonos…</div>
+        <div class="form-actions"><button type="button" class="modal-btn-primary" data-action="postpone-new">＋ Registrar evento aplazado</button></div>
+        <h4>Eventos sin fecha</h4>
+        <div class="profile-event-list" data-postponed-list role="status">Consultando eventos…</div>
+      </section>`;
+      const summary = body.querySelector('[data-deposit-summary]');
+      const list = body.querySelector('[data-postponed-list]');
+      const retry = (host, message) => {
+        host.textContent = message + ' ';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'modal-btn-secondary';
+        button.textContent = 'Reintentar';
+        button.onclick = openPostponedPanel;
+        host.append(button);
+      };
+      await Promise.all([
+        (async () => {
+          try {
+            const {data, error} = await supabaseClient.rpc('pending_deposits');
+            if (!valid()) return;
+            if (error || !data?.[0]) throw error || new Error('Respuesta inválida');
+            const total = data[0];
+            summary.innerHTML = `<div class="profile-summary deposit-summary">
+              <div class="profile-summary-card"><strong>${formatMoney(total.total_pendiente)}</strong><span>Abonos pendientes (total)</span></div>
+              <div class="profile-summary-card"><strong>${formatMoney(total.total_aplazado)}</strong><span>De eventos aplazados</span></div>
+            </div><p class="form-help">El total incluye los abonos de eventos futuros y aplazados. El subtotal de aplazados ya está incluido; no se suma de nuevo.</p>`;
+          } catch {
+            if (valid()) retry(summary, 'No fue posible consultar los abonos.');
+          }
+        })(),
+        (async () => {
+          try {
+            const rows = await fetchPostponedReservations(userId, sessionVersion);
+            if (!valid()) return;
+            if (!rows.length) {list.textContent = 'No hay eventos aplazados.'; return;}
+            list.innerHTML = rows.map((row, index) => {
+              const event = managedReservationFromRow(row);
+              return `<article class="profile-event-card postponed-card">
+                <div class="postponed-card-title"><span class="postponed-badge">APLAZADO</span><span>Sin fecha</span></div>
+                <div class="profile-event-place">${event._safe.lugar}</div>
+                <div class="profile-event-contact">Encargado: ${event._safe.encargado}</div>
+                <div><strong>Abono: ${event.abonoCliente === '' ? 'Sin dato' : formatMoney(event.abonoCliente)}</strong></div>
+                <button type="button" class="modal-btn-secondary" data-postponed-index="${index}">Ver detalles / reprogramar</button>
+              </article>`;
+            }).join('');
+            list.querySelectorAll('[data-postponed-index]').forEach(button => {
+              button.onclick = async () => {
+                if (!valid() || button.disabled) return;
+                button.disabled = true;
+                try {
+                  const event = await fetchManagedReservation(rows[Number(button.dataset.postponedIndex)].id);
+                  if (!valid()) return;
+                  if (!event) {openPostponedPanel(); return;}
+                  managedReservations.set(event.id, event);
+                  renderEventDetails(event);
+                } catch {
+                  if (valid()) retry(list, 'No fue posible consultar esta reserva.');
+                } finally {button.disabled = false;}
+              };
+            });
+          } catch {
+            if (valid()) retry(list, 'No fue posible consultar los eventos aplazados.');
+          }
+        })()
+      ]);
     }

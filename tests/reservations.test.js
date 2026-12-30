@@ -272,3 +272,43 @@ test('authorized deletion respects confirmation', async () => {
   assert.match(confirmed.ui[1][1], /Papelera de reciclaje/);
   assert.deepEqual(confirmed.ui.slice(2), ['refresh', 'hide']);
 });
+
+test('postponed payload has no date or time and requires an advance', () => {
+  const f = fixture();
+  f.ctx.form = form({fecha:'', hora:'', abonoCliente:'120000'});
+  f.ctx.form.elements.aplazado = {checked:true};
+  assert.equal(f.run('window.ReservasEventData.validateEventForm(form).valid'),true);
+  const payload = f.run('eventFormToDatabase(form)');
+  assert.equal(payload.aplazado, true);
+  assert.equal(payload.fecha, null);
+  assert.equal(payload.hora, null);
+  assert.equal(payload.dia, null);
+  assert.equal(f.run('privateEventFormToDatabase(form).abono_cliente'),120000);
+  f.ctx.form.elements.abonoCliente.value = '0';
+  assert.equal(f.run('window.ReservasEventData.validateEventForm(form).valid'),false);
+  f.ctx.form.elements.aplazado.checked = false;
+  assert.equal(f.run('window.ReservasEventData.validateEventForm(form).valid'),false);
+});
+
+test('postponed save calls the atomic RPC without checking a nonexistent schedule', async () => {
+  const f = fixture();
+  f.ctx.form = form({fecha:'', hora:'', abonoCliente:'120000'});
+  f.ctx.form.elements.aplazado = {checked:true};
+  f.run("openPostponedPanel = () => ui.push('aplazados')");
+  await f.run('saveEvent(form)');
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0][0],'rpc');
+  assert.equal(f.calls[0][1].p_event.aplazado,true);
+  assert.equal(f.calls[0][1].p_private.abono_cliente,120000);
+});
+
+test('postponed events never count as completed events in financial utility reports', () => {
+  const f = fixture();
+  f.run(`globalThis.postponed = databaseRowToEvent({
+    id:'p', fecha:null, hora:null, aplazado:true, encargado:'Tatan', pago_musico:70000,
+    num_musicos:6, trans_pago:0, event_private_details:{valor_evento:900000,abono_cliente:250000,pago_sonido:0,gasto_extra:0}
+  })`);
+  assert.equal(f.run('postponed.fecha'),'Sin fecha');
+  assert.equal(f.run("window.ReservasEventData.isFutureReservation(postponed,{date:'2030-01-01',time:'12:00'})"),false);
+  assert.equal(f.run("window.ReservasEventData.summarizeProfileUtilities([postponed],{date:'2030-01-01',time:'12:00'}).eventCount"),0);
+});

@@ -119,7 +119,8 @@
     function renderProfileEvents(events, now, utilityReport = null, utilityError = null) {
       const upcoming = window.ReservasEventData.filterFutureReservations(events, now);
       const upcomingIds = new Set(upcoming.map(event => event.id));
-      const past = events.filter(event => !upcomingIds.has(event.id));
+      const postponed = events.filter(event => event.fecha === null);
+      const past = events.filter(event => event.fecha !== null && !upcomingIds.has(event.id));
       const renderEventCard = event => {
         const eventDate = new Date(`${event.fecha}T12:00:00Z`);
         const dateLabel = eventDate.toLocaleDateString('es-CO', {
@@ -151,6 +152,7 @@
           <div class="profile-summary" aria-label="Resumen de tus reservas">
             <div class="profile-summary-card"><strong>${events.length}</strong><span>Total agendado</span></div>
             <div class="profile-summary-card"><strong>${past.length}</strong><span>Pasados</span></div>
+            ${postponed.length ? `<button type="button" class="modal-btn-secondary" data-action="postponed-list">Aplazados (${postponed.length})</button>` : ''}
           </div>
           ${isEventAdmin ? renderProfileUtility(utilityReport, utilityError) : ''}
           <details class="profile-history">
@@ -246,8 +248,8 @@
 
     function recycleCard(row, index) {
       const expiry = new Date(Date.parse(row.removed) + 30 * 86400000);
-      const when = row.fecha.split('-').reverse().join('/') + ' · ' +
-        window.ReservasDateUtils.formatTimeForDisplay(row.hora);
+      const when = row.fecha ? row.fecha.split('-').reverse().join('/') + ' · ' +
+        window.ReservasDateUtils.formatTimeForDisplay(row.hora) : 'Aplazado · Sin fecha';
       return `<article class="profile-event-card">
         <div class="profile-event-date">${escapeHtml(when)}</div>
         <div class="profile-event-place">${escapeHtml(row.lugar)}</div>
@@ -312,7 +314,7 @@
         const button = event.target.closest('[data-restore]');
         if (!button || !valid() || busy) return;
         const row = rows[Number(button.dataset.restore)];
-        if (!row || !window.confirm('¿Restaurar la reserva de ' + row.lugar + ' del ' + row.fecha + '?')) return;
+        if (!row || !window.confirm('¿Restaurar la reserva de ' + row.lugar + (row.fecha ? ' del ' + row.fecha : ' (aplazada, sin fecha)') + '?')) return;
         const message = button.parentElement.querySelector('[role="alert"]');
         message.textContent = '';
         busy = true;
