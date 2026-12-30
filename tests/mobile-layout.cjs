@@ -402,6 +402,16 @@ async function run(engine, name) {
         assert.equal(await page.locator(`#eventForm [name="${name}"]`).evaluate(el => el.required), false);
       }
       assert.equal(await page.locator('#eventForm [name="numMusicos"]').getAttribute('min'), '1');
+      const transport = page.locator('[name=transPago]');
+      const sound = page.locator('[name=pagoSonido]');
+      assert.equal(await transport.inputValue(), '20000');
+      assert.equal(await sound.inputValue(), '20000');
+      await page.locator('[name=numMusicos]').fill('5');
+      const expenses = page.locator('#eventExpenses');
+      assert.equal(await expenses.textContent(), await formatUtility(390000));
+      await transport.fill('15000');
+      await sound.fill('0');
+      assert.equal(await expenses.textContent(), await formatUtility(365000));
       const price = page.locator('[name=valorEvento]');
       const deposit = page.locator('[name=abonoCliente]');
       const balance = page.locator('[name=valorCobrarCliente]');
@@ -445,6 +455,9 @@ async function run(engine, name) {
       assert.equal(await page.locator('[name=aplazado]').isChecked(),false);
       assert.equal(await page.locator('[name=abonoCliente]').inputValue(),'100000');
       assert.equal(await page.locator('[name=fecha]').isVisible(),true);
+      assert.equal(await transport.inputValue(), '30000');
+      assert.equal(await sound.inputValue(), '0');
+      assert.equal(await balance.inputValue(), '550000');
       await check('reprogramación');
       await close();
       await page.locator('#shareAgendaButton').click();
