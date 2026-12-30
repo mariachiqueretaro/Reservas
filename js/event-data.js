@@ -59,15 +59,35 @@
     };
   }
 
+  // Restar en centavos evita errores de redondeo con importes decimales.
+  function clientBalance(total, deposit) {
+    const price = parseNonnegativeAmount(total);
+    const paid = parseNonnegativeAmount(deposit);
+    if (price === null || paid === null) return null;
+    return (Math.round(price * 100) - Math.round(paid * 100)) / 100;
+  }
+
+  function formBalance(fields) {
+    const {valorEvento: total, abonoCliente: deposit, valorCobrarCliente: balance} = fields;
+    const calculated = clientBalance(total.value, deposit.value);
+    const unchanged = total.value === total.defaultValue && deposit.value === deposit.defaultValue;
+    const stored = parseNonnegativeAmount(balance.defaultValue);
+    // Conservar ajustes anteriores al editar otros datos de la reserva.
+    const adjusted = unchanged && calculated !== null && stored !== null && stored !== calculated;
+    return {calculated, adjusted, unchanged};
+  }
+
   function privateEventFormToDatabase(form) {
     const fields = form.elements;
+    const {calculated, adjusted} = formBalance(fields);
     const optionalAmount = value => value.trim() === '' ? null : Number(value);
     return {
       notas: fields.notas.value.trim(),
       cliente_contacto: fields.clienteContacto.value.trim() || null,
       valor_evento: optionalAmount(fields.valorEvento.value),
       abono_cliente: optionalAmount(fields.abonoCliente.value),
-      valor_cobrar_cliente: optionalAmount(fields.valorCobrarCliente.value),
+      valor_cobrar_cliente: calculated !== null && calculated >= 0 && !adjusted
+        ? calculated : optionalAmount(fields.valorCobrarCliente.value),
       pago_sonido: optionalAmount(fields.pagoSonido.value),
       gasto_extra: optionalAmount(fields.gastoExtra.value)
     };
@@ -368,6 +388,12 @@
       }
     });
 
+    if (fields.valorEvento && fields.abonoCliente && fields.valorCobrarCliente) {
+      const {calculated, unchanged} = formBalance(fields);
+      if (calculated !== null && calculated < 0 && !unchanged) {
+        errors.push({field: 'abonoCliente', message: 'El abono no puede superar el valor del evento.'});
+      }
+    }
     if (postponed && !(Number(fields.abonoCliente?.value) > 0)) {
       errors.push({field: 'abonoCliente', message: 'Registra un abono mayor que cero para aplazar el evento.'});
     }
@@ -457,6 +483,8 @@
     databaseRowToEvent,
     eventFormToDatabase,
     privateEventFormToDatabase,
+    clientBalance,
+    formBalance,
     calculateEventUtility,
     calculateTotalMusicianPay,
     calculateEventExpenses,

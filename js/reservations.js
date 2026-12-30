@@ -48,8 +48,9 @@
             <input name="abonoCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.abonoCliente ?? '')}">
           </label>
           <label class="form-field">
-            <span>Valor a cobrar al cliente (saldo pendiente, COP)</span>
-            <input name="valorCobrarCliente" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
+            <span>Saldo a cobrar al finalizar el evento (COP)</span>
+            <input name="valorCobrarCliente" aria-describedby="balanceHint" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event?.valorCobrarCliente ?? '')}">
+            <small id="balanceHint" aria-live="polite"></small>
           </label>
           <label class="form-field">
             <span>Gasto extra (COP)</span>
@@ -125,6 +126,31 @@
       const eventForm = body.querySelector('#eventForm');
       eventForm.dataset.revision = event?.revision || '';
       const fields = eventForm.elements;
+      const balance = fields.valorCobrarCliente;
+      const hint = eventForm.querySelector('#balanceHint');
+      const initialBalance = window.ReservasEventData.formBalance(fields);
+      let manualBalance = initialBalance.calculated === null || initialBalance.adjusted ? balance.value : '';
+      const updateBalance = () => {
+        const {calculated, adjusted} = window.ReservasEventData.formBalance(fields);
+        balance.readOnly = calculated !== null && !adjusted;
+        if (calculated === null) {
+          balance.value = manualBalance;
+          hint.textContent = 'Ingresa el valor y el abono para calcular el saldo. Si no hubo abono, escribe 0.';
+        } else if (calculated < 0) {
+          balance.value = adjusted ? balance.defaultValue : '';
+          hint.textContent = 'El abono supera el valor del evento. Revisa los importes.';
+        } else if (adjusted) {
+          balance.value = balance.defaultValue;
+          hint.textContent = 'Saldo anterior distinto. Valor menos abono: ' + formatMoney(calculated) + '. Revisa el saldo antes de guardar.';
+        } else {
+          balance.value = String(calculated);
+          hint.textContent = calculated === 0 ? 'Sin saldo pendiente.' : 'Valor menos abono: ' + formatMoney(calculated);
+        }
+      };
+      balance.addEventListener('input', () => { manualBalance = balance.value; });
+      fields.valorEvento.addEventListener('input', updateBalance);
+      fields.abonoCliente.addEventListener('input', updateBalance);
+      updateBalance();
       const updatePostponed = () => {
         const checked = fields.aplazado.checked;
         for (const field of [fields.fecha, fields.hora]) {
@@ -352,6 +378,14 @@
       const dn = d?.toLocaleDateString('es-CO', {weekday: 'long'}) || '';
       const fd = d?.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}) || '';
 
+      const calculated = window.ReservasEventData.clientBalance(event.valorEvento, event.abonoCliente);
+      const recorded = event.valorCobrarCliente;
+      const hasRecorded = recorded != null && recorded !== '';
+      const discrepancy = hasRecorded && calculated !== null && Number(recorded) !== calculated;
+      const balance = hasRecorded ? recorded : calculated;
+      const balanceMessage = calculated !== null && calculated < 0
+        ? 'El abono supera el valor del evento. Revisa los importes.'
+        : discrepancy ? 'Saldo registrado distinto. Valor menos abono: ' + formatMoney(calculated) : '';
       const privateRows = window.ReservasEventData.canManageEvent(
         event,
         currentUser,
@@ -367,8 +401,8 @@
         event.abonoCliente !== ''
           ? `<div class="modal-row"><div class="modal-icon">💳</div><div class="modal-content-wrapper"><div class="modal-label">ABONO DEL CLIENTE · ${escapeHtml(String(event.encargado || 'Sin encargado').trim())}</div><div class="modal-value">${formatMoney(event.abonoCliente)}</div></div></div>`
           : '',
-        event.valorCobrarCliente !== ''
-          ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">VALOR A COBRAR AL CLIENTE</div><div class="modal-value">${formatMoney(event.valorCobrarCliente)}</div></div></div>`
+        balance !== null
+          ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">SALDO A COBRAR AL FINALIZAR EL EVENTO</div><div class="modal-value">${balance < 0 ? '' : formatMoney(balance)}</div>${balanceMessage ? `<small>${balanceMessage}</small>` : ''}</div></div>`
           : '',
         event.pagoSonido !== ''
           ? `<div class="modal-row"><div class="modal-icon">🔊</div><div class="modal-content-wrapper"><div class="modal-label">PAGO DE SONIDO</div><div class="modal-value">${formatMoney(event.pagoSonido)}</div></div></div>`

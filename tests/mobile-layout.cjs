@@ -402,11 +402,27 @@ async function run(engine, name) {
         assert.equal(await page.locator(`#eventForm [name="${name}"]`).evaluate(el => el.required), false);
       }
       assert.equal(await page.locator('#eventForm [name="numMusicos"]').getAttribute('min'), '1');
+      const price = page.locator('[name=valorEvento]');
+      const deposit = page.locator('[name=abonoCliente]');
+      const balance = page.locator('[name=valorCobrarCliente]');
+      await price.fill('800000');
+      await deposit.fill('200000');
+      assert.equal(await balance.inputValue(), '600000');
+      assert.equal(await balance.isEditable(), false);
+      await price.fill('900000');
+      assert.equal(await balance.inputValue(), '700000');
+      await deposit.fill('900000');
+      assert.equal(await balance.inputValue(), '0');
+      await deposit.fill('');
+      assert.equal(await balance.inputValue(), '');
+      assert.equal(await balance.isEditable(), true);
+      await deposit.fill('100000');
       await check('formulario');
       await page.locator('[name=aplazado]').check();
       assert.equal(await page.locator('[name=fecha]').isVisible(),false);
       assert.equal(await page.locator('[name=hora]').isVisible(),false);
       assert.equal(await page.locator('[name=abonoCliente]').evaluate(el => el.required),true);
+      assert.equal(await balance.inputValue(), '800000');
       await check('formulario de aplazados');
       await page.locator('[name=aplazado]').uncheck();
       assert.equal(await page.locator('[name=fecha]').isVisible(),true);

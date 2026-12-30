@@ -753,3 +753,24 @@ assert.equal(emptyMonthlyReport.byYear.length,1);
 assert.equal(emptyMonthlyReport.byYear[0].year,'2026');
 assert.equal(emptyMonthlyReport.byYear[0].eventCount,0);
 console.log('Event data mapping tests passed.');
+
+{
+  const data = context.window.ReservasEventData;
+  assert.equal(data.clientBalance('800000', '200000'), 600000);
+  assert.equal(data.clientBalance('0.30', '0.10'), 0.2);
+  assert.equal(data.clientBalance('500000', '0'), 500000);
+  assert.equal(data.clientBalance('500000', '500000'), 0);
+  assert.equal(data.clientBalance('500000', ''), null);
+  assert.equal(data.clientBalance(null, '100000'), null);
+  const fields = {...context.eventForm.elements,
+    valorEvento: {value:'800000',defaultValue:'800000'},
+    abonoCliente: {value:'200000',defaultValue:'200000'},
+    valorCobrarCliente: {value:'450000',defaultValue:'450000'}};
+  const savedBalance = () => data.privateEventFormToDatabase({elements:fields}).valor_cobrar_cliente;
+  assert.equal(savedBalance(),450000);
+  fields.abonoCliente.value='300000';
+  assert.equal(savedBalance(),500000);
+  fields.abonoCliente.value='900000';
+  assert.ok(data.validateEventForm({elements:{...validForm.elements,abonoCliente:fields.abonoCliente,
+    valorEvento:fields.valorEvento}}).errors.some(error => error.field === 'abonoCliente'));
+}
