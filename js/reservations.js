@@ -97,7 +97,7 @@
             </label>
             <label class="form-field">
               <span>Transporte (COP) *</span>
-              <input name="transPago" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event ? String(event.transPago ?? '') : '20000')}" required aria-required="true">
+              <input name="transPago" type="number" inputmode="decimal" min="0" max="9999999999.99" step="0.01" value="${escapeHtml(event ? String(event.transPago ?? '') : '70000')}" required aria-required="true">
             </label>
             <label class="form-field">
               <span>Pago de sonido (COP) *</span>

@@ -404,11 +404,11 @@ async function run(engine, name) {
       assert.equal(await page.locator('#eventForm [name="numMusicos"]').getAttribute('min'), '1');
       const transport = page.locator('[name=transPago]');
       const sound = page.locator('[name=pagoSonido]');
-      assert.equal(await transport.inputValue(), '20000');
+      assert.equal(await transport.inputValue(), '70000');
       assert.equal(await sound.inputValue(), '20000');
       await page.locator('[name=numMusicos]').fill('5');
       const expenses = page.locator('#eventExpenses');
-      assert.equal(await expenses.textContent(), await formatUtility(390000));
+      assert.equal(await expenses.textContent(), await formatUtility(440000));
       await transport.fill('15000');
       await sound.fill('0');
       assert.equal(await expenses.textContent(), await formatUtility(365000));
