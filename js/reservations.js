@@ -33,7 +33,7 @@
         ? `
           <div class="form-field-wide private-fields-heading">
             <strong>Datos financieros y del cliente (opcionales)</strong>
-            <span>Solo el creador o el administrador puede verlos. La utilidad se calcula con el valor del evento menos los gastos registrados.</span>
+            <span>Solo el creador o el administrador puede verlos. La utilidad corresponde al encargado: valor del evento menos los gastos registrados.</span>
           </div>
           <label class="form-field">
             <span>Contacto del cliente</span>
@@ -365,7 +365,7 @@
           ? `<div class="modal-row"><div class="modal-icon">💵</div><div class="modal-content-wrapper"><div class="modal-label">VALOR DEL EVENTO</div><div class="modal-value">${formatMoney(event.valorEvento)}</div></div></div>`
           : '',
         event.abonoCliente !== ''
-          ? `<div class="modal-row"><div class="modal-icon">💳</div><div class="modal-content-wrapper"><div class="modal-label">ABONO DEL CLIENTE</div><div class="modal-value">${formatMoney(event.abonoCliente)}</div></div></div>`
+          ? `<div class="modal-row"><div class="modal-icon">💳</div><div class="modal-content-wrapper"><div class="modal-label">ABONO DEL CLIENTE · ${escapeHtml(String(event.encargado || 'Sin encargado').trim())}</div><div class="modal-value">${formatMoney(event.abonoCliente)}</div></div></div>`
           : '',
         event.valorCobrarCliente !== ''
           ? `<div class="modal-row"><div class="modal-icon">🧾</div><div class="modal-content-wrapper"><div class="modal-label">VALOR A COBRAR AL CLIENTE</div><div class="modal-value">${formatMoney(event.valorCobrarCliente)}</div></div></div>`
@@ -386,7 +386,7 @@
         ? window.ReservasEventData.calculateEventUtilityForEvent(event)
         : null;
       const utilityRow = utility !== null
-        ? `<div class="modal-row event-utility-row"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">${event._isPast ? 'UTILIDAD DEL EVENTO' : 'UTILIDAD PROYECTADA DEL EVENTO'}</div><div class="modal-value${utility > 0 ? ' money-event' : ''}">${formatMoney(utility)}</div></div></div>`
+        ? `<div class="modal-row event-utility-row"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">${event._isPast ? 'UTILIDAD DEL ENCARGADO' : 'UTILIDAD PROYECTADA DEL ENCARGADO'} · ${escapeHtml(String(event.encargado).trim())}</div><div class="modal-value${utility > 0 ? ' money-event' : ''}">${formatMoney(utility)}</div></div></div>`
         : '';
 
       const creationMetadataSection = isEventAdmin
@@ -522,6 +522,18 @@
       box.scrollIntoView({block:'nearest'});
     }
 
+    function renderDepositsByManager(rows) {
+      if (!rows.length) return '<p class="profile-empty">No hay abonos pendientes registrados.</p>';
+      return `<h4>Abonos por encargado</h4><div class="admin-utility-managers">${rows.map(row => `
+        <article class="profile-utility-manager deposit-manager">
+          <div class="profile-utility-heading"><strong>${escapeHtml(row.encargado || 'Sin encargado')}</strong></div>
+          <div class="profile-summary deposit-summary">
+            <div class="profile-summary-card" data-deposit-kind="pending"><strong>${formatMoney(row.total_pendiente)}</strong><span>Abonos pendientes (total)</span></div>
+            <div class="profile-summary-card" data-deposit-kind="postponed"><strong>${formatMoney(row.total_aplazado)}</strong><span>De eventos aplazados</span></div>
+          </div>
+        </article>`).join('')}</div><p class="form-help">Cada total corresponde a su encargado e incluye los abonos de eventos futuros y aplazados. El subtotal de aplazados ya está incluido.</p>`;
+    }
+
     // Panel accesible aun cuando no haya meses con eventos programados.
     async function openPostponedPanel() {
       if (mustChangePassword) return showPasswordChangeForm();
@@ -556,14 +568,10 @@
       await Promise.all([
         (async () => {
           try {
-            const {data, error} = await supabaseClient.rpc('pending_deposits');
+            const {data, error} = await supabaseClient.rpc('pending_deposits_by_manager');
             if (!valid()) return;
-            if (error || !data?.[0]) throw error || new Error('Respuesta inválida');
-            const total = data[0];
-            summary.innerHTML = `<div class="profile-summary deposit-summary">
-              <div class="profile-summary-card"><strong>${formatMoney(total.total_pendiente)}</strong><span>Abonos pendientes (total)</span></div>
-              <div class="profile-summary-card"><strong>${formatMoney(total.total_aplazado)}</strong><span>De eventos aplazados</span></div>
-            </div><p class="form-help">El total incluye los abonos de eventos futuros y aplazados. El subtotal de aplazados ya está incluido; no se suma de nuevo.</p>`;
+            if (error || !Array.isArray(data)) throw error || new Error('Respuesta inválida');
+            summary.innerHTML = renderDepositsByManager(data);
           } catch {
             if (valid()) retry(summary, 'No fue posible consultar los abonos.');
           }

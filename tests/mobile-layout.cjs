@@ -82,7 +82,7 @@ export function createClient() {
       };
       return q;
     },
-    rpc: async (name) => ({data: name === 'pending_deposits' ? [{total_pendiente:650000,total_aplazado:100000,cantidad_aplazados:1}] : name === 'reservation_months' ? [...new Set(rows.map(row => row.fecha.slice(0, 7) + '-01'))].sort() : [], error: null})
+    rpc: async (name) => ({data: name === 'pending_deposits_by_manager' ? [{encargado: 'Ana',total_pendiente:250000,total_aplazado:0,cantidad_aplazados:0},{encargado: postponed.encargado,total_pendiente:400000,total_aplazado:100000,cantidad_aplazados:1}] : name === 'reservation_months' ? [...new Set(rows.map(row => row.fecha.slice(0, 7) + '-01'))].sort() : [], error: null})
   };
 }
 `;
@@ -94,7 +94,7 @@ async function assertLayout(page, label) {
     const width = document.documentElement.clientWidth;
     const selectors = [
       '.search-control', '.tabs-nav', '.calendar-grid', '.stats-metrics-grid', '.stats-analysis-grid',
-      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.profile-utility-period-amounts', '.profile-utility-year-filter', '#profileUtilityYear',
+      '.stats-indicators-grid', '.weekly-earnings-row', '.profile-utility-grid', '.profile-utility-period', '.profile-utility-period > summary', '.deposit-manager', '.profile-utility-year-filter', '#profileUtilityYear',
       '.form-grid', '.modal-body', '.table-responsive', '.admin-users-panel', '.admin-user-card'
     ];
     const outside = [];
@@ -229,7 +229,7 @@ async function run(engine, name) {
       assert((await page.locator('#modalBody').innerText()).includes(example.lugar));
       assert.match(await page.locator('.modal-date-time').innerText(), /1:00 PM/);
       const utilityRow = page.locator('.event-utility-row');
-      assert.equal(await utilityRow.locator('.modal-label').innerText(), 'UTILIDAD PROYECTADA DEL EVENTO');
+      assert.equal(await utilityRow.locator('.modal-label').innerText(), 'UTILIDAD PROYECTADA DEL ENCARGADO · ' + longName);
       assert.equal(await utilityRow.locator('.modal-value').innerText(),
         await page.evaluate(() => formatMoney(270000)));
       if (width === 390) {
@@ -306,17 +306,18 @@ async function run(engine, name) {
         [['2030-06',false],['2030-05',true],['2030-04',false],['year-2030',false]]);
       assert(!(await page.locator('.profile-utility').innerText()).includes('Incompleto'));
       const formatUtility = value => page.evaluate(value => formatMoney(value), value);
-      assert.equal(await currentPeriod.locator('.profile-utility-period-total').innerText(), await formatUtility(270000));
-      const monthlyCards = currentPeriod.locator('.profile-utility-period-body > .profile-utility-grid');
-      assert.equal(await monthlyCards.locator('.profile-summary-card').nth(2).locator('strong').innerText(), await formatUtility(270000));
-      assert.equal(await monthlyCards.locator('.profile-summary-card').nth(1).locator('strong').innerText(), await formatUtility(1620000));
-      assert.match(await monthlyCards.locator('.profile-summary-card').nth(2).innerText(), /Total realizado · 1 evento/);
-      assert.equal(await page.locator('[data-utility-period="2030-06"] .profile-utility-period-total').innerText(), '—');
-      const nextMonthProjection = page.locator('[data-utility-period="2030-06"] .profile-utility-period-projection');
-      assert(await nextMonthProjection.isVisible());
-      assert.equal(await nextMonthProjection.innerText(), await formatUtility(270000));
-      assert.equal(await currentPeriod.locator('.profile-utility-period-projection').innerText(), await formatUtility(1620000));
-      assert.equal(await page.locator('[data-utility-period="year-2030"] .profile-utility-period-total').innerText(), await formatUtility(540000));
+      const manager = (period, encargado) => period.locator('.profile-utility-manager').filter({
+        has: page.getByText(encargado,{exact:true})
+      });
+      const amount = (period, encargado, kind) => manager(period, encargado).locator('[data-utility-kind="'+kind+'"] strong');
+      assert.equal(await page.locator('.profile-utility-period-total,.profile-utility-period-projection,.profile-utility-period-amounts,.profile-utility-period-body > .profile-utility-grid').count(),0);
+      assert.equal(await amount(currentPeriod,'Ana','realized').textContent(),await formatUtility(270000));
+      assert.equal(await amount(currentPeriod,'Ana','projected').count(),0);
+      assert.equal(await amount(currentPeriod,longName,'projected').textContent(),await formatUtility(1620000));
+      assert.equal(await amount(currentPeriod,longName,'realized').count(),0);
+      assert.equal(await amount(page.locator('[data-utility-period="2030-06"]'),longName,'projected').textContent(),await formatUtility(270000));
+      assert.equal(await amount(page.locator('[data-utility-period="year-2030"]'),'Ana','realized').textContent(),await formatUtility(540000));
+      assert.equal(await amount(page.locator('[data-utility-period="year-2030"]'),longName,'projected').textContent(),await formatUtility(1890000));
       await check('perfil y utilidades');
       const history = page.locator('.profile-history');
       await history.locator('summary').click();
@@ -338,9 +339,8 @@ async function run(engine, name) {
           periods.map(period => [period.dataset.utilityPeriod, period.open])), [[month,true],['year-' + year,false]]);
         if (year === '2031') {
           const futureAnnual = page.locator('[data-utility-period="year-2031"]');
-          assert.equal(await futureAnnual.locator('.profile-utility-period-total').innerText(), '—');
-          assert(await futureAnnual.locator('.profile-utility-period-projection').isVisible());
-          assert.equal(await futureAnnual.locator('.profile-utility-period-projection').innerText(), await formatUtility(270000));
+          assert.equal(await amount(futureAnnual,longName,'realized').count(),0);
+          assert.equal(await amount(futureAnnual,longName,'projected').textContent(),await formatUtility(270000));
         }
         await check('utilidades del año ' + year);
       }
@@ -349,7 +349,9 @@ async function run(engine, name) {
         periods.map(period => period.dataset.utilityPeriod)),
         ['2031-01','2030-06','2030-05','2030-04','2029-12','all']);
       await check('utilidades de todos los años');
-      assert.equal(await page.locator('[data-utility-period="all"] .profile-utility-period-total').innerText(), await formatUtility(810000));
+      const all = page.locator('[data-utility-period="all"]');
+      assert.equal(await amount(all,'Ana','realized').textContent(),await formatUtility(810000));
+      assert.equal(await amount(all,longName,'projected').textContent(),await formatUtility(2160000));
       await selector.selectOption('2030');
       assert(await currentPeriod.evaluate(period => period.open));
       await close();
@@ -390,7 +392,13 @@ async function run(engine, name) {
       await close();
       await page.locator('#postponedButton').click();
       await page.locator('.postponed-card').waitFor();
-      assert.equal(await page.locator('.deposit-summary .profile-summary-card').count(),2);
+      assert.equal(await page.locator('.deposit-manager').count(),2);
+      assert.equal(await page.locator('.deposit-summary .profile-summary-card').count(),4);
+      const ana = page.locator('.deposit-manager').filter({has:page.getByText('Ana',{exact:true})});
+      const otherDeposits = page.locator('.deposit-manager').filter({has:page.getByText(longName,{exact:true})});
+      assert.equal(await ana.locator('[data-deposit-kind=pending] strong').innerText(),await formatUtility(250000));
+      assert.equal(await otherDeposits.locator('[data-deposit-kind=postponed] strong').innerText(),await formatUtility(100000));
+      assert(!(await page.locator('[data-deposit-summary]').innerText()).includes(await formatUtility(650000)));
       await check('aplazados y abonos');
       await page.locator('[data-postponed-index]').click();
       await page.locator('.postponed-date').waitFor();

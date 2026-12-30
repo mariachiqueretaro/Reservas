@@ -39,6 +39,8 @@ insert into public.event_private_details (event_id,owner_id,valor_evento,pago_so
 \ir ../supabase/maintenance/08-ciclo-usuarios.sql
 \ir ../supabase/maintenance/09-eventos-aplazados.sql
 \ir ../supabase/maintenance/09-eventos-aplazados.sql
+\ir ../supabase/maintenance/10-abonos-por-encargado.sql
+\ir ../supabase/maintenance/10-abonos-por-encargado.sql
 
 do $$
 begin
@@ -382,6 +384,73 @@ do $$ begin
   if exists(select id from public.events where lugar in ('Aplazado fixture','Otro aplazado')) or has_function_privilege('anon','public.pending_deposits()','EXECUTE') then
     raise exception 'Se expusieron aplazados o totales a visitantes';
   end if;
+end $$;
+reset role;
+rollback;
+
+-- Abonos siempre desglosados por encargado, respetando permisos del propietario.
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"iat":201}';
+do $$
+declare
+  e jsonb := '{"aplazado":true,"fecha":null,"dia":null,"hora":null,"lugar":"Fixture de abonos","encargado":"Tatán","pago_musico":70000,"num_musicos":6,"trans_pago":0}';
+  planned jsonb := (e-'aplazado'-'dia') || '{"fecha":"2099-06-10","hora":"19:00"}';
+  eid uuid;
+begin
+  perform public.write_reservation(null,null,e,'{"pago_sonido":0,"abono_cliente":120000}');
+  eid := public.write_reservation(null,null,planned || '{"encargado":" tatan  "}','{"pago_sonido":0,"abono_cliente":35000}');
+  perform public.write_reservation(null,null,planned || '{"encargado":"Cacho","hora":"20:00"}','{"pago_sonido":0,"abono_cliente":45000}');
+  perform public.write_reservation(null,null,planned || '{"encargado":"Cacho","fecha":"2000-01-02"}','{"pago_sonido":0,"abono_cliente":900000}');
+  perform public.write_reservation(null,null,planned || '{"encargado":"Sin abono","hora":"21:00"}','{"pago_sonido":0,"abono_cliente":0}');
+  if (select count(*) from public.pending_deposits_by_manager()) <> 2
+    or not exists (select 1 from public.pending_deposits_by_manager() where total_pendiente=155000 and total_aplazado=120000 and cantidad_aplazados=1)
+    or not exists (select 1 from public.pending_deposits_by_manager() where encargado='Cacho' and total_pendiente=45000 and total_aplazado=0) then
+    raise exception 'Abonos propios incorrectos o agrupación por encargado incorrecta';
+  end if;
+  perform public.write_reservation(eid,1,null,null,true);
+  if not exists (select 1 from public.pending_deposits_by_manager() where total_pendiente=120000 and total_aplazado=120000) then raise exception 'Papelera incluida'; end if;
+  perform public.restore_reservation(eid,2);
+  if not exists (select 1 from public.pending_deposits_by_manager() where total_pendiente=155000 and total_aplazado=120000) then raise exception 'No se restauró el abono'; end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+do $$
+declare
+  e jsonb := '{"aplazado":true,"fecha":null,"dia":null,"hora":null,"lugar":"Fixture de otro usuario","encargado":"TATAN","pago_musico":70000,"num_musicos":6,"trans_pago":0}';
+begin
+  if exists(select 1 from public.pending_deposits_by_manager()) then raise exception 'Abonos ajenos visibles'; end if;
+  perform public.write_reservation(null,null,e,'{"pago_sonido":0,"abono_cliente":85000}');
+  perform public.write_reservation(null,null,e || '{"encargado":"Peña"}','{"pago_sonido":0,"abono_cliente":60000}');
+  perform public.write_reservation(null,null,e || '{"encargado":"Pena"}','{"pago_sonido":0,"abono_cliente":50000}');
+  if (select count(*) from public.pending_deposits_by_manager()) <> 3
+    or not exists(select 1 from public.pending_deposits_by_manager() where encargado='TATAN' and total_pendiente=85000 and total_aplazado=85000)
+    or not exists(select 1 from public.pending_deposits_by_manager() where encargado='Peña' and total_pendiente=60000)
+    or not exists(select 1 from public.pending_deposits_by_manager() where encargado='Pena' and total_pendiente=50000) then
+    raise exception 'Se mezclaron abonos ajenos o encargados distintos';
+  end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
+do $$ begin
+  if (select count(*) from public.pending_deposits_by_manager()) <> 4
+    or not exists(select 1 from public.pending_deposits_by_manager() where total_pendiente=240000 and total_aplazado=205000 and cantidad_aplazados=2)
+    or not exists(select 1 from public.pending_deposits_by_manager() where encargado='Cacho' and total_pendiente=45000)
+    or (select sum(total_pendiente) from public.pending_deposits_by_manager()) <> (select total_pendiente from public.pending_deposits()) then
+    raise exception 'Desglose global administrativo incorrecto';
+  end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"iat":100}';
+do $$ begin
+  begin
+    perform public.pending_deposits_by_manager();
+    raise exception 'JWT invalidado consultó abonos';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  if has_function_privilege('anon','public.pending_deposits_by_manager()','EXECUTE') then raise exception 'Consulta anónima permitida'; end if;
 end $$;
 reset role;
 rollback;

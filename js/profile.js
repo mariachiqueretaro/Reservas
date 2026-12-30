@@ -2,7 +2,7 @@
 // Consultas en agenda-data.js; sesión y permiso en auth.js.
 
     function renderProfileUtilityPeriods(report, selectedYear = report.currentYear) {
-      const money = (value, count) => count ? escapeHtml(formatMoney(value)) : '—';
+      const money = value => escapeHtml(formatMoney(value));
       const missingReasons = summary => {
         const reasons = summary.missingReasons || {};
         const labels = [
@@ -14,20 +14,18 @@
         return labels.filter(([count]) => count > 0)
           .map(([count, label]) => `${count} ${label}`).join('; ');
       };
-      const cards = summary => `
+      const cards = manager => `
         <div class="profile-utility-grid">
-          <div class="profile-summary-card"><strong>${money(summary.pastTotal, summary.pastCount)}</strong><span>Realizados · ${summary.pastCount} evento(s)</span></div>
-          <div class="profile-summary-card"><strong>${money(summary.futureTotal, summary.futureCount)}</strong><span>Proyección · ${summary.futureCount} evento(s)</span></div>
-          <div class="profile-summary-card"><strong>${money(summary.total, summary.pastCount)}</strong><span>Total realizado · ${summary.pastCount} evento(s)</span></div>
+          ${manager.pastCount ? `<div class="profile-summary-card" data-utility-kind="realized"><strong>${money(manager.pastTotal)}</strong><span>Utilidad realizada · ${manager.pastCount} evento(s)</span></div>` : ''}
+          ${manager.futureCount ? `<div class="profile-summary-card" data-utility-kind="projected"><strong>${money(manager.futureTotal)}</strong><span>Utilidad proyectada · ${manager.futureCount} evento(s)</span></div>` : ''}
         </div>`;
 
       const breakdown = summary => `
-        ${cards(summary)}
         ${summary.missingCount ? `<p class="form-help">${summary.missingCount} evento(s) excluidos por falta de datos o encargado.${missingReasons(summary) ? ` Motivos: ${missingReasons(summary)}.` : ''}</p>` : ''}
         ${summary.eventCount ? '' : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
-        ${summary.byEncargado.length ? `
+        ${summary.byEncargado.some(manager => manager.eventCount > 0) ? `
           <div class="admin-utility-managers">
-            ${summary.byEncargado.map(manager => `
+            ${summary.byEncargado.filter(manager => manager.eventCount > 0).map(manager => `
               <article class="profile-utility-manager">
                 <div class="profile-utility-heading">
                   <strong>${escapeHtml(manager.encargado)}</strong>
@@ -50,15 +48,8 @@
           <summary>
             <span class="profile-utility-period-label">
               <strong>${escapeHtml(label)}</strong>
-              <small>${summary.pastCount} realizados · ${summary.futureCount} futuros con utilidad calculable</small>
+              <small>${summary.byEncargado.length} encargado(s) · ${summary.pastCount} realizados · ${summary.futureCount} futuros con utilidad calculable</small>
               ${summary.missingCount ? `<small>${summary.missingCount} sin datos suficientes</small>` : ''}
-            </span>
-            <span class="profile-utility-period-amounts">
-              <small>Total realizado</small>
-              <strong class="profile-utility-period-total" aria-label="Total realizado: ${money(summary.total, summary.pastCount)}">${money(summary.total, summary.pastCount)}</strong>
-              ${summary.futureCount ? `
-                <small>Proyección</small>
-                <strong class="profile-utility-period-projection" aria-label="Proyección: ${money(summary.futureTotal, summary.futureCount)}">${money(summary.futureTotal, summary.futureCount)}</strong>` : ''}
             </span>
           </summary>
           <div class="profile-utility-period-body">${breakdown(summary)}</div>
@@ -76,14 +67,14 @@
           month.month === openMonth)).join('')}
         ${annualReport
           ? period(annualReport, `Acumulado ${annualReport.year}`, `year-${annualReport.year}`)
-          : period(report, 'Acumulado general', 'all')}`;
+          : period(report, 'Acumulado de todos los años por encargado', 'all')}`;
     }
 
     function renderProfileUtility(report, error = null) {
       return `
         <section class="profile-utility admin-utility-summary" aria-label="Utilidad estimada por encargado">
           <h4>Utilidad estimada por encargado</h4>
-          <p class="form-help">Por mes de realización. Solo reservas con utilidad calculable, sin importar quién las creó. El total solo suma los eventos realizados; los futuros se muestran como proyección separada. Se usa el valor del evento o, si está vacío, el abono más el saldo pendiente cuando ambos están registrados. Se restan los gastos de músicos, transporte, sonido y extras; no confirma el cobro efectivo al cliente.</p>
+          <p class="form-help">Cada utilidad corresponde únicamente al encargado de la reserva, sin importar quién la creó. Por mes y año se muestran los importes de eventos realizados y las proyecciones futuras de cada encargado por separado. No se suman las utilidades de diferentes encargados. Se usa el valor del evento o, si está vacío, el abono más el saldo pendiente cuando ambos están registrados. Se restan los gastos de músicos, transporte, sonido y extras; no confirma el cobro efectivo al cliente.</p>
           ${error
             ? `<p class="backend-status-panel is-visible error" role="alert">No fue posible cargar las utilidades: ${escapeHtml(error)}</p>`
             : report
@@ -99,7 +90,7 @@
                   ${renderProfileUtilityPeriods(report)}
                 </div>
               `
-              : '<p class="loading">Cargando utilidades del grupo...</p>'}
+              : '<p class="loading">Cargando utilidades por encargado...</p>'}
         </section>
       `;
     }

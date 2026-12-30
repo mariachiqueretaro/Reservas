@@ -68,6 +68,17 @@ function fixture({profile=profileRows, utility=profileRows, reservations=[sample
   `);
   return {ctx,run,node,titles,calls,copied,shared,navigator};
 }
+function managerAmount(content, managerName, kind) {
+  const managers = [...content.matchAll(/<article class="profile-utility-manager">([\s\S]*?)<\/article>/g)].map(m => m[1]);
+  const manager = managers.find(item => item.includes('<strong>'+managerName+'</strong>'));
+  return manager?.match(new RegExp('data-utility-kind="'+kind+'"><strong>([^<]*)</strong>'))?.[1];
+}
+
+function assertNoGlobalAmounts(html) {
+  assert.doesNotMatch(html, /profile-utility-period-(?:total|projection|amounts)|profile-utility-period-body">\s*<div class="profile-utility-grid"/);
+  for (const [,header] of html.matchAll(/<summary>([\s\S]*?)<\/summary>/g)) assert.doesNotMatch(header, /\$/);
+}
+
 function deferred() {
   let resolve;
   const promise=new Promise(r=>{resolve=r;});
@@ -145,17 +156,16 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.equal((periods['2000-02'].content.match(/class="profile-utility-manager"/g)||[]).length,1);
   assert.doesNotMatch(periods['2000-02'].content,/<strong>Tatan<\/strong>/);
   assert.equal((periods['year-2000'].content.match(/class="profile-utility-manager"/g)||[]).length,2);
-  for(const value of [300000,-100000,200000,100000]) {
-    assert.ok(html.includes(f.run('formatMoney('+value+')')),String(value));
-  }
   const money = value => f.run('formatMoney('+value+')');
-  const periodTotal = content => content.match(/class="profile-utility-period-total"[^>]*>([^<]*)<\/strong>/)?.[1];
-  assert.equal(periodTotal(periods['2000-01'].content),money(200000));
-  assert.equal(periodTotal(periods['2000-02'].content),'—');
-  assert.equal(periodTotal(periods['year-2000'].content),money(200000));
-  assert.ok(periods['year-2000'].content.includes('<strong>'+money(200000)+'</strong><span>Total realizado · 2 evento(s)'));
-  assert.ok(periods['year-2000'].content.includes('<strong>'+money(100000)+'</strong><span>Proyección · 1 evento(s)'));
-  assert.ok(!html.includes(money(400000)));
+  assertNoGlobalAmounts(html);
+  assert.equal(managerAmount(periods['2000-01'].content,'Cacho','realized'),money(300000));
+  assert.equal(managerAmount(periods['2000-01'].content,'Tatan','realized'),money(-100000));
+  assert.equal(managerAmount(periods['2000-02'].content,'Cacho','projected'),money(100000));
+  assert.equal(managerAmount(periods['2000-02'].content,'Cacho','realized'),undefined);
+  assert.equal(managerAmount(periods['year-2000'].content,'Cacho','realized'),money(300000));
+  assert.equal(managerAmount(periods['year-2000'].content,'Cacho','projected'),money(100000));
+  assert.equal(managerAmount(periods['year-2000'].content,'Tatan','realized'),money(-100000));
+  assert.ok(!html.includes(money(200000))); // No combinar los importes de ambos encargados.
   assert.match(html,/2 evento\(s\) excluidos/);
   assert.doesNotMatch(html,/PRIVADO|EXCLUIDO-SIN|cACHO/);
   const selector=f.node('profileUtilityYear'), content=f.node('profileUtilityPeriods');
@@ -164,14 +174,19 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.match(content.innerHTML,/Acumulado 2099/);
   assert.match(content.innerHTML,/<strong>Tatan<\/strong>/);
   assert.doesNotMatch(content.innerHTML,/2000-01|Cacho/);
-  assert.equal(periodTotal(content.innerHTML),'—');
-  assert.ok(content.innerHTML.includes('<strong>'+money(300000)+'</strong><span>Proyección · 1 evento(s)'));
+  assertNoGlobalAmounts(content.innerHTML);
+  assert.equal(managerAmount(content.innerHTML,'Tatan','projected'),money(300000));
+  assert.equal(managerAmount(content.innerHTML,'Tatan','realized'),undefined);
   selector.value='all'; selector.listeners.change();
   assert.match(content.innerHTML,/data-utility-period="all"/);
   assert.match(content.innerHTML,/3 evento\(s\) excluidos/);
   const allContent = content.innerHTML.split('data-utility-period="all"')[1];
-  assert.equal(periodTotal(allContent),money(200000));
-  assert.ok(allContent.includes('<strong>'+money(400000)+'</strong><span>Proyección · 2 evento(s)'));
+  assertNoGlobalAmounts(content.innerHTML);
+  assert.equal(managerAmount(allContent,'Cacho','realized'),money(300000));
+  assert.equal(managerAmount(allContent,'Cacho','projected'),money(100000));
+  assert.equal(managerAmount(allContent,'Tatan','realized'),money(-100000));
+  assert.equal(managerAmount(allContent,'Tatan','projected'),money(300000));
+  assert.ok(!allContent.includes(money(400000)));
   assert.ok(!content.innerHTML.includes(money(600000)));
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profile','member'],['utility','member',0]]);
   f.ctx.utility=[];
@@ -179,7 +194,7 @@ test('admin profile accumulates all calculable events by manager, not by creator
   assert.match(f.node('modalBody').innerHTML,/No hay reservas con datos suficientes/);
 });
 
-test('future-only 2027 shows projected amounts in collapsed month and annual headers, and explains missing data', async () => {
+test('future-only 2027 shows individual projected amounts and explains missing data without combined amounts', async () => {
   const upcoming = [
     {...profileRows[0], id:'jan-calculable', fecha:'2027-01-02', encargado:'Tatan',
       event_private_details:{valor_evento:null,abono_cliente:100000,valor_cobrar_cliente:700000,pago_sonido:20000,gasto_extra:10000}},
@@ -199,11 +214,15 @@ test('future-only 2027 shows projected amounts in collapsed month and annual hea
   assert.deepEqual(Object.keys(summaries),['2027-02','2027-01','year-2027']);
   assert.equal(summaries['2027-01'].open,false);
   assert.equal(summaries['year-2027'].open,false);
-  for (const [key, amount] of [['2027-01',300000],['2027-02',300000],['year-2027',600000]]) {
-    const summary=summaries[key].summary;
-    assert.match(summary,/class="profile-utility-period-total"[^>]*>—<\/strong>/);
-    assert.ok(summary.includes('class="profile-utility-period-projection" aria-label="Proyección: '+money(amount)+'">'+money(amount)+'</strong>'));
-  }
+  assertNoGlobalAmounts(html);
+  const periods=Object.fromEntries([...html.matchAll(/data-utility-period="([^"]+)"(?: open)?>([\s\S]*?)<\/details>/g)].map(([,key,body])=>[key,body]));
+  assert.equal(managerAmount(periods['2027-01'],'Tatan','projected'),money(300000));
+  assert.equal(managerAmount(periods['2027-01'],'Men','projected'),undefined);
+  assert.equal(managerAmount(periods['2027-02'],'Men','projected'),money(300000));
+  assert.equal(managerAmount(periods['year-2027'],'Tatan','projected'),money(300000));
+  assert.equal(managerAmount(periods['year-2027'],'Men','projected'),money(300000));
+  assert.equal(managerAmount(periods['year-2027'],'Tatan','realized'),undefined);
+  assert.ok(!html.includes(money(600000)));
   assert.match(summaries['2027-01'].summary,/0 realizados · 1 futuros/);
   assert.match(summaries['2027-01'].summary,/1 sin datos suficientes/);
   assert.match(html,/1 sin valor del evento válido/);
@@ -218,7 +237,7 @@ test('year selector rejects invalid years and does not render after access or mo
   assert.equal(content.innerHTML,'');
   selector.value='all'; selector.listeners.change();
   const previous=content.innerHTML;
-  assert.match(previous,/Acumulado general/);
+  assert.match(previous,/Acumulado de todos los años por encargado/);
   selector.value='2000';
   f.run('isEventAdmin=false');
   selector.listeners.change();
@@ -252,7 +271,7 @@ test('pending utility results cannot render after closing profile, changing acco
     const pending=f.run('openProfilePanel()');
     await Promise.resolve();
     await Promise.resolve();
-    assert.match(f.node('modalBody').innerHTML,/Cargando utilidades del grupo/);
+    assert.match(f.node('modalBody').innerHTML,/Cargando utilidades por encargado/);
     f.run(change);
     slow.resolve(profileRows);
     await pending;
@@ -368,4 +387,13 @@ test('a previous clipboard request cannot update the preview of a new session',a
   await pending;
   assert.equal(f.node('sharePreviewStatus').textContent,'Nueva sesión');
   assert.equal(f.run('preparedAgendaText'),'');
+});
+
+test('a calculable zero utility is not hidden or confused with missing data',async()=>{
+  const row={...profileRows[0],encargado:'Cacho',event_private_details:{valor_evento:500000,pago_sonido:20000,gasto_extra:10000}};
+  const f=fixture({profile:[],utility:[row]});
+  f.run('isEventAdmin=true; window.ReservasDateUtils.currentDateTimeInBogota=()=>({date:"2000-01-15",time:"07:00"})');
+  await f.run('openProfilePanel()');
+  assert.equal(managerAmount(f.node('modalBody').innerHTML,'Cacho','realized'),f.run('formatMoney(0)'));
+  assert.equal(managerAmount(f.node('modalBody').innerHTML,'Cacho','projected'),undefined);
 });

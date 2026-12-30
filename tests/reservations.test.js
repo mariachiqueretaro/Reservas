@@ -110,12 +110,12 @@ test('admin detail shows the same individual utility as the manager analysis, in
   const f = fixture();
   f.run('isEventAdmin = true');
   const realized = renderUtilityDetail(f);
-  assert.match(realized, /UTILIDAD DEL EVENTO/);
+  assert.match(realized, /UTILIDAD DEL ENCARGADO · Tatan/);
   assert.ok(realized.includes(f.run('formatMoney(300000)')));
   const projected = renderUtilityDetail(f, {
     _isPast: false, valorEvento: '', abonoCliente: '200000', valorCobrarCliente: '600000'
   });
-  assert.match(projected, /UTILIDAD PROYECTADA DEL EVENTO/);
+  assert.match(projected, /UTILIDAD PROYECTADA DEL ENCARGADO · Tatan/);
   assert.ok(projected.includes(f.run('formatMoney(300000)')));
   assert.ok(renderUtilityDetail(f, {valorEvento: '400000'}).includes(f.run('formatMoney(-100000)')));
   assert.ok(renderUtilityDetail(f, {valorEvento: '500000'}).includes(f.run('formatMoney(0)')));
@@ -311,4 +311,26 @@ test('postponed events never count as completed events in financial utility repo
   assert.equal(f.run('postponed.fecha'),'Sin fecha');
   assert.equal(f.run("window.ReservasEventData.isFutureReservation(postponed,{date:'2030-01-01',time:'12:00'})"),false);
   assert.equal(f.run("window.ReservasEventData.summarizeProfileUtilities([postponed],{date:'2030-01-01',time:'12:00'}).eventCount"),0);
+});
+
+test('pending deposits are rendered only within individual manager cards', () => {
+  const f=fixture();
+  f.ctx.deposits=[
+    {encargado:'Tatan', total_pendiente:350000,total_aplazado:100000},
+    {encargado:'Cacho',total_pendiente:270000,total_aplazado:70000}
+  ];
+  f.run('escapeHtml = value => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")');
+  const html=f.run('renderDepositsByManager(deposits)');
+  const cards=[...html.matchAll(/<article class="profile-utility-manager deposit-manager">([\s\S]*?)<\/article>/g)].map(m=>m[1]);
+  assert.equal(cards.length,2);
+  for(const [i,row] of f.ctx.deposits.entries()){
+    assert.ok(cards[i].includes('<strong>'+row.encargado+'</strong>'));
+    assert.ok(cards[i].includes(f.run('formatMoney('+row.total_pendiente+')')));
+    assert.ok(cards[i].includes(f.run('formatMoney('+row.total_aplazado+')')));
+  }
+  assert.ok(!html.includes(f.run('formatMoney(620000)')));
+  assert.ok(!html.includes(f.run('formatMoney(170000)')));
+  assert.match(f.run('renderDepositsByManager([])'),/No hay abonos pendientes/);
+  assert.match(f.run('renderDepositsByManager([{encargado:"<encargado>",total_pendiente:100,total_aplazado:0}])'),/&lt;encargado&gt;/);
+  assert.match(f.run('renderDepositsByManager([{encargado:null,total_pendiente:100,total_aplazado:0}])'),/Sin encargado/);
 });
