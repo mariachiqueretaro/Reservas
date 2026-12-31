@@ -617,7 +617,10 @@
     }
 
     function switchToDefaultTab(key) {
-      switchTab(isPastMonth(key) ? 'historico' : 'tabla');
+      // allEvents contiene el mes completo, sin depender del filtro de búsqueda.
+      const monthFinished = isPastMonth(key) ||
+        (isCurrentMonth(key) && !allEvents.some(event => !event._isPast));
+      switchTab(monthFinished ? 'estadisticas' : 'tabla');
     }
 
     // ========================================
