@@ -56,7 +56,7 @@ function fixture() {
       const dia = d.toLocaleDateString('es-CO', {weekday:'long'});
       const hora = d.toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
       return {id, fecha, dia, hora, _dateObj:d, encargado:'Tatan', lugar:'Lugar ' + id,
-        notas, _isPast:past, _badgeClass:'badge-tatan',
+        notas, realizado:past, _isPast:past, _badgeClass:'badge-tatan',
         _personIcon:'🎹', pagoMusico:'70000', transPago:'10000', numMusicos:'6',
         clienteContacto:'TEST-CLIENTE-PRIVADO', valorEvento:'987654321',
         _safe:{fecha, dia, hora, lugar:'Lugar ' + id, encargado:'Tatan', notas}};
@@ -148,10 +148,10 @@ test('history displays completed events newest first and the monthly summary', (
   const html = node('historicoView').innerHTML;
   assert.equal((html.match(/<tr onclick=/g) || []).length, 2);
   assert.ok(html.indexOf(link('old-last')) < html.indexOf(link('old-first')));
-  assert.match(html, /Eventos Realizados - Mayo 2030/);
+  assert.match(html, /Eventos anteriores - Mayo 2030/);
   assert.match(html, /id="historyScrollHint"/);
-  assert.match(html, /role="region" aria-label="Tabla de eventos realizados"/);
-  assert.match(html, /CONFIRMADO/);
+  assert.match(html, /role="region" aria-label="Tabla de eventos anteriores"/);
+  assert.match(html, /REALIZADO/);
   assert.equal((html.match(/<th>/g) || []).length, 10);
   assert.ok([...html.matchAll(/<tr onclick=.*?<\/tr>/gs)].every(row => (row[0].match(/<td[ >]/g) || []).length === 10));
   assert.ok(!html.includes(link('early')));
@@ -161,7 +161,7 @@ test('history displays completed events newest first and the monthly summary', (
 test('empty history escapes the search term and clears its summary', () => {
   const {node, run} = fixture();
   run('filteredEvents = []; renderHistoricoCompleto()');
-  assert.match(node('historicoView').innerHTML, /No hay eventos realizados/);
+  assert.match(node('historicoView').innerHTML, /No hay eventos anteriores/);
   node('searchInput').value = '<consulta>';
   run('renderHistoricoCompleto()');
   assert.match(node('historicoView').innerHTML, /&lt;consulta&gt;/);
@@ -203,4 +203,14 @@ test('date range matches the selected month and public views omit private fields
     .map(id => node(id).innerHTML).join('');
   assert.doesNotMatch(html, /TEST-CLIENTE-PRIVADO|987654321|987\.654\.321/);
   assert.equal(run('allEvents.length'), 7);
+});
+
+test('an overdue reservation stays in history but does not count as realized before confirmation', () => {
+  const {node, run} = fixture();
+  run('allEvents[5].realizado = false; renderHistoricoCompleto(); renderStats()');
+  const html = node('historicoView').innerHTML;
+  assert.match(html, /POR CONFIRMAR/);
+  assert.ok(html.includes(link('old-last')));
+  assert.match(node('statsIcons').innerHTML, /Por confirmar/);
+  assert.match(node('monthResumeContainer').innerHTML, /<span class="resume-card-value">1<\/span><span class="resume-card-label">Serenatas Realizadas/);
 });
