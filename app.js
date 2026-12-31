@@ -470,6 +470,15 @@
 
     function getMonthName(n) {return ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][n] || '';}
 
+    function getEventPeriod(event) {
+      return window.ReservasEventData.reservationPeriod(event, typeof event?._isPast === 'boolean' ? null : window.ReservasDateUtils.currentDateTimeInBogota());
+    }
+    function isCompletedEvent(event) { return getEventPeriod(event) === 'past'; }
+    function eventStatusLabel(event) {
+      const period = getEventPeriod(event);
+      return {past: 'REALIZADO', future: 'PENDIENTE', unconfirmed: 'POR CONFIRMAR', postponed: 'APLAZADO'}[period];
+    }
+
     function isPastMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year < n.year || (c.year === n.year && c.month < n.month);}
     function isCurrentMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year === n.year && c.month === n.month;}
     function isFutureMonth(key) {const c = SHEETS_CONFIG[key], n = currentBogotaMonthParts(); return c.year > n.year || (c.year === n.year && c.month > n.month);}
@@ -558,7 +567,7 @@
       if (pendingViews.has(file)) return pendingViews.get(file);
       const task = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'js/' + file + '.js?v=' + (file === 'statistics-view' ? '20261231-stats-1' : '20261230-utilidades-encargado-1');
+        script.src = 'js/' + file + '.js?v=' + '20261231-completion-1';
         const fail = () => {
           script.remove();
           reject(new Error('No se pudo cargar la vista. Vuelve a abrirla para reintentar.'));
@@ -714,6 +723,7 @@
           const reservation = getReservationById(activeEventId);
           if (reservation) openEventForm(reservation, false);
         }
+        if (action === 'confirm-completed' || action === 'undo-completed') setEventCompleted(activeEventId, action === 'confirm-completed', event.target.closest('button'));
         if (action === 'delete-event') deleteEvent(activeEventId);
         if (action === 'copy-agenda-text') copyPreparedAgenda();
         if (action === 'native-share-agenda') sharePreparedAgenda();

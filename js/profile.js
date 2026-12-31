@@ -21,6 +21,7 @@
         </div>`;
 
       const breakdown = summary => `
+        ${summary.unconfirmedCount ? `<p class="form-help">${summary.unconfirmedCount} evento(s) por confirmar, excluidos de la utilidad.</p>` : ''}
         ${summary.missingCount ? `<p class="form-help">${summary.missingCount} evento(s) excluidos por falta de datos o encargado.${missingReasons(summary) ? ` Motivos: ${missingReasons(summary)}.` : ''}</p>` : ''}
         ${summary.eventCount ? '' : '<p class="profile-empty">No hay reservas con datos suficientes para calcular la utilidad.</p>'}
         ${summary.byEncargado.some(manager => manager.eventCount > 0) ? `
@@ -49,6 +50,7 @@
             <span class="profile-utility-period-label">
               <strong>${escapeHtml(label)}</strong>
               <small>${summary.byEncargado.length} encargado(s) · ${summary.pastCount} realizados · ${summary.futureCount} futuros con utilidad calculable</small>
+              ${summary.unconfirmedCount ? `<small>${summary.unconfirmedCount} por confirmar</small>` : ''}
               ${summary.missingCount ? `<small>${summary.missingCount} sin datos suficientes</small>` : ''}
             </span>
           </summary>

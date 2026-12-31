@@ -313,6 +313,36 @@
       }
     }
 
+    async function setEventCompleted(id, completed, button) {
+      const event = getReservationById(id);
+      const userId = currentUser?.id, session = agendaSessionVersion, revision = modalRevision;
+      if (!supabaseClient || !userId || mustChangePassword || !event ||
+          !window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ||
+          getEventPeriod(event) !== (completed ? 'unconfirmed' : 'past') || event.revision == null) return;
+      const body = document.getElementById('modalBody');
+      const status = body.querySelector('[data-completion-status]');
+      if (!window.confirm(completed ? '¿Confirmar que la serenata se realizó?' : '¿Volver a dejar la serenata por confirmar?')) return;
+      if (button) button.disabled = true;
+      try {
+        const {data, error} = await supabaseClient.rpc('set_reservation_completed', {
+          p_id: id, p_revision: Number(event.revision), p_completed: completed
+        });
+        if (error) throw error;
+        if (!data) throw new Error('No se confirmó el cambio de estado.');
+        if (!isCurrentAgendaSession(userId, session)) return;
+        managedReservations.delete(id);
+        clearMonthlyReservations();
+        if (revision === modalRevision) closeModal();
+        if (SHEETS_CONFIG[currentMonth]) await loadMonthData(currentMonth);
+      } catch (error) {
+        if (isCurrentAgendaSession(userId, session) && revision === modalRevision && status) {
+          status.textContent = error.code === 'PT409' ? 'La reserva cambió. Cierra y vuelve a abrir los detalles.' : 'No se pudo cambiar el estado: ' + error.message;
+        }
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
     async function deleteEvent(id) {
       if (mustChangePassword) {
         showPasswordChangeForm();
@@ -420,7 +450,7 @@
         ? window.ReservasEventData.calculateEventUtilityForEvent(event)
         : null;
       const utilityRow = utility !== null
-        ? `<div class="modal-row event-utility-row"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">${event._isPast ? 'UTILIDAD DEL ENCARGADO' : 'UTILIDAD PROYECTADA DEL ENCARGADO'} · ${escapeHtml(String(event.encargado).trim())}</div><div class="modal-value${utility > 0 ? ' money-event' : ''}">${formatMoney(utility)}</div></div></div>`
+        ? `<div class="modal-row event-utility-row"><div class="modal-icon">📈</div><div class="modal-content-wrapper"><div class="modal-label">${isCompletedEvent(event) ? 'UTILIDAD DEL ENCARGADO' : getEventPeriod(event) === 'unconfirmed' ? 'UTILIDAD POR CONFIRMAR DEL ENCARGADO' : 'UTILIDAD PROYECTADA DEL ENCARGADO'} · ${escapeHtml(String(event.encargado).trim())}</div><div class="modal-value${utility > 0 ? ' money-event' : ''}">${formatMoney(utility)}</div></div></div>`
         : '';
 
       const creationMetadataSection = isEventAdmin
@@ -442,14 +472,16 @@
         expensesRow +
         utilityRow +
         creationMetadataSection +
-        `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge ${event.aplazado ? 'postponed-badge' : 'modal-badge-green'}">${event.aplazado ? 'APLAZADO' : event._isPast ? 'CONFIRMADO' : 'PENDIENTE'}</span></div></div></div>` +
+        `<div class="modal-row"><div class="modal-icon">✅</div><div class="modal-content-wrapper"><div class="modal-label">ESTADO</div><div class="modal-value"><span class="modal-badge ${event.aplazado ? 'postponed-badge' : isCompletedEvent(event) ? 'modal-badge-green' : ''}">${eventStatusLabel(event)}</span></div></div></div>` +
+        (showHistory && event.revision != null && (getEventPeriod(event) === 'unconfirmed' || isCompletedEvent(event)) ?
+          `<div class="form-actions"><button type="button" class="modal-btn-primary" data-action="${isCompletedEvent(event) ? 'undo-completed' : 'confirm-completed'}">${isCompletedEvent(event) ? 'Revertir confirmación' : 'Marcar como realizado'}</button><p role="status" data-completion-status></p></div>` : '') +
         (showHistory ? '<section class="reservation-audit"><h4>Historial de modificaciones</h4><div data-history></div></section>' : '') +
                 `<div class="form-actions event-detail-actions">${window.ReservasEventData.canManageEvent(event, currentUser, isEventAdmin) ? `<button type="button" class="modal-btn-secondary" data-action="delete-event">Mover a papelera</button><button type="button" class="modal-btn-primary" data-action="edit-event">Editar</button>${event.aplazado ? '<button type="button" class="modal-btn-primary" data-action="reschedule-event">Reprogramar</button>' : ''}` : ''}${event.aplazado ? '<button type="button" class="modal-btn-secondary" data-action="postponed-list">Volver a aplazados</button>' : ''}<button type="button" class="modal-btn-close" onclick="closeModal()">Cerrar</button></div>`;
       if (showHistory) loadReservationHistory(modalBody.querySelector('[data-history]'), event.id);
     }
 
     const historyLabels = {
-      aplazado: 'Estado', fecha: 'Fecha', hora: 'Hora', lugar: 'Lugar', encargado: 'Encargado',
+      realizado: 'Realización', aplazado: 'Estado', fecha: 'Fecha', hora: 'Hora', lugar: 'Lugar', encargado: 'Encargado',
       pago_musico: 'Pago por músico', num_musicos: 'Músicos', trans_pago: 'Transporte',
       cliente_contacto: 'Contacto', valor_evento: 'Valor del evento', abono_cliente: 'Abono',
       valor_cobrar_cliente: 'Saldo por cobrar', pago_sonido: 'Sonido', gasto_extra: 'Gasto extra', notas: 'Notas'
@@ -457,6 +489,7 @@
 
     function historyValue(field, value) {
       if (value == null || value === '') return 'Sin dato';
+      if (field === 'realizado') return value ? 'Realizado' : 'Por confirmar';
       if (field === 'aplazado') return value ? 'Aplazado' : 'Programado';
       if (field === 'hora') return window.ReservasDateUtils.formatTimeForDisplay(value);
       if (field === 'fecha') return String(value).split('-').reverse().join('/');

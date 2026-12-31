@@ -17,10 +17,10 @@ const sample = {
 };
 const expected = 'DICIEMBRE DE 2026\n23/12 Miércoles\n• 6:30pm 📍Marinilla 👤Cacho';
 const profileRows = [
-  {id:'old',fecha:'2000-01-02',hora:'19:00',lugar:'<Lugar de prueba>',encargado:'Cacho',
+  {id:'old',realizado:true,fecha:'2000-01-02',hora:'19:00',lugar:'<Lugar de prueba>',encargado:'Cacho',
     pago:70000,pago_musico:70000,num_musicos:6,trans_pago:50000,
     event_private_details:{cliente_contacto:'PRIVADO',valor_evento:800000,pago_sonido:20000,gasto_extra:10000}},
-  {id:'future',fecha:'2099-01-02',hora:'20:00',lugar:'Futuro de prueba',encargado:'Tatan'}
+  {id:'future',realizado:false,fecha:'2099-01-02',hora:'20:00',lugar:'Futuro de prueba',encargado:'Tatan'}
 ];
 
 function fixture({profile=profileRows, utility=profileRows, reservations=[sample]} = {}) {

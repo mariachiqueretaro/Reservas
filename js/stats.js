@@ -3,10 +3,12 @@
 
     // ✅ NUEVA FUNCIÓN: Mostrar estadísticas cuando el mes está finalizando
     function renderMonthEndingStats(container, config) {
-      const past = allEvents.filter(e => e._isPast && e._dateObj && e._dateObj.getMonth() === config.month && e._dateObj.getFullYear() === config.year);
+      const past = allEvents.filter(e => isCompletedEvent(e) && e._dateObj && e._dateObj.getMonth() === config.month && e._dateObj.getFullYear() === config.year);
 
       if (!past.length) {
-        container.innerHTML = '<div class="loading">No hay eventos este mes</div>';
+        container.innerHTML = allEvents.some(e => getEventPeriod(e) === 'unconfirmed')
+          ? '<div class="no-results">Hay reservas por confirmar en Histórico.</div>'
+          : '<div class="loading">No hay eventos realizados este mes</div>';
         return;
       }
 
@@ -77,18 +79,20 @@
     }
 
     function renderStats() {
-      const past = filteredEvents.filter(e => e._isPast), fut = filteredEvents.filter(e => !e._isPast);
+      const past = filteredEvents.filter(isCompletedEvent), fut = filteredEvents.filter(e => getEventPeriod(e) === 'future');
+      const unconfirmed = filteredEvents.filter(e => getEventPeriod(e) === 'unconfirmed');
       const total = past.reduce((s, e) => s + individualMusicianPay(e), 0);
 
       document.getElementById('statsIcons').innerHTML =
         `<span><span class="icon">✅</span><div><div class="value">${past.length}</div><div class="label">Realizados</div></div></span>` +
         `<span><span class="icon">⏳</span><div><div class="value">${fut.length}</div><div class="label">Pendientes</div></div></span>` +
+        (unconfirmed.length ? `<span><span class="icon">⏳</span><div><div class="value">${unconfirmed.length}</div><div class="label">Por confirmar</div></div></span>` : '') +
         `<span><span class="icon">💰</span><div><div class="value">${formatMoney(total)}</div><div class="label">Total pago por músico</div></div></span>`;
     }
 
     function renderMonthResume() {
       const container = document.getElementById('monthResumeContainer'), c = SHEETS_CONFIG[currentMonth];
-      const past = filteredEvents.filter(e => e._isPast);
+      const past = filteredEvents.filter(isCompletedEvent);
       if (!past.length) {container.innerHTML = ''; return;}
       const tTrans = past.reduce((s, e) => s + (parseFloat(e.transPago) || 0), 0), tGan = past.reduce((s, e) => s + individualMusicianPay(e), 0);
       const uniq = new Set(past.map(e => e.encargado).filter(Boolean)).size;

@@ -774,3 +774,24 @@ console.log('Event data mapping tests passed.');
   assert.ok(data.validateEventForm({elements:{...validForm.elements,abonoCliente:fields.abonoCliente,
     valorEvento:fields.valorEvento}}).errors.some(error => error.field === 'abonoCliente'));
 }
+
+// La confirmación manual no depende solamente de la fecha programada.
+{
+  const data = context.window.ReservasEventData;
+  const now = {date:'2030-05-20',time:'10:00'};
+  const old = {fecha:'2030-05-19',hora:'12:00',encargado:'Ana',pagoMusico:'70000',numMusicos:'5',valorEvento:'600000',pagoSonido:'20000',transPago:'50000'};
+  assert.equal(data.reservationPeriod({...old,realizado:true},now),'past');
+  assert.equal(data.reservationPeriod({...old,realizado:false},now),'unconfirmed');
+  assert.equal(data.reservationPeriod({...old,fecha:'2030-05-21',realizado:false},now),'future');
+  assert.equal(data.reservationPeriod({...old,aplazado:true,fecha:null},now),'postponed');
+  const utility = data.summarizeProfileUtilities([
+    {...old,realizado:true},
+    {...old,realizado:false},
+    {...old,fecha:'2030-05-21',realizado:false}
+  ], now);
+  assert.equal(utility.pastCount,1);
+  assert.equal(utility.futureCount,1);
+  assert.equal(utility.unconfirmedCount,1);
+  assert.equal(utility.pastTotal,180000);
+  assert.equal(utility.futureTotal,180000);
+}

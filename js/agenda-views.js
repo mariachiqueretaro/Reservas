@@ -19,13 +19,13 @@
       section.classList.remove('hidden');
 
       const future = allEvents.filter(e => !e._isPast && e._dateObj && e._dateObj.getMonth() === config.month && e._dateObj.getFullYear() === config.year).sort((a, b) => a._dateObj - b._dateObj);
-      const past = allEvents.some(e => e._isPast && e._dateObj &&
+      const past = allEvents.some(e => isCompletedEvent(e) && e._dateObj &&
         e._dateObj.getMonth() === config.month && e._dateObj.getFullYear() === config.year);
 
       if (!future.length) {
         document.getElementById('upcomingTitle').textContent = past
           ? 'Resumen de reservas realizadas'
-          : 'Próximas fechas con eventos';
+          : allEvents.some(e => getEventPeriod(e) === 'unconfirmed') ? 'Reservas por confirmar' : 'Próximas fechas con eventos';
         renderMonthEndingStats(container, config);
         return;
       }
@@ -105,7 +105,7 @@
         const searchTerm = document.getElementById('searchInput')?.value?.trim() || '';
         container.innerHTML = searchTerm
           ? `<div class="no-results">🔍 No hay coincidencias para "${escapeHtml(searchTerm)}"</div>`
-          : '<div class="no-results">📭 No hay eventos realizados</div>';
+          : '<div class="no-results">📭 No hay eventos anteriores</div>';
         return;
       }
 
@@ -115,10 +115,10 @@
       let html = `
     <div class="table-section">
       <div class="table-header">
-        <h2>📋 Eventos Realizados - ${getMonthName(c.month)} ${c.year}</h2>
+        <h2>📋 Eventos anteriores - ${getMonthName(c.month)} ${c.year}</h2>
       </div>
       <p class="mobile-table-hint" id="historyScrollHint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
-      <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de eventos realizados" aria-describedby="historyScrollHint">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de eventos anteriores" aria-describedby="historyScrollHint">
         <table class="historico-table" data-notes-visible="${showNotes}">
           <thead>
             <tr>
@@ -148,8 +148,8 @@
         <td><span class="badge-person ${e._badgeClass}">${e._personIcon} ${e._safe.encargado || '-'}</span></td>
         ${showNotes ? `<td title="${e._safe.notas}" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e._safe.notas || '-'}</td>` : ''}
         <td class="table-money">${formatMoney(e.transPago)}</td>
-        <td class="table-money paid">${formatMoney(individualMusicianPay(e))}</td>
-        <td><span class="badge-status badge-confirmed">✓ CONFIRMADO</span></td>
+        <td class="table-money ${isCompletedEvent(e) ? 'paid' : ''}">${formatMoney(individualMusicianPay(e))}</td>
+        <td><span class="badge-status ${isCompletedEvent(e) ? 'badge-confirmed' : 'badge-pending'}">${isCompletedEvent(e) ? '✓ REALIZADO' : '⏳ POR CONFIRMAR'}</span></td>
         <td><span class="musicians-count">👥 ${e.numMusicos || '0'}</span></td>
       </tr>
     `;

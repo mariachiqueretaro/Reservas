@@ -17,6 +17,7 @@
       createdAt: row.created_at || null,
       updatedAt: row.updated_at || null,
       aplazado: postponed,
+      realizado: row.realizado === true,
       fecha: postponed ? 'Sin fecha' : date.toLocaleDateString('es-CO', {day: 'numeric', month: 'long', year: 'numeric'}),
       dia: postponed ? '' : date.toLocaleDateString('es-CO', {weekday: 'long'}),
       hora: postponed ? 'Sin hora' : dateUtils.formatTimeForDisplay(row.hora),
@@ -232,6 +233,12 @@
     const managers = new Map();
 
     for (const event of events) {
+      const period = reservationPeriod(event, now);
+      if (period === 'unconfirmed') {
+        totals.unconfirmedCount = (totals.unconfirmedCount || 0) + 1;
+        continue;
+      }
+      if (period === 'postponed') continue;
       const utility = calculateEventUtilityForEvent(event);
       const encargado = String(event.encargado || '').replace(/\s+/g, ' ').trim();
       if (utility === null || !encargado) {
@@ -246,7 +253,6 @@
       const key = profileManagerKey(encargado);
       if (!managers.has(key)) managers.set(key, {encargado: managerNames.get(key) || encargado, ...empty()});
       const manager = managers.get(key);
-      const period = isFutureReservation(event, now) ? 'future' : 'past';
       manager[period + 'Total'] += utility;
       manager[period + 'Count']++;
       totals[period + 'Total'] += utility;
@@ -418,6 +424,14 @@
     return date > now.date || (date === now.date && time > now.time);
   }
 
+  // La fecha determina si es futuro; el estado determina si fue realizado.
+  function reservationPeriod(event, now) {
+    if (event.aplazado || event.fecha === null || event._dateValue === null) return 'postponed';
+    const passed = typeof event._isPast === 'boolean' ? event._isPast : !isFutureReservation(event, now);
+    if (!passed) return 'future';
+    return event.realizado === false ? 'unconfirmed' : 'past';
+  }
+
   function filterFutureReservations(events, now) {
     return events.filter(event => isFutureReservation(event, now));
   }
@@ -498,6 +512,7 @@
     requiresPasswordChange,
     validateEventForm,
     isFutureReservation,
+    reservationPeriod,
     filterFutureReservations,
     formatAgendaText
   };

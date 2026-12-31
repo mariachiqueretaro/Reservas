@@ -31,7 +31,7 @@
         if (!date || date.getMonth() !== config.month || date.getFullYear() !== config.year) continue;
         const day = date.getDate();
         (index.eventsByDay[day] ??= []).push(event);
-        if (event._isPast) index.pastEvents.push(event);
+        if (isCompletedEvent(event)) index.pastEvents.push(event);
         index.count++;
       }
       calendarIndexes.set(filteredEvents, index);
@@ -170,7 +170,7 @@
                 </span>
               </div>
               <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">
-                ${event._isPast ? '✅ Realizado' : '⏳ Pendiente'}
+                ${eventStatusLabel(event)}
               </span>
             </div>
 

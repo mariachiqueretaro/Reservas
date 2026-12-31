@@ -9,7 +9,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const longName = 'EncargadoConUnNombreExtraordinariamenteLargoDePrueba';
 const example = {
-  fecha: '2030-05-20', dia: 'lunes', hora: '19:00:00',
+  realizado: false, fecha: '2030-05-20', dia: 'lunes', hora: '19:00:00',
   lugar: 'Salón de eventos de prueba en una dirección muy larga',
   encargado: longName, pago: 70000, pago_musico: 70000, num_musicos: 5,
   trans_pago: 30000,
@@ -21,11 +21,11 @@ const example = {
 };
 const rows = [
   ...Array.from({length: 6}, (_, i) => ({...example, id: 'future-' + i, hora: '1' + (i + 3) + ':00:00'})),
-  {...example, id: 'completed', fecha: '2030-05-02', encargado: 'Ana'},
-  {...example, id: 'incomplete', fecha: '2030-05-03', encargado: 'Incompleto', event_private_details: []},
-  {...example, id: 'prior-month', fecha: '2030-04-25', encargado: 'Ana'},
+  {...example, id: 'completed', realizado: true, fecha: '2030-05-02', encargado: 'Ana'},
+  {...example, id: 'incomplete', realizado: true, fecha: '2030-05-03', encargado: 'Incompleto', event_private_details: []},
+  {...example, id: 'prior-month', realizado: true, fecha: '2030-04-25', encargado: 'Ana'},
   {...example, id: 'next-month', fecha: '2030-06-01'},
-  {...example, id: 'prior-year', fecha: '2029-12-31', encargado: 'Ana'},
+  {...example, id: 'prior-year', realizado: true, fecha: '2029-12-31', encargado: 'Ana'},
   {...example, id: 'next-year', fecha: '2031-01-01',
     event_private_details: {...example.event_private_details, valor_evento: null}}
 ];

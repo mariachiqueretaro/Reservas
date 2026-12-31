@@ -8,6 +8,8 @@ const container = {classList: {remove() {}}, innerHTML: ''};
 const context = vm.createContext({
   document: {getElementById: id => id === 'estadisticasView' ? container : {value: ''}},
   individualMusicianPay: event => event.pago,
+  getEventPeriod: event => event._isPast ? (event.realizado === false ? 'unconfirmed' : 'past') : 'future',
+  isCompletedEvent: event => event._isPast && event.realizado !== false,
   formatMoney: value => '$' + value,
   escapeHtml: text => text,
   getPersonColor: () => '#123456',
@@ -36,4 +38,9 @@ context.filteredEvents = [make('Ana', true, 70000, 0)];
 vm.runInContext('renderEstadisticas()', context);
 assert(container.innerHTML.includes('$0'));
 assert(!container.innerHTML.includes('Sonido (proyectado)'));
+context.filteredEvents = [{...make('Ana', true, 70000, 35000), realizado: false}];
+vm.runInContext('renderEstadisticas()', context);
+assert(container.innerHTML.includes('1 evento(s) por confirmar'));
+assert(!container.innerHTML.includes('$35000'));
+assert(!container.innerHTML.includes('$70000'));
 console.log('Estadísticas por período e importes de sonido: pruebas aprobadas.');

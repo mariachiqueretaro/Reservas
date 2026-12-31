@@ -16,9 +16,11 @@
     function summarizeManagersByPeriod(events) {
       const managers = new Map();
       for (const event of events) {
+        const kind = getEventPeriod(event);
+        if (kind !== 'past' && kind !== 'future') continue;
         const name = String(event.encargado || '').trim() || 'Sin asignar';
         if (!managers.has(name)) managers.set(name, {name, past: {count: 0, pago: 0}, future: {count: 0, pago: 0}});
-        const period = managers.get(name)[event._isPast ? 'past' : 'future'];
+        const period = managers.get(name)[kind];
         period.count++;
         period.pago += individualMusicianPay(event);
       }
@@ -62,8 +64,9 @@
       }
 
       // --- FILTROS POR ESTADO ---
-      const past = events.filter(e => e._isPast);
-      const future = events.filter(e => !e._isPast);
+      const past = events.filter(isCompletedEvent);
+      const future = events.filter(e => getEventPeriod(e) === 'future');
+      const unconfirmed = events.filter(e => getEventPeriod(e) === 'unconfirmed');
       const isFutureOnly = future.length > 0 && past.length === 0;
 
       // --- MÉTRICAS PRINCIPALES ---
@@ -161,6 +164,8 @@
     </div>`;
       }
 
+      if (unconfirmed.length) html += `<p class="form-help" role="status">${unconfirmed.length} evento(s) por confirmar. No se incluyen en los pagos realizados ni en las proyecciones futuras. Confirma su estado en Histórico.</p>`;
+
       // 📊 ANÁLISIS OPERATIVO
       html += `
   <div class="stats-analysis-grid">
@@ -168,6 +173,7 @@
     <!-- 👤 POR ENCARGADO -->
     <div class="table-section" style="padding:14px;">
       <h3 style="margin-bottom:12px; font-size:1rem; color:var(--text-primary);">${analisisLabel}</h3>
+      ${porPersona.length ? '' : '<p class="no-results">Sin datos realizados o futuros</p>'}
       ${porPersona.map(manager => `<div style="margin-bottom:12px;"><div style="font-weight:600;">${escapeHtml(manager.name)}</div>
         ${past.length ? renderManagerPeriod(manager.past, 'Realizado', totalGanancias, getPersonColor(manager.name)) : ''}
         ${future.length ? renderManagerPeriod(manager.future, 'Proyectado', ingresoProyectado, 'var(--primary)') : ''}
