@@ -558,7 +558,7 @@
       if (pendingViews.has(file)) return pendingViews.get(file);
       const task = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'js/' + file + '.js?v=20261230-utilidades-encargado-1';
+        script.src = 'js/' + file + '.js?v=' + (file === 'statistics-view' ? '20261231-stats-1' : '20261230-utilidades-encargado-1');
         const fail = () => {
           script.remove();
           reject(new Error('No se pudo cargar la vista. Vuelve a abrirla para reintentar.'));
