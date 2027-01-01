@@ -122,7 +122,9 @@ test('future-only statistics render projected payment and projected transport', 
   assert.match(html, /Ingreso Proyectado Por Musico/);
   assert.match(html, /Transporte Proyectado/);
   assert.match(html, /Proyección por Encargado/);
-  assert.match(html, /Eventos Proyectados por Día/);
+  assert.match(html, /Serenatas por encargado y músicos/);
+  assert.match(html, /Proyectadas/);
+  assert.doesNotMatch(html, /Eventos Proyectados por Día/);
   assert.ok(html.includes(money(140000)));
   assert.ok(html.includes(money(70000)));
   assert.ok(!html.includes(money(160000)));
@@ -151,4 +153,43 @@ test('public statistics do not expose client details or private amounts', () => 
     assert.ok(!html.includes(money(amount)));
     assert.ok(!html.includes(String(amount)));
   }
+});
+
+
+test('musician distribution counts each manager and period independently', () => {
+  const {node, run} = fixture();
+  run(`
+    allEvents.push(sample('2030-05-05T19:00:00','Tatan',70000,0,6,true),
+      sample('2030-05-06T19:00:00','Tatan',70000,0,5,true),
+      sample('2030-05-07T19:00:00','Cacho',70000,0,0,true),
+      {...sample('2030-05-08T19:00:00','Tatan',70000,0,7,true),realizado:false});
+    filteredEvents = [...allEvents]; renderEstadisticas();
+  `);
+  const completed = JSON.parse(run('JSON.stringify(summarizeManagerMusicianCounts(filteredEvents.filter(isCompletedEvent)))'));
+  assert.deepEqual(completed.map(m => [m.name,m.total,m.groups.map(g=>[g.musicians,g.count,Math.round(g.percent)])]), [
+    ['Tatan',3,[[5,1,33],[6,2,67]]],
+    ['Cacho',2,[[8,1,50],[null,1,50]]]
+  ]);
+  const pending = JSON.parse(run('JSON.stringify(summarizeManagerMusicianCounts(filteredEvents.filter(e => getEventPeriod(e) === "future")))'));
+  assert.deepEqual(pending.map(m=>[m.name,m.total,m.groups[0].percent]), [['Cacho',1,100],['Tatan',1,100]]);
+  const html = node('estadisticasView').innerHTML;
+  const card = html.split('id="managerMusicianDistribution"')[1].split('<!-- 📌 INDICADORES CLAVE')[0];
+  assert.match(card,/Realizadas/);
+  assert.match(card,/Proyectadas/);
+  assert.match(card,/2 serenatas · 66\.7%/);
+  assert.match(card,/Sin cantidad registrada/);
+  assert.doesNotMatch(card,/7 músicos/);
+  assert.doesNotMatch(html,/Eventos por Día/);
+});
+
+test('manager distribution preserves the selected filter and escapes manager labels', () => {
+  const {node, run} = fixture();
+  run(`
+    filteredEvents = [{...allEvents[0], encargado:'<Encargado>'}];
+    renderEstadisticas();
+  `);
+  const card = node('estadisticasView').innerHTML.split('id="managerMusicianDistribution"')[1].split('<!-- 📌 INDICADORES CLAVE')[0];
+  assert.match(card,/&lt;Encargado&gt;/);
+  assert.match(card,/1 serenata · 100\.0%/);
+  assert.doesNotMatch(card,/Cacho|Tatan|Proyectadas|<Encargado>/);
 });

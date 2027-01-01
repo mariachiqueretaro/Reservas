@@ -28,6 +28,51 @@
         (b.past.pago + b.future.pago) - (a.past.pago + a.future.pago));
     }
 
+    // Cada porcentaje se calcula sobre las serenatas del encargado en el período correspondiente.
+    function summarizeManagerMusicianCounts(events) {
+      const managers = new Map();
+      for (const event of events) {
+        const name = String(event.encargado || '').trim() || 'Sin asignar';
+        const value = Number(event.numMusicos);
+        const musicians = Number.isInteger(value) && value > 0 ? value : null;
+        if (!managers.has(name)) managers.set(name, {name, total: 0, counts: new Map()});
+        const manager = managers.get(name);
+        manager.total++;
+        manager.counts.set(musicians, (manager.counts.get(musicians) || 0) + 1);
+      }
+      return [...managers.values()]
+        .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'es'))
+        .map(({name, total, counts}) => ({
+          name, total,
+          groups: [...counts.entries()]
+            .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
+            .map(([musicians, count]) => ({musicians, count, percent: count / total * 100}))
+        }));
+    }
+
+    function renderManagerMusicianDistribution(events, label, color) {
+      const managers = summarizeManagerMusicianCounts(events);
+      if (!managers.length) return '';
+      return `<div style="margin-bottom:12px;">
+        <h4 style="font-size:0.85rem; color:var(--text-secondary); margin:0 0 10px;">${label}</h4>
+        ${managers.map(manager => `<div style="margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+          <div class="stats-manager-row" style="font-weight:600;">
+            <span>${escapeHtml(manager.name)}</span>
+            <span>${manager.total} serenata${manager.total === 1 ? '' : 's'}</span>
+          </div>
+          ${manager.groups.map(group => `<div style="margin-top:6px;">
+            <div class="stats-distribution-row">
+              <span>${group.musicians === null ? 'Sin cantidad registrada' : group.musicians + (group.musicians === 1 ? ' músico' : ' músicos')}</span>
+              <span style="font-weight:600;">${group.count} ${group.count === 1 ? 'serenata' : 'serenatas'} · ${group.percent.toFixed(1)}%</span>
+            </div>
+            <div style="background:var(--border); height:6px; border-radius:4px; overflow:hidden;" aria-hidden="true">
+              <div style="background:${color}; height:100%; width:${group.percent}%;"></div>
+            </div>
+          </div>`).join('')}
+        </div>`).join('')}
+      </div>`;
+    }
+
     function renderSoundMetric(events, label) {
       const {total, available, count} = summarizeRecordedSound(events);
       return `<div style="background:var(--bg-body); padding:10px; border-radius:8px; text-align:center;">
@@ -79,13 +124,6 @@
 
       // --- POR ENCARGADO: cada período conserva sus propios totales ---
       const porPersona = summarizeManagersByPeriod(events);
-      const eventosParaAnalisis = isFutureOnly ? future : past;
-
-      // --- POR DÍA DE SEMANA (adaptativo) ---
-      const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-      const porDia = new Array(7).fill(0);
-      eventosParaAnalisis.forEach(e => {if (e._dateObj) porDia[e._dateObj.getDay()]++;});
-      const maxDia = Math.max(...porDia, 1);
 
       // --- KPIs ---
       const totalEventos = events.length;
@@ -118,7 +156,6 @@
 
       // --- ETIQUETA ADAPTATIVA ---
       const analisisLabel = isFutureOnly ? '🔮 Proyección por Encargado' : '👤 Por Encargado';
-      const analisisDiaLabel = isFutureOnly ? '📅 Eventos Proyectados por Día' : '📅 Eventos por Día';
 
       // --- RENDER ---
       let html = '';
@@ -180,21 +217,13 @@
       </div>`).join('')}
     </div>
 
-    <!-- 📅 POR DÍA DE SEMANA -->
-    <div class="table-section" style="padding:14px;">
-      <h3 style="margin-bottom:12px; font-size:1rem; color:var(--text-primary);">${analisisDiaLabel}</h3>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        ${diasSemana.map((d, i) => {
-            const w = maxDia ? (porDia[i] / maxDia) * 100 : 0;
-            return `<div style="display:flex; align-items:center; gap:8px;">
-              <span style="min-width:80px; font-size:0.85rem; color:var(--text-secondary);">${d}</span>
-              <div style="flex:1; background:var(--bg-body); border-radius:4px; height:10px; overflow:hidden;">
-                <div style="background:${porDia[i] === 0 ? 'transparent' : 'var(--primary)'}; height:100%; width:${w}%; transition:width 0.3s;"></div>
-              </div>
-              <span style="min-width:24px; text-align:right; font-size:0.8rem; font-weight:600;">${porDia[i]}</span>
-            </div>`;
-          }).join('')}
-      </div>
+    <!-- 👥 SERENATAS POR ENCARGADO Y CANTIDAD DE MÚSICOS -->
+    <div class="table-section" style="padding:14px;" id="managerMusicianDistribution">
+      <h3 style="margin-bottom:6px; font-size:1rem; color:var(--text-primary);">👥 Serenatas por encargado y músicos</h3>
+      <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px;">Porcentaje del total de cada encargado, por estado.</p>
+      ${renderManagerMusicianDistribution(past, 'Realizadas', 'var(--success)')}
+      ${renderManagerMusicianDistribution(future, 'Proyectadas', 'var(--primary)')}
+      ${!past.length && !future.length ? '<p class="no-results">Sin serenatas realizadas o futuras</p>' : ''}
     </div>
   </div>
 
